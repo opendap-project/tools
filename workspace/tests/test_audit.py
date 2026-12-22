@@ -227,3 +227,16 @@ def test_a_root_conftest_protects_only_the_suites_its_pytest_runs(tmp_path):
     })
     r = audit.audit(tmp_path)
     assert r["conformance"]["public/a"]["tests_running_git_unprotected"] == ["measure/tests/test_unittest_module.py"]
+
+
+def test_crates_off_their_folder(tmp_path):
+    """RFC 0022: the crates whose folder is not their name are counted, and listed per repository."""
+    (tmp_path / "repos.tsv").write_text("path\trepository\npublic/a\to/a\npublic/b\to/b\n")
+    ws = '[workspace]\nmembers = ["*"]\n[workspace.metadata.opendap]\ncrate-prefix = "a"\n'
+    repo(tmp_path, "public/a", {"Cargo.toml": ws, "x/Cargo.toml": '[package]\nname = "a-x"\n',
+                                "crates/y/Cargo.toml": '[package]\nname = "a-y"\n'})
+    repo(tmp_path, "public/b", {"README.md": "no Rust\n"})
+    r = audit.audit(tmp_path)
+    assert r["software"]["crates_off_folder"] == 2   # crates/y: the kind level, and the name it implies
+    assert len(r["conformance"]["public/a"]["crates_off_folder"]) == 2
+    assert r["conformance"]["public/b"]["crates_off_folder"] == []

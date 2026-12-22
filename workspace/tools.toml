@@ -37,3 +37,12 @@ replaces = "odapkit-sync"
 audience = "maintainer"
 stability = "preview"
 probe = ["--workspace", "{workspace}", "--check", "--json"]
+
+[[tool]]
+name = "crates"
+summary = "A Rust crate's folder is its name (RFC 0022): check every tracked Cargo.toml of a repository"
+entry = "bin/odw-crates"
+replaces = "odapkit-crates"
+audience = "maintainer"
+stability = "preview"
+probe = ["check", "{root}", "--json"]

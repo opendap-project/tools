@@ -18,10 +18,10 @@ OpenDAP has two umbrella commands, one per side of the audience boundary. Both d
 | Grammar | `opendap <noun> <verb> [subject] [--flags]`, the CLI spec's closed verb set (§A.1) | `odw <tool> <verb> [subject] [--flags]` |
 | Built-in commands | the CLI's own (device, exec, file, log, screen, input, image, vm, doctor, self, …) | `help`, `check`, `doctor`; everything else is a plugin |
 | Needs a workspace checkout | never | yes, for discovery through the manifest; `PATH` otherwise |
-| Implementation | Rust (`host/cli`), reusing the dispatch crate | Rust: the dispatch crate `odw-dispatch` and its `odw` binary (`workspace/crates/odw-dispatch`) |
+| Implementation | Rust (`host/cli`), reusing the dispatch crate | Rust: the dispatch crate `odw-dispatch` and its `odw` binary (`workspace/dispatch`) |
 | Environment prefix | `OPENDAP_*` | `ODAP_*` (`ODAP_<ROOT>_DIR`) |
 
-`odw` is built from `workspace/crates/odw-dispatch` (development workflow §3). `odapkit` (`bin/odapkit`) is its earlier name: an alias that runs `odw`, kept until the other roots' cuts rename their call sites. The plugins are `odw-<tool>` since tools v0.2.0; each `odapkit-<tool>` is a link to its plugin, declared as the entry's `replaces`, for one minor release (§10).
+`odw` is built from `workspace/dispatch` (development workflow §3). `odapkit` (`bin/odapkit`) is its earlier name: an alias that runs `odw`, kept until the other roots' cuts rename their call sites. The plugins are `odw-<tool>` since tools v0.2.0; each `odapkit-<tool>` is a link to its plugin, declared as the entry's `replaces`, for one minor release (§10).
 
 **Reuse by `opendap`.** The crate holds no front of its own: a front is data (`Front`: its name, its plugin prefixes on `PATH`, its built-in commands, the roots it exports to plugins), discovery runs behind a `Host` port (files, folders, environment), and the interface returns what to do (print, `exec`, fail) instead of doing it. The CLI depends on the crate (MPL-2.0), declares `Front { name: "opendap", path_prefixes: ["opendap-"], builtins: <its nouns>, export_roots: [] }`, and calls it when its own subcommand parser does not know a noun; outside a workspace discovery reads `PATH` only (§3).
 
@@ -168,7 +168,7 @@ A test in `tools/workspace`, run in every root's `full` stage for the tools that
 
 | Item | Today | This standard |
 | --- | --- | --- |
-| Maintainers' command | `odw` (Rust, `workspace/crates/odw-dispatch`) since 2026-10-27, with `odapkit` an alias that runs it; plugins `odw-<tool>` since tools v0.2.0, each old `odapkit-<tool>` a link to it for one minor release | `odw`, plugins `odw-<tool>`, Rust, shared dispatch crate |
+| Maintainers' command | `odw` (Rust, `workspace/dispatch`) since 2026-10-27, with `odapkit` an alias that runs it; plugins `odw-<tool>` since tools v0.2.0, each old `odapkit-<tool>` a link to it for one minor release | `odw`, plugins `odw-<tool>`, Rust, shared dispatch crate |
 | Discovery | `tools.toml` per root, then `PATH` (since 2026-10-27; before, `bin/` of the repositories whose `repos.tsv` entry matched `/toolkit-/`) | `tools.toml` per root, then `PATH` |
 | Help listing | name, summary, audience, stability, grouped by stability; `--json` (since 2026-10-27) | name, summary, audience, stability; `--json` |
 | `odw doctor` | built in (since 2026-10-28): discovery's problems and each tool's `--help`, `opendap.check-result/v1` | unchanged |

@@ -31,13 +31,13 @@ if [ -z "$odw" ]; then
         "Usage: odapkit TOOL [ARGS…]     the same as odw TOOL [ARGS…]" \
         "       odapkit [help] [--json]  the same as odw help [--json] (opendap.tools-list/v1)" "" \
         "Example: odapkit help --json" "" \
-        "Build odw first: cd \"$root/workspace\" && cargo build --release --locked --manifest-path crates/odw-dispatch/Cargo.toml --target-dir target"
+        "Build odw first: cd \"$root/workspace\" && cargo build --release --locked"
       exit 0 ;;
   esac
   code='tool.not_found'
   printf '%s\n' "odapkit: error $code: odw is not built" \
     "  hint: odapkit runs odw, which setup.sh builds and links next to it" \
-    "  fix: cd \"$root/workspace\" && cargo build --release --locked --manifest-path crates/odw-dispatch/Cargo.toml --target-dir target" >&2
+    "  fix: cd \"$root/workspace\" && cargo build --release --locked" >&2
   exit 1
 fi
 exec "$odw" "$@"

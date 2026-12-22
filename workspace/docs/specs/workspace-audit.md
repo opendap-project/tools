@@ -21,6 +21,7 @@ Workspace health is measured, never estimated: `odw audit` reads every repositor
 | `repositories.claude_rules_copies` | Tracked `.claude/rules/*` files |
 | `repositories.claude_md_lowercase_open_source` | `CLAUDE.md` files that write `open source` in lower case |
 | `software.rust_files_over_600_lines`, `slint_files_over_500_lines`, `python_files_over_500_lines` | Files over the line budgets (whole file, tests included) |
+| `software.crates_off_folder` | Failures of `odw crates check` ([crate folders](crates.md), RFC 0022) over every repository that tracks a `Cargo.toml`; each repository's conformance table lists its messages |
 | `docs.docs_markdown_files` | Markdown files under `docs/` |
 | `docs.specs_with_inline_history` | Specs that carry change history ("(v1.3:", "formerly", "previously", "superseded", "was renamed") |
 | `docs.docs_with_working_notes` | Docs with working-note phrases (`for now`, `next step`, `not started`, `TODO`) |

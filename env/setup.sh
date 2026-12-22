@@ -42,12 +42,12 @@ done
 
 echo "== odw and odapkit"
 # The maintainers' umbrella command (command standard §1): odw, built from the workspace domain's
-# crates/odw-dispatch into its target/ (in that folder, so its rust-toolchain.toml applies), and odapkit,
+# dispatch/, through the Cargo workspace in that folder (so its rust-toolchain.toml applies), into its
+# target/, and odapkit,
 # its earlier name, which runs it. Both are linked onto PATH; they find every tool through the workspace
 # roots' tools.toml, then PATH.
 odw_dir="$(cd "$here/../workspace" && pwd)"
-(cd "$odw_dir" && CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-4}" cargo build --release --locked \
-  --manifest-path crates/odw-dispatch/Cargo.toml --target-dir target)
+(cd "$odw_dir" && CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-4}" cargo build --release --locked)
 mkdir -p "$HOME/.local/bin"
 ln -sf "$odw_dir/target/release/odw" "$HOME/.local/bin/odw"
 ln -sf "$here/../host/bin/odapkit" "$HOME/.local/bin/odapkit"

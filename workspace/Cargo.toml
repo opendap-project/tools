@@ -1,0 +1,7 @@
+# The odw dispatch crate's Cargo workspace: a crate's folder is its name below the crate prefix (RFC 0022).
+[workspace]
+members = ["dispatch"]
+resolver = "3"
+
+[workspace.metadata.opendap]
+crate-prefix = "odw"

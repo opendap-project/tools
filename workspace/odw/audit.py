@@ -19,7 +19,7 @@ import subprocess
 import tomllib
 import sys
 
-from odw import clikit, workspace
+from odw import clikit, crates, workspace
 
 TOOL = "odw audit"
 SCHEMA = "opendap.workspace-audit/v1"
@@ -144,7 +144,8 @@ def audit(ws, rename_map=None):
     ws = pathlib.Path(ws)
     paths = repositories(ws)
     present = [p for p in paths if (ws / p / ".git").exists()]
-    r = {"repositories": {}, "software": {**{k: 0 for k, _ in BUDGETS.values()}, "test_files_running_git_unprotected": 0},
+    r = {"repositories": {}, "software": {**{k: 0 for k, _ in BUDGETS.values()}, "test_files_running_git_unprotected": 0,
+                                         "crates_off_folder": 0},
          "docs": {"docs_markdown_files": 0, "specs_with_inline_history": 0, "docs_with_working_notes": 0},
          "identifiers": {"rdns_org_opendap_uses": 0, "opendap_env_uses": 0}, "conformance": {}}
     pins, variants, no_pc, lower, rules = set(), set(), [], 0, 0
@@ -189,9 +190,11 @@ def audit(ws, rename_map=None):
                 r["identifiers"]["opendap_env_uses"] += len(OPENDAP_ENV.findall(text))
         leaky = unprotected_git_tests(repo, files)
         r["software"]["test_files_running_git_unprotected"] += len(leaky)
+        off = [m for _, v, m, _ in crates.check(repo) if v == "fail"] if any(f.endswith("Cargo.toml") for f in files) else []
+        r["software"]["crates_off_folder"] += len(off)
         r["conformance"][p] = {"pre_commit": pc.is_file(), "hooks_pin": pin or "", "claude_md_lowercase_open_source": low,
                                "claude_rules": n_rules, "tracked_files": len(files),
-                               "tests_running_git_unprotected": leaky}
+                               "tests_running_git_unprotected": leaky, "crates_off_folder": off}
     r["repositories"] = {"total": len(present), "missing": [p for p in paths if p not in present],
                          "pre_commit_variants": len(variants), "hooks_pins": sorted(pins),
                          "claude_rules_copies": rules, "claude_md_lowercase_open_source": lower,

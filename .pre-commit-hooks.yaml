@@ -48,3 +48,10 @@
   language: script
   stages: [pre-push]
   require_serial: true
+- id: crate-folders
+  name: Rust crate folders are crate names (RFC 0022)
+  description: Every tracked Cargo.toml's crate sits at the folder its name gives below its Cargo workspace's crate-prefix; no crates/ level.
+  entry: workspace/hooks/crate-folders.sh
+  language: script
+  files: (^|/)Cargo\.toml$
+  pass_filenames: false

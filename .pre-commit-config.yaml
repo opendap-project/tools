@@ -96,10 +96,10 @@ repos:
       # The odw dispatch crate: its unit and fixture-workspace tests, built into this checkout's target/.
       - id: odw-dispatch-tests
         name: workspace odw dispatch tests (cargo test)
-        entry: sh -c 'cd workspace && CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-4}" cargo test --quiet --locked --manifest-path crates/odw-dispatch/Cargo.toml --target-dir target'
+        entry: sh -c 'cd workspace && CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-4}" cargo test --quiet --locked'
         language: system
         pass_filenames: false
-        files: ^workspace/(?:crates/odw-dispatch/|rust-toolchain\.toml$)
+        files: ^workspace/(?:dispatch/|Cargo\.(?:toml|lock)$|rust-toolchain\.toml$)
   # image/
   - repo: local
     hooks:
