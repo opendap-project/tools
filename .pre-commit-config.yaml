@@ -45,7 +45,7 @@ repos:
         entry: workspace/hooks/docs-check.sh
         language: script
         types: [markdown]
-        exclude: (^|/)tests?/fixtures/
+        exclude: (^|/)(tests?/fixtures|vendor)/
       - id: requirement-ids
         name: Requirement ids registered and resolved (odw req prefixes, odw req refs)
         entry: workspace/hooks/requirement-ids.sh
