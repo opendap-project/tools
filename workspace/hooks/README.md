@@ -14,6 +14,8 @@ Shared [pre-commit](https://pre-commit.com) hooks for every OpenDAP repository. 
 | `outputs-current` | Every component's committed visual outputs match their source-hash stamp (pre-commit; hashes only) | [`outputs-current.sh`](outputs-current.sh) |
 | `outputs-regenerate` | Before a push, the pushed components' outputs regenerate to the committed files | [`outputs-regenerate.sh`](outputs-regenerate.sh) |
 | `crate-folders` | Every Rust crate sits at the folder its name gives below its Cargo workspace's `crate-prefix` ([RFC 0022](https://github.com/opendap-project/rfcs/blob/main/text/0022-crate-folders-are-crate-names.md), [spec](../docs/specs/crates.md)) | [`crate-folders.sh`](crate-folders.sh) |
+| `docs-check` | Every Markdown file a commit changes passes `odw docs check --strict`; test fixtures are left out (WS-20) | [`docs-check.sh`](docs-check.sh) |
+| `requirement-ids` | When a requirements file or `id-prefixes.tsv` changes: every prefix registered for its owner, and no file in the workspace citing an unknown requirement; skipped outside a workspace (WS-20) | [`requirement-ids.sh`](requirement-ids.sh) |
 
 Use them from a repository's `.pre-commit-config.yaml`, pinned to a tag of this repository:
 

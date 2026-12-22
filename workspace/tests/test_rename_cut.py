@@ -21,7 +21,7 @@ MAP = [
 ]
 LANDINGS = ["--landing", "toolkit-host=host", "--landing", "toolkit-hooks=hooks"]
 REQ_TOML = ('schema = "opendap.requirements/v1"\n\n[[block]]\nmarkdown = "# Host requirements\\n"\n\n[[block]]\n'
-            '[[block.requirement]]\nid = "TK-100"\ntext = "Hooks follow [the hooks guide](' + ORG
+            '[[block.requirement]]\nid = "XT-100"\ntext = "Hooks follow [the hooks guide](' + ORG
             + '/toolkit-hooks/blob/main/README.md)."\npriority = "must"\nstatus = "confirmed"\n')
 HOST = {
     "README.md": (f"# Host\n\nHooks: [guide]({ORG}/toolkit-hooks/blob/main/README.md); "

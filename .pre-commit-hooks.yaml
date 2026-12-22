@@ -55,3 +55,17 @@
   language: script
   files: (^|/)Cargo\.toml$
   pass_filenames: false
+- id: docs-check
+  name: Docs gates on the changed Markdown (odw docs check --strict)
+  description: Every Markdown file a commit changes passes odw docs check --strict; files not touched are not read.
+  entry: workspace/hooks/docs-check.sh
+  language: script
+  types: [markdown]
+  exclude: (^|/)tests?/fixtures/
+- id: requirement-ids
+  name: Requirement ids registered and resolved (odw req prefixes, odw req refs)
+  description: When a requirements file or the id-prefix registry changes, every prefix is registered for its owner and no file in the workspace cites an unknown requirement.
+  entry: workspace/hooks/requirement-ids.sh
+  language: script
+  files: ((^|/)docs/requirements/requirements\.toml|(^|/)id-prefixes\.tsv)$
+  pass_filenames: false

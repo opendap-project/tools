@@ -40,6 +40,18 @@ repos:
         language: script
         files: (^|/)Cargo\.toml$
         pass_filenames: false
+      - id: docs-check
+        name: Docs gates on the changed Markdown (odw docs check --strict)
+        entry: workspace/hooks/docs-check.sh
+        language: script
+        types: [markdown]
+        exclude: (^|/)tests?/fixtures/
+      - id: requirement-ids
+        name: Requirement ids registered and resolved (odw req prefixes, odw req refs)
+        entry: workspace/hooks/requirement-ids.sh
+        language: script
+        files: ((^|/)docs/requirements/requirements\.toml|(^|/)id-prefixes\.tsv)$
+        pass_filenames: false
   # core/: odw render
   - repo: local
     hooks:

@@ -21,7 +21,7 @@ def test_ids_entries_and_files():
     assert got["no-stray-files"] == ("workspace/hooks/no-stray-files.sh", r"\.(pdf|html?)$")
     assert got["kicad-dru-composed"][0] == "electronics/pcb/dru/compose.py check"
     assert set(got) == {"kicad-erc", "kicad-drc", "no-fab-outputs", "no-stray-files", "kicad-dru-composed",
-                        "outputs-current", "outputs-regenerate", "crate-folders"}
+                        "outputs-current", "outputs-regenerate", "crate-folders", "docs-check", "requirement-ids"}
 
 
 def test_every_entry_is_an_executable_here():
