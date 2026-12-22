@@ -135,6 +135,7 @@ def _slug(text):
 
 class Sch:
     type = "kicad-sch"
+    extensions = (".kicad_sch",)
     defaults = {"kicad_theme": ""}
 
     def program(self):
@@ -175,6 +176,7 @@ class Sch:
 
 class Pcb:
     type = "kicad-pcb"
+    extensions = (".kicad_pcb",)
     defaults = {"kicad_theme": "", "layers": [], "views": list(VIEWS), "size": [1600, 1200], "glb": False}
 
     def program(self):

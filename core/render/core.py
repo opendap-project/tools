@@ -117,6 +117,16 @@ def load(comp):
     return sources
 
 
+def _inside(top, p, extensions):
+    """True when `p`, relative to the component folder `top`, is a file inside it (links resolved) that ends with
+    one of `extensions`; the program a source goes to acts on its type (freecadcmd runs a .py it is given)."""
+    if os.path.isabs(p) or ".." in p.split("/"):
+        return False
+    full = os.path.realpath(os.path.join(top, p))
+    return (os.path.isfile(full) and os.path.commonpath([full, top]) == top
+            and p.lower().endswith(extensions) and full.lower().endswith(extensions))
+
+
 def _source(path, i, s):
     where = "%s: source %d" % (path, i + 1)
     a = ADAPTERS.get(s.get("type"))
@@ -129,11 +139,15 @@ def _source(path, i, s):
         raise Problem("outputs.invalid", "%s: unknown keys %s" % (where, ", ".join(extra)),
                       "a %s source takes %s" % (a.type, ", ".join(sorted(allowed))), "odw render --help", 2)
     p, top = s["path"], os.path.realpath(os.path.dirname(path))
-    full = os.path.realpath(os.path.join(top, p))
-    if (os.path.isabs(p) or ".." in p.split("/") or not os.path.isfile(full)
-            or os.path.commonpath([full, top]) != top):
-        raise Problem("outputs.invalid", "%s: no file %s in the component" % (where, p),
-                      "path is relative to the folder of outputs.toml, inside it", "odw render --help", 2)
+    if not _inside(top, p, a.extensions):
+        raise Problem("outputs.invalid", "%s: no %s file %s in the component" % (where, "/".join(a.extensions), p),
+                      "path is relative to the folder of outputs.toml, inside it, with the adapter's extension",
+                      "odw render --help", 2)
+    theme = s.get("kicad_theme")
+    if theme and not (isinstance(theme, str) and _inside(top, theme, (".json",))):
+        raise Problem("outputs.invalid", "%s: no theme file %s in the component" % (where, theme),
+                      "kicad_theme is a .json file relative to the folder of outputs.toml, inside it",
+                      "odw render --help", 2)
     src = dict(a.defaults, **s)
     src.setdefault("name", os.path.splitext(os.path.basename(p))[0])
     if not isinstance(src["name"], str) or not NAME.fullmatch(src["name"]):

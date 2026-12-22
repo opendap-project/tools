@@ -95,6 +95,7 @@ class Normalize(unittest.TestCase):
 class Stub:
     """An adapter without a program: one text output and one PNG, made from the source's bytes."""
     type = "stub"
+    extensions = (".txt",)
     defaults = {"views": ["top"]}
 
     def program(self):
@@ -180,7 +181,7 @@ class Stamps(unittest.TestCase):
         cases = {
             'schema = "x"\n': "schema",
             'schema = "opendap.outputs/v1"\n[[source]]\ntype = "nope"\npath = "src/model.txt"\n': "type",
-            'schema = "opendap.outputs/v1"\n[[source]]\ntype = "stub"\npath = "../model.txt"\n': "no file",
+            'schema = "opendap.outputs/v1"\n[[source]]\ntype = "stub"\npath = "../model.txt"\n': "in the component",
             'schema = "opendap.outputs/v1"\n[[source]]\ntype = "stub"\npath = "src/model.txt"\ncolour = 1\n': "unknown keys",
             'schema = "opendap.outputs/v1"\n[[source]]\ntype = "stub"\npath = "src/model.txt"\n'
             '[[source]]\ntype = "stub"\npath = "src/model.txt"\n': "two sources",
@@ -211,7 +212,36 @@ class Stamps(unittest.TestCase):
         self.write("outputs.toml", 'schema = "opendap.outputs/v1"\n[[source]]\ntype = "stub"\npath = "src/link.txt"\n')
         with self.assertRaises(core.Problem) as e:
             core.load(self.comp)
-        self.assertIn("no file", e.exception.message)
+        self.assertIn("in the component", e.exception.message)
+
+    def test_a_source_has_its_adapters_extension(self):
+        """freecadcmd runs a .py it is given: a source goes to its program only with the adapter's extension."""
+        self.write("src/evil.py", "print('ran')\n")
+        for typ, path in (("stub", "src/evil.py"), ("freecad", "src/evil.py"), ("blender", "src/model.txt"),
+                          ("kicad-sch", "src/model.txt")):
+            with self.subTest(type=typ):
+                self.write("outputs.toml", 'schema = "opendap.outputs/v1"\n[[source]]\ntype = "%s"\npath = "%s"\n'
+                           % (typ, path))
+                with self.assertRaises(core.Problem) as e:
+                    core.load(self.comp)
+                self.assertEqual(e.exception.code, "outputs.invalid")
+
+    def test_a_kicad_theme_is_a_json_file_inside_the_component(self):
+        self.write("src/board.kicad_sch", "")
+        self.write("src/theme.json", "{}")
+        outside = os.path.join(self.tmp, "theme.json")
+        with open(outside, "w") as fh:
+            fh.write("{}")
+        os.symlink(outside, os.path.join(self.comp, "src", "link.json"))
+        ok = 'schema = "opendap.outputs/v1"\n[[source]]\ntype = "kicad-sch"\npath = "src/board.kicad_sch"\n'
+        self.write("outputs.toml", ok + 'kicad_theme = "src/theme.json"\n')
+        self.assertEqual(core.load(self.comp)[0]["kicad_theme"], "src/theme.json")
+        for theme in (outside, "../theme.json", "src/link.json", "src/model.txt"):
+            with self.subTest(theme=theme):
+                self.write("outputs.toml", ok + 'kicad_theme = "%s"\n' % theme)
+                with self.assertRaises(core.Problem) as e:
+                    core.load(self.comp)
+                self.assertEqual(e.exception.code, "outputs.invalid")
 
     def test_links_in_outputs_are_refused_and_nothing_outside_changes(self):
         victim = os.path.join(self.tmp, "victim")

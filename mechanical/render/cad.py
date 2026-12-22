@@ -17,7 +17,8 @@ from kicad_render import Unavailable, _run
 
 FREECAD_SCRIPT = r'''
 import sys, FreeCAD, Import
-src, out = sys.argv[-2], sys.argv[-1]
+import os
+src, out = os.environ["ODW_RENDER_SOURCE"], os.environ["ODW_RENDER_OUTPUT"]
 doc = FreeCAD.openDocument(src)
 objs = [o for o in doc.RootObjects if hasattr(o, "Shape")]
 Import.export(objs, out)
@@ -91,6 +92,7 @@ def _env():
 
 class FreeCAD:
     type = "freecad"
+    extensions = (".fcstd",)
     defaults = {"views": [], "glb": True}
 
     def program(self):
@@ -114,7 +116,8 @@ class FreeCAD:
             script, glb = os.path.join(work, "export.py"), os.path.join(work, "model.glb")
             with open(script, "w") as fh:
                 fh.write(FREECAD_SCRIPT)
-            _run([cmd, script, os.path.join(comp, src["path"]), glb], _env())
+            # freecadcmd runs every .py or .FCMacro it is given: it gets the script only, and the paths by environment.
+            _run([cmd, script], {**_env(), "ODW_RENDER_SOURCE": os.path.join(comp, src["path"]), "ODW_RENDER_OUTPUT": glb})
             name = os.path.splitext(os.path.basename(src["path"]))[0]
             out[name + ".glb"] = read_bytes(glb)
         return out
@@ -122,6 +125,7 @@ class FreeCAD:
 
 class Blender:
     type = "blender"
+    extensions = (".blend",)
     defaults = {"views": ["front", "top", "iso"], "glb": True, "size": [1600, 1200]}
 
     def program(self):
@@ -146,7 +150,7 @@ class Blender:
         with open(script, "w") as fh:
             fh.write(BLENDER_SCRIPT)
         w, h = src["size"]
-        _run([cmd, "--background", "--factory-startup", os.path.join(comp, src["path"]), "--python", script, "--",
+        _run([cmd, "--background", "--factory-startup", "--disable-autoexec", os.path.join(comp, src["path"]), "--python", script, "--",
               pngs, glb, str(w), str(h), ",".join(src["views"])], _env())
         out = {"render/%s.png" % v: normalize.png(read_bytes(os.path.join(pngs, v + ".png")))
                for v in src["views"]}
