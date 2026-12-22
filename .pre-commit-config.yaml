@@ -34,6 +34,12 @@ repos:
         entry: workspace/hooks/no-stray-files.sh
         language: script
         files: \.(pdf|html?)$
+      - id: crate-folders
+        name: Rust crate folders are crate names (RFC 0022)
+        entry: workspace/hooks/crate-folders.sh
+        language: script
+        files: (^|/)Cargo\.toml$
+        pass_filenames: false
   # core/: odw render
   - repo: local
     hooks:

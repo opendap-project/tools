@@ -3,7 +3,6 @@
 | Folder | Content |
 | --- | --- |
 | [`host/`](host/README.md) | The `odapkit` alias of `odw` (the host setup is in `env/`) |
-| [`verify/`](verify/README.md) | `odap-inject`, which graduates to Blackbird (HL-74) |
 | [`image/`](image/README.md) | Tools to build Blackbird OS images and the software that goes into them, for the platform's maintainers |
 | [`core/`](core/README.md) | What every domain shares: command-line conventions and their conformance test, the evaluation-matrix engine, the `odw` package's shared modules, the [component export contract](core/docs/specs/component-export.md) every component follows |
 | [`documentation/`](documentation/README.md) | The documentation engines: requirements as data, docs gates and index, RFC status, verification matrices |
@@ -15,7 +14,6 @@
 | [`workspace/`](workspace/README.md) | `odw` itself and the workspace tools: plan, audit, shared files, the restructure's cut engine; the [shared pre-commit hooks](workspace/hooks/README.md) every OpenDAP repository pins (`.pre-commit-hooks.yaml` at this root) |
 | [`mechanical/`](mechanical/README.md) | Mechanical tooling: the FreeCAD export and `odw render`'s CAD adapters |
 | [`measure/`](measure/README.md) | Measurement tooling for OpenDAP: motion recorded on screen and measured (`odw motion`) |
-| [`verify/`](verify/README.md) | Verification tooling for OpenDAP: simulations and samples captured from sessions, on the virtual T1 now and on prototypes later |
 
 Each folder keeps its own `README.md`, `CLAUDE.md` and `REUSE.toml`; the licence texts are in `LICENSES/`. The former `toolkit-hardware`, `toolkit-host`, `toolkit-image`, `toolkit-verify` and `toolkit-hooks` repositories came here with their history ([RFC 0017](https://github.com/opendap-project/rfcs/blob/main/text/0017-naming-and-topology.md)), and their content is now in the domain folders; `host/` keeps the `odapkit` alias and `verify/` the `odap-inject` crate.
 

@@ -67,7 +67,7 @@ On a Linux host the build VM is optional: mkosi can run on the host itself. Only
 | Image definition: packages, units, session, boot | `blackbird-os/image/` | The image (L1); its outputs in `image/mkosi.output/` |
 | Virtual hardware: layers, models, the virtual board's support package | `virtual-devices` | QEMU's devices; the support package passed into `qemu` images by `odw image`; the description through fw_cfg |
 | Maintainer tools: image, sysroot, cross-build, deploy, development key, security check | `toolkit-image` | Host only |
-| Test instrumentation (`odap-inject`) | `toolkit-verify` | A development extension only |
+| Test instrumentation (`blackbird-testing-inject`) | `blackbird` (`testing/inject`) | A development extension only (`odw deploy --extension testing`) |
 
 ### Generated trees
 
