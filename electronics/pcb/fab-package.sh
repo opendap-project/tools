@@ -26,11 +26,11 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -f "$pro" ] || usage "no project file ${pro:-given} (PROJECT.kicad_pro)"
-here="$(cd "$(dirname "$0")/../.." && pwd)"  # electronics/ (HL-71)
+here="$(cd "$(dirname "$0")/.." && pwd)"  # electronics/ (this script is pcb/fab-package.sh)
 # The kicad-erc and kicad-drc hooks' engine, in this folder's hooks/ (HL-71 phase 3).
-check="$here/hooks/kicad-check.sh"
-[ -x "$check" ] || {
-  printf 'fab-package.sh: error repo.not_found: kicad-check.sh not found at %s\n  hint: ERC and DRC run through the electronics folder'"'"'s hooks/kicad-check.sh\n  fix: git -C "%s" status\n' "$check" "$here" >&2
+kicad_check="$here/hooks/kicad-check.sh"
+[ -x "$kicad_check" ] || {
+  printf 'fab-package.sh: error repo.not_found: kicad-check.sh not found at %s\n  hint: ERC and DRC run through the electronics folder'"'"'s hooks/kicad-check.sh\n  fix: git -C "%s" status\n' "$kicad_check" "$here" >&2
   exit 2
 }
 # With --json, stdout carries only the document: the progress goes to stderr.
@@ -42,18 +42,18 @@ kicad_py="${KICAD_PYTHON:-/Applications/KiCad/KiCad.app/Contents/Frameworks/Pyth
 [ -x "$kicad_cli" ] || kicad_cli="$(command -v kicad-cli)"
 rev="$(git -C "$dir" describe --tags --always --dirty 2>/dev/null || echo untracked)"
 
-if [ $check -eq 1 ]; then
+if [ "$check" -eq 1 ]; then
   [ -f "$pcb" ] && [ -f "$sch" ] || { echo "fab-package.sh: $name needs $name.kicad_pcb and $name.kicad_sch" >&2; exit 1; }
   echo "== ERC / DRC"
-  "$check" erc "$sch"
-  "$check" drc "$pcb"
+  "$kicad_check" erc "$sch"
+  "$kicad_check" drc "$pcb"
   echo "== Checks pass: $name ($rev); nothing written"
   exit 0
 fi
 if [ $skip -eq 0 ]; then
   echo "== ERC / DRC"
-  "$check" erc "$sch"
-  "$check" drc "$pcb"
+  "$kicad_check" erc "$sch"
+  "$kicad_check" drc "$pcb"
 else
   rev="$rev-UNCHECKED"
   echo "WARNING: ERC/DRC skipped; the package is marked UNCHECKED." >&2

@@ -159,5 +159,29 @@ class KicadCheck(unittest.TestCase):
             self.assertRegex(r.stderr, r"error input\.invalid: .*\n  hint: .*\n  fix: ")
 
 
+class FabPackageChecks(KicadCheck):
+    """pcb/fab-package.sh runs ERC and DRC through hooks/kicad-check.sh; --check only checks and writes nothing."""
+
+    SCRIPT = os.path.join(ROOT, "pcb", "fab-package.sh")
+
+    def run_fab(self, *args):
+        env = {**os.environ, "FAKE_LOG": self.log, "KICAD_CLI": self.cli}
+        return subprocess.run([self.SCRIPT, *args], cwd=self.proj, capture_output=True, text=True, env=env)
+
+    def test_check_writes_nothing(self):
+        out = os.path.join(self.tmp, "out")
+        r = self.run_fab("good.kicad_pro", "--check", "--out", out)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("nothing written", r.stdout)
+        self.assertFalse(os.path.exists(out))
+        self.assertFalse(os.path.exists(os.path.join(self.proj, "fab")))
+        self.assertEqual([c[0] for c in self.calls()], ["sch", "pcb"])
+
+    def test_check_fails_on_violations(self):
+        r = self.run_fab("bad.kicad_pro", "--check")
+        self.assertEqual(r.returncode, 1)
+        self.assertNotIn("nothing written", r.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

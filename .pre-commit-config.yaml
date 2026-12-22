@@ -75,7 +75,7 @@ repos:
         entry: sh -c 'cd electronics && python3 -m unittest tests.test_kicad_check && cd pcb/dru && python3 -m unittest discover tests'
         language: system
         pass_filenames: false
-        files: ^electronics/(?:hooks/|pcb/dru/|bin/odw-dru$|tests/test_kicad_check\.py$|tools\.toml$)
+        files: ^electronics/(?:hooks/|pcb/dru/|pcb/fab-package\.sh$|bin/odw-dru$|tests/test_kicad_check\.py$|tools\.toml$)
   # The root's requirements and Python project, and workspace/ (odw itself)
   - repo: local
     hooks:
