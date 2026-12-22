@@ -31,7 +31,7 @@ repos:
       # This repository provides the shared hooks, so it runs them from its own tree.
       - id: no-stray-files
         name: No stray files
-        entry: hooks/hooks/no-stray-files.sh
+        entry: workspace/hooks/no-stray-files.sh
         language: script
         files: \.(pdf|html?)$
   # hardware/
@@ -44,7 +44,7 @@ repos:
         entry: sh -c 'cd core/render && python3 -m unittest tests.test_render'
         language: system
         pass_filenames: false
-        files: ^(?:core/clihost\.py$|core/render/|core/bin/odw-render$|electronics/render/|mechanical/render/|hooks/hooks/outputs-)
+        files: ^(?:core/clihost\.py$|core/render/|core/bin/odw-render$|electronics/render/|mechanical/render/|workspace/hooks/outputs-)
   # electronics/
   - repo: local
     hooks:
@@ -69,15 +69,13 @@ repos:
         language: system
         pass_filenames: false
         files: ^(?:core/clihost\.py$|core/lib/cli\.sh$|electronics/(?:(bin|lib|craft|pcb|schematic|variant|tests)/|tools\.toml$))
-  # hooks/
-  - repo: local
-    hooks:
-      - id: hooks-tests
-        name: hooks hook and tool tests (python3 -m unittest discover tests)
-        entry: sh -c 'cd hooks && python3 -m unittest discover tests'
+      # The engines of the shared KiCad hooks (kicad-erc, kicad-drc, kicad-dru-composed) and odw dru, which shares one.
+      - id: kicad-hook-engines-tests
+        name: electronics KiCad hook engines and odw dru (tests/test_kicad_check.py, pcb/dru/tests)
+        entry: sh -c 'cd electronics && python3 -m unittest tests.test_kicad_check && cd pcb/dru && python3 -m unittest discover tests'
         language: system
         pass_filenames: false
-        files: ^hooks/(?:(bin|hooks|lib|tests)/|tools\.toml$|\.pre-commit-hooks\.yaml$)
+        files: ^electronics/(?:hooks/|pcb/dru/|bin/odw-dru$|tests/test_kicad_check\.py$|tools\.toml$)
   # The root's requirements and Python project, and workspace/ (odw itself)
   - repo: local
     hooks:
@@ -94,7 +92,7 @@ repos:
         entry: uv run --quiet pytest -q
         language: system
         pass_filenames: false
-        files: ^(?:(?:core|documentation|env|workspace)/(?:odw|tests|bin|lib|component)/|core/clihost\.py$|(?:core|documentation|env|workspace)/tools\.toml$|schemas/|pyproject\.toml$|uv\.lock$|conftest\.py$)
+        files: ^(?:(?:core|documentation|env|workspace)/(?:odw|tests|bin|lib|component|hooks)/|core/clihost\.py$|(?:core|documentation|env|workspace)/tools\.toml$|schemas/|pyproject\.toml$|uv\.lock$|conftest\.py$|\.pre-commit-hooks\.yaml$|electronics/(?:hooks/|pcb/dru/compose\.py$))
       # The odw dispatch crate: its unit and fixture-workspace tests, built into this checkout's target/.
       - id: odw-dispatch-tests
         name: workspace odw dispatch tests (cargo test)

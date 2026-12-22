@@ -63,7 +63,7 @@ FORBIDDEN_VERBS = ("info", "show", "ls", "rm", "remove")
 VERB_SOURCE = re.compile(r"""add_parser\(\s*["'](%s)["']|^\s*"?(%s)"?\)\s|^\s*(%s)\|""" % (("|".join(FORBIDDEN_VERBS),) * 3), re.M)
 RUST_VERB = re.compile(r"#\[derive\([^)]*Subcommand[^)]*\)\][^}]*?\b(Info|Show|Ls|Rm|Remove)\b", re.S)
 RUNS = re.compile(r"python3?\"?\s+(?:-m\s+([\w.]+)|\"?\$\w+/([\w./-]+\.py))|exec\s+\"\$\w+/([\w./-]+)\""
-                  r"|^from\s+([\w.]+)\s+import|\$hooks/hooks/([\w.-]+)", re.M)
+                  r"|^from\s+([\w.]+)\s+import|^\s*check=\"\$here/([\w./-]+)\"", re.M)
 
 
 def roots_in(repos_tsv):

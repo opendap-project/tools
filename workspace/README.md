@@ -9,6 +9,7 @@ The maintainers' workspace tools: `odw` itself (dispatch, discovery, `check`, `d
 - `bin/odw-audit` — workspace metrics from every repository's tracked files, with dated snapshots: [workspace audit](docs/specs/workspace-audit.md)
 - `bin/odw-sync` — shared boilerplate from the workspace templates: `--check` reports drift, `--apply` repairs it; it also generates each repository's `.github/CODEOWNERS` from the workspace's `owners.tsv`: [workspace sync](docs/specs/workspace-sync.md)
 - `bin/odw-rename` — one root's cut from the rename map ([RFC 0017](https://github.com/opendap-project/rfcs/blob/main/text/0017-naming-and-topology.md) §7): `merge` builds the root repository from its sources with their history, `plan` lists every move and link, URL and identifier rewrite, `apply` performs them with `git mv` and local commits, `check` lists the old names left, `links` the old and broken repository URLs left across the workspace after the cuts: [rename](docs/specs/rename.md)
+- `hooks/` — the shared pre-commit hooks' scripts that check a whole repository (stray files, fab outputs, visual outputs); every hook, its entry and how to pin them: [shared hooks](hooks/README.md)
 - `odw/` — their modules of the `odw` package (`audit`, `plan`, `plan_mirror`, `sync`, `owners`, `check_hooks`, and `rename*`, the cut engine)
 - `rust-toolchain.toml` — the Rust toolchain `odw` builds with; `setup.sh` builds it from this folder into `target/`
 - `tools.toml` — the tools this folder declares to the maintainers' umbrella command

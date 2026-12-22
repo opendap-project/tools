@@ -4,9 +4,9 @@
 # Usage: odw dru compose [--stdout|--dry-run] MANIFEST...   write <project>.kicad_dru from <project>.dru.toml
 #        odw dru check [--json] [MANIFEST...]     verify; no manifest = every *.dru.toml in the repo
 #
-# The engine is hooks/kicad-dru.py in this repository, the script the kicad-dru-composed
+# The engine is pcb/dru/compose.py in this folder, the script the kicad-dru-composed
 # pre-commit hook runs, so the tool and the hook never disagree. The manifest format is in its
-# help and in this repository's README.
+# help and in pcb/dru/README.md.
 #
 # Examples:
 #   odw dru check --json
@@ -24,4 +24,4 @@ case "${1:-}" in
 esac
 command -v python3 >/dev/null 2>&1 || cli_fail "tool.missing" "python3 not found" \
   "the composition runs with Python 3.11 or later" "\"\${ODAP_TOOLS_DIR:-<tools>}/env/setup.sh\""
-exec python3 "$here/hooks/kicad-dru.py" "$@"
+exec python3 "$here/pcb/dru/compose.py" "$@"

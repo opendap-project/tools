@@ -32,3 +32,12 @@ replaces = "odapkit-stackup"
 audience = "maintainer"
 stability = "preview"
 probe = [{ call = ["stack", "{root}/pcb/stackup/tests/fixtures/fixture.toml", "--json"], reaches = "pcb/stackup/stackup.py" }]
+
+[[tool]]
+name = "dru"
+summary = "Compose a KiCad project's .kicad_dru from its fab and product rule sources, or check it"
+entry = "bin/odw-dru"
+replaces = "odapkit-dru"
+audience = "maintainer"
+stability = "preview"
+probe = [{ call = ["check", "--json", "{root}/pcb/dru/tests/fixtures/dru/hardware/demo.dru.toml"], reaches = "pcb/dru/compose.py" }]

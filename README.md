@@ -3,7 +3,6 @@
 | Folder | Content |
 | --- | --- |
 | [`hardware/`](hardware/README.md) | The hardware tools' Python project, and the [component export contract](hardware/docs/specs/component-export.md) every component follows |
-| [`hooks/`](hooks/README.md) | Shared [pre-commit](https://pre-commit.com) hooks for every OpenDAP repository |
 | [`host/`](host/README.md) | Developer host setup for OpenDAP: the tools, toolchains and checks every contributor installs |
 | [`image/`](image/README.md) | Tools to build Blackbird OS images and the software that goes into them, for the platform's maintainers |
 | [`core/`](core/README.md) | What every domain shares: command-line conventions and their conformance test, the evaluation-matrix engine, the `odw` package's shared modules |
@@ -13,12 +12,12 @@
 | [`sim/`](sim/README.md) | The study runner: a board's simulation regression checks (`odw sim`) |
 | [`electronics/`](electronics/README.md) | Electronics tooling: PCB and schematic craft checks, the layer stack and impedance solver, board variants |
 | [`env/`](env/README.md) | The maintainers' host environment: QEMU for virtual devices, a LAN address for them, the build VM, the indexer |
-| [`workspace/`](workspace/README.md) | `odw` itself and the workspace tools: plan, audit, shared files, the restructure's cut engine |
+| [`workspace/`](workspace/README.md) | `odw` itself and the workspace tools: plan, audit, shared files, the restructure's cut engine; the [shared pre-commit hooks](workspace/hooks/README.md) every OpenDAP repository pins (`.pre-commit-hooks.yaml` at this root) |
 | [`mechanical/`](mechanical/README.md) | Mechanical tooling: the FreeCAD export and `odw render`'s CAD adapters |
 | [`measure/`](measure/README.md) | Measurement tooling for OpenDAP: motion recorded on screen and measured (`odw motion`) |
 | [`verify/`](verify/README.md) | Verification tooling for OpenDAP: simulations and samples captured from sessions, on the virtual T1 now and on prototypes later |
 
-Each folder keeps its own `README.md`, `CLAUDE.md` and `REUSE.toml`; the licence texts are in `LICENSES/`. `hardware/`, `hooks/`, `host/`, `image/` and `verify/` came from the former `toolkit-hardware`, `toolkit-hooks`, `toolkit-host`, `toolkit-image` and `toolkit-verify` repositories with their history ([RFC 0017](https://github.com/opendap-project/rfcs/blob/main/text/0017-naming-and-topology.md)); their content moves into the domain folders one domain at a time (`core/`, `documentation/`, `electronics/`, `env/`, `measure/`, `mechanical/`, `parts/`, `schemas/`, `sim/` and `workspace/` so far).
+Each folder keeps its own `README.md`, `CLAUDE.md` and `REUSE.toml`; the licence texts are in `LICENSES/`. `hardware/`, `host/`, `image/` and `verify/` came from the former `toolkit-hardware`, `toolkit-host`, `toolkit-image` and `toolkit-verify` repositories with their history, as did `toolkit-hooks`, whose content is now in `workspace/hooks/` and `electronics/` ([RFC 0017](https://github.com/opendap-project/rfcs/blob/main/text/0017-naming-and-topology.md)); their content moves into the domain folders one domain at a time (`core/`, `documentation/`, `electronics/`, `env/`, `measure/`, `mechanical/`, `parts/`, `schemas/`, `sim/` and `workspace/` so far).
 
 ## Tests never inherit a hook's git variables
 
@@ -27,7 +26,7 @@ Under a pre-commit hook, git exports `GIT_DIR`, `GIT_INDEX_FILE` and others. A t
 | Tests | Protection |
 | --- | --- |
 | Python under pytest (every suite the root's `pyproject.toml` runs, `core/tests`, `core/component/tests`, `documentation/tests`, `env/tests`, `schemas/tests` and `workspace/tests`) | the autouse fixture in the root's `conftest.py`, which applies to every test below it |
-| Python under unittest (`electronics/`, `hardware/`, `hooks/`, `image/`, `measure/`, `parts/`, `sim/`) | at the top of each test module, after its imports: `for _k in [k for k in os.environ if k.startswith("GIT_")]: del os.environ[_k]` (in the module, because `python3 -m unittest discover tests` never imports `tests/__init__.py`) |
+| Python under unittest (`electronics/`, `hardware/`, `image/`, `measure/`, `parts/`, `sim/`) | at the top of each test module, after its imports: `for _k in [k for k in os.environ if k.startswith("GIT_")]: del os.environ[_k]` (in the module, because `python3 -m unittest discover tests` never imports `tests/__init__.py`) |
 | Rust (`workspace/crates/odw-dispatch/tests/odw.rs`) | the `command()` helper, which starts every child from `env_clear()`; a helper that only drops git's variables calls `env_remove` for each `GIT_*` one |
 | Shell (`image/tests/cli.sh`, `measure/tests/cli.sh`) | after `set -u`: `for v in $(env \| sed -n 's/^\(GIT_[A-Za-z0-9_]*\)=.*/\1/p'); do unset "$v"; done` |
 

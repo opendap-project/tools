@@ -3,7 +3,7 @@
 The channel fixtures copy the structure of each source (Digi-Key's __NEXT_DATA__, FindChips'
 result rows, the JLCPCB parts API, and the documented responses of the keyed APIs) with made-up
 part numbers and values; they are named *.synthetic.txt because they are not saved web pages
-(toolkit-hooks' no-stray-files keeps HTML out of the repository). No network access: the end-to-end test fills the fetch cache and runs
+(the shared no-stray-files hook keeps HTML out of the repository). No network access: the end-to-end test fills the fetch cache and runs
 the tool with --offline.
 
 Run from the repository root: python3 -m unittest discover tests

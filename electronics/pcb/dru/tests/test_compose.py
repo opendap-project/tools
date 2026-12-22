@@ -1,4 +1,4 @@
-"""Tests for hooks/kicad-dru.py on the fixture in tests/fixtures/dru, and for bin/odw-dru, the same engine
+"""Tests for pcb/dru/compose.py on the fixture in tests/fixtures/dru, and for bin/odw-dru, the same engine
 reached as `odw dru` (the one DRU test suite: the hook and the tool never disagree).
 
 Run from the repository root: python3 -m unittest discover tests
@@ -13,9 +13,10 @@ import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TOOL = os.path.join(HERE, "..", "hooks", "kicad-dru.py")
-WRAPPER = os.path.join(HERE, "..", "bin", "odw-dru")
-TOOLS_TOML = os.path.join(HERE, "..", "tools.toml")
+ELECTRONICS = os.path.join(HERE, "..", "..", "..")
+TOOL = os.path.join(HERE, "..", "compose.py")
+WRAPPER = os.path.join(ELECTRONICS, "bin", "odw-dru")
+TOOLS_TOML = os.path.join(ELECTRONICS, "tools.toml")
 FIXTURE = os.path.join(HERE, "fixtures", "dru")
 MANIFEST = "hardware/demo.dru.toml"
 TARGET = "hardware/demo.kicad_dru"
@@ -237,7 +238,7 @@ class KicadDru(unittest.TestCase):
 
 
 class OdapkitDru(unittest.TestCase):
-    """bin/odw-dru: `odw dru` runs hooks/kicad-dru.py, the kicad-dru-composed hook's engine."""
+    """bin/odw-dru: `odw dru` runs pcb/dru/compose.py, the kicad-dru-composed hook's engine."""
 
     FAB = '(version 1)\n(rule "Fab: track width"\n\t(constraint track_width (min 0.1mm))\n)\n'
     PRODUCT = '(version 1)\n(rule "Product: track width"\n\t(constraint track_width (min 0.2mm))\n)\n'

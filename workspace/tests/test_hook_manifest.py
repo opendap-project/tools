@@ -1,0 +1,35 @@
+"""The shared hooks' manifest (.pre-commit-hooks.yaml at this root): the ids and arguments other repositories pin stay
+as they were, every entry is an executable of this checkout, and the hooks' README lists every hook."""
+import pathlib
+import re
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+MANIFEST = ROOT / ".pre-commit-hooks.yaml"
+README = ROOT / "workspace" / "hooks" / "README.md"
+
+
+def hooks():
+    text = MANIFEST.read_text()
+    return [dict(re.findall(r"^\s+(\w+): (.*)$", "  id: " + block, re.M)) for block in text.split("- id: ")[1:]]
+
+
+def test_ids_entries_and_files():
+    got = {h["id"]: (h["entry"], h.get("files")) for h in hooks()}
+    check = "electronics/hooks/kicad-check.py"
+    assert got["kicad-erc"] == (f"{check} erc", r"\.kicad_sch$")
+    assert got["kicad-drc"] == (f"{check} drc", r"\.kicad_pcb$")
+    assert got["no-stray-files"] == ("workspace/hooks/no-stray-files.sh", r"\.(pdf|html?)$")
+    assert got["kicad-dru-composed"][0] == "electronics/pcb/dru/compose.py check"
+    assert set(got) == {"kicad-erc", "kicad-drc", "no-fab-outputs", "no-stray-files", "kicad-dru-composed",
+                        "outputs-current", "outputs-regenerate"}
+
+
+def test_every_entry_is_an_executable_here():
+    for h in hooks():
+        entry = ROOT / h["entry"].split()[0]
+        assert entry.is_file() and entry.stat().st_mode & 0o111, h["id"]
+
+
+def test_readme_lists_every_hook():
+    table = set(re.findall(r"^\| `([a-z-]+)` \|", README.read_text(), re.M))
+    assert table == {h["id"] for h in hooks()}

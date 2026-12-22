@@ -1,0 +1,44 @@
+# Shared pre-commit hooks
+
+Shared [pre-commit](https://pre-commit.com) hooks for every OpenDAP repository. Everything runs locally; there is no CI. The hook definitions are in `.pre-commit-hooks.yaml` at the root of this repository; each entry is a script of this checkout, in this folder or next to its engine in a domain folder.
+
+## Hooks
+
+| ID | What it checks | Entry |
+|---|---|---|
+| `kicad-erc` | ERC on changed KiCad schematics (errors only) | [`electronics/hooks/kicad-check.py`](../../electronics/hooks/kicad-check.py) `erc` |
+| `kicad-drc` | DRC, with schematic parity, on changed KiCad boards (errors only) | [`electronics/hooks/kicad-check.py`](../../electronics/hooks/kicad-check.py) `drc` |
+| `no-fab-outputs` | No generated fab outputs (Gerbers, drill files, packages) are committed | [`no-fab-outputs.sh`](no-fab-outputs.sh) |
+| `no-stray-files` | No PDFs but a component's own generated ones (stamped in a declared `outputs/`, RFC 0021), and no HTML outside `renders/web/` | [`no-stray-files.sh`](no-stray-files.sh) |
+| `kicad-dru-composed` | Every `<project>.kicad_dru` with a `<project>.dru.toml` manifest equals the composition of the rule sources it lists; no duplicate rule names | [`electronics/pcb/dru/compose.py`](../../electronics/pcb/dru/compose.py) `check` |
+| `outputs-current` | Every component's committed visual outputs match their source-hash stamp (pre-commit; hashes only) | [`outputs-current.sh`](outputs-current.sh) |
+| `outputs-regenerate` | Before a push, the pushed components' outputs regenerate to the committed files | [`outputs-regenerate.sh`](outputs-regenerate.sh) |
+
+Use them from a repository's `.pre-commit-config.yaml`, pinned to a tag of this repository:
+
+```yaml
+  - repo: https://github.com/opendap-project/tools
+    rev: v0.2.0
+    hooks:
+      - id: no-stray-files
+```
+
+Changing a hook means a new tag and updating the pins. This repository runs its own hooks from its tree with `repo: local`.
+
+## Visual outputs
+
+`outputs-current` and `outputs-regenerate` hold a repository to [RFC 0021](https://github.com/opendap-project/rfcs/blob/main/text/0021-committed-visual-outputs.md): each component with an `outputs.toml` commits its generated visual outputs in `outputs/`, with a source-hash stamp. Both run `odw render`'s engine from this checkout (`core/render`), so a repository needs no `odw` on its `PATH`. `outputs-current` (pre-commit, every commit) runs `check .`: it hashes the sources and outputs and fails on a stale stamp, naming `odw render update <component>`. `outputs-regenerate` (`stages: [pre-push]`) runs `check --regenerate` on the pushed files: it regenerates the components that hold them and fails when their `outputs/` then differ from the commit, naming the files to commit. It needs the programs of the declared sources (KiCad 10 for KiCad sources). Python 3.11 or later. A repository takes both from the workspace templates (the `.pre-commit-config.yaml` block, for a repository that tracks an `outputs.toml`).
+
+## KiCad ERC and DRC
+
+`kicad-erc` and `kicad-drc` run `electronics/hooks/kicad-check.py erc|drc FILE…` on the changed files. Only a file with a same-named `.kicad_pro` next to it is checked, with `kicad-cli` at error severity; a failing project prints `KiCad ERC failed: FILE` (or DRC) and the first 60 lines of the report. `--json` also prints an [`opendap.check-result/v1`](../../schemas/check-result.schema.json) document on stdout: one result per file (`pass`, `fail`, `skip` outside a project, `error` when `kicad-cli` gave no report) and one per violation, with its KiCad type as `rule`. `kicad-cli` is `$KICAD_CLI`, else KiCad.app's (`$KICAD_APP`, default `/Applications/KiCad/KiCad.app`), else the first on `PATH`. Python 3.9 or later, standard library only. `electronics/hooks/kicad-check.sh` is the former entry point and runs the same engine; the fab package script calls it.
+
+## Composed KiCad rule files
+
+`kicad-dru-composed` runs the engine of `odw dru`; the manifest format and the composition are in [its README](../../electronics/pcb/dru/README.md).
+
+## Tests
+
+- `workspace/tests/test_hook_manifest.py` — the manifest: ids, entries and files other repositories pin, every entry executable, this table complete
+- `workspace/tests/test_no_stray_files.py` — `no-stray-files.sh` and the visual-output hooks' entry points
+- `electronics/tests/test_kicad_check.py` and `electronics/pcb/dru/tests/` — the ERC/DRC and rule-composition engines

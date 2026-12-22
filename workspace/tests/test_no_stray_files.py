@@ -1,6 +1,6 @@
-"""Tests for hooks/no-stray-files.sh and the visual-output hooks' entry points (RFC 0021 §6, §7).
+"""Tests for workspace/hooks/no-stray-files.sh and the visual-output hooks' entry points (RFC 0021 §6, §7).
 
-Run from the repository root: python3 -m unittest discover tests
+Run from the repository root: uv run pytest workspace/tests/test_no_stray_files.py
 """
 import os
 import subprocess

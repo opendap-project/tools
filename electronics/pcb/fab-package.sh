@@ -5,7 +5,7 @@
 # Output (default): <project dir>/fab/<name>-<git describe>/  (fab/ is never committed)
 # --check runs only the checks the package needs (the project's files, ERC and DRC) and writes
 # nothing. --json prints opendap.fab-package/v1 (name, revision, out, files) on stdout and the
-# progress on stderr. toolkit-hooks is $ODAP_TOOLS_DIR/hooks, else the sibling ../hooks.
+# progress on stderr. ERC and DRC run through ../hooks/kicad-check.sh, the kicad-erc and kicad-drc hooks' engine.
 # Example: fab-package.sh hardware/board.kicad_pro --check
 # Exit status: 0 package written (or checks pass), 1 a check or an export failed, 2 usage error.
 set -eu
@@ -27,11 +27,10 @@ while [ $# -gt 0 ]; do
 done
 [ -f "$pro" ] || usage "no project file ${pro:-given} (PROJECT.kicad_pro)"
 here="$(cd "$(dirname "$0")/../.." && pwd)"  # electronics/ (HL-71)
-# toolkit-hooks: $ODAP_TOOLS_DIR/hooks (HL-71), else ODAP_TOOLKIT_HOOKS_DIR (deprecated), else the sibling ../hooks
-hooks="${ODAP_TOOLS_DIR:+$ODAP_TOOLS_DIR/hooks}"
-hooks="${hooks:-${ODAP_TOOLKIT_HOOKS_DIR:-$here/../hooks}}"
-[ -x "$hooks/hooks/kicad-check.sh" ] || {
-  printf 'fab-package.sh: error repo.not_found: toolkit-hooks not found at %s\n  hint: ERC and DRC run through its hooks/kicad-check.sh\n  fix: export ODAP_TOOLS_DIR=<tools checkout>\n' "$hooks" >&2
+# The kicad-erc and kicad-drc hooks' engine, in this folder's hooks/ (HL-71 phase 3).
+check="$here/hooks/kicad-check.sh"
+[ -x "$check" ] || {
+  printf 'fab-package.sh: error repo.not_found: kicad-check.sh not found at %s\n  hint: ERC and DRC run through the electronics folder'"'"'s hooks/kicad-check.sh\n  fix: git -C "%s" status\n' "$check" "$here" >&2
   exit 2
 }
 # With --json, stdout carries only the document: the progress goes to stderr.
@@ -46,15 +45,15 @@ rev="$(git -C "$dir" describe --tags --always --dirty 2>/dev/null || echo untrac
 if [ $check -eq 1 ]; then
   [ -f "$pcb" ] && [ -f "$sch" ] || { echo "fab-package.sh: $name needs $name.kicad_pcb and $name.kicad_sch" >&2; exit 1; }
   echo "== ERC / DRC"
-  "$hooks/hooks/kicad-check.sh" erc "$sch"
-  "$hooks/hooks/kicad-check.sh" drc "$pcb"
+  "$check" erc "$sch"
+  "$check" drc "$pcb"
   echo "== Checks pass: $name ($rev); nothing written"
   exit 0
 fi
 if [ $skip -eq 0 ]; then
   echo "== ERC / DRC"
-  "$hooks/hooks/kicad-check.sh" erc "$sch"
-  "$hooks/hooks/kicad-check.sh" drc "$pcb"
+  "$check" erc "$sch"
+  "$check" drc "$pcb"
 else
   rev="$rev-UNCHECKED"
   echo "WARNING: ERC/DRC skipped; the package is marked UNCHECKED." >&2
