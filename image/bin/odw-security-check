@@ -10,7 +10,7 @@ Usage: odw security-check [--json] [--dry-run] [--help]
   --json     opendap.check-result/v1: one `fail` per package with a newer version, or one `pass`
   --dry-run  checks as usual but does not record the run in .state/security-check
 
-Errors carry a dotted code, a hint and a fix (odw.clikit from toolkit-host; with --json, also an
+Errors carry a dotted code, a hint and a fix (odw.clikit from the tools root's core/; with --json, also an
 opendap.error/v1 document on stdout).
 
 Examples:
@@ -81,18 +81,6 @@ def sibling_host(start):
     return None
 
 
-def alias_home(host):
-    """The helpers' folder for the deprecated ODAP_TOOLKIT_HOST_DIR: its sibling core/ when it is host/ of the tools
-    root (HL-71), else the toolkit-host checkout it names."""
-    core = os.path.normpath(os.path.join(host, "..", "core"))
-    return core if os.path.isfile(os.path.join(core, "odw", "clikit.py")) else host
-
-
-def import_root(home):
-    """The folder to put on sys.path so `odw` imports from `home`: core/ holds odw/, a toolkit-host checkout src/odw/."""
-    return home if os.path.isfile(os.path.join(home, "odw", "clikit.py")) else os.path.join(home, "src")
-
-
 def tools_host():
     """core/ of the tools root ODAP_TOOLS_DIR names (odw exports it), when it holds odw.clikit (HL-71)."""
     tools = os.environ.get("ODAP_TOOLS_DIR")
@@ -101,16 +89,23 @@ def tools_host():
     return None
 
 
+def workspace_tools_core():
+    """core/ of the tools row in the workspace's repos.tsv, when it holds odw.clikit."""
+    ws = find_workspace()
+    row = _row(ws, "tools") if ws else None
+    core = os.path.join(row, "core") if row else None
+    return core if core and os.path.isfile(os.path.join(core, "odw", "clikit.py")) else None
+
+
 def _clikit():
     """odw.clikit, the shared command-line helpers: core/ of this repository (the merged tools root),
-    else $ODAP_TOOLS_DIR/core, else ODAP_TOOLKIT_HOST_DIR (deprecated), else the workspace."""
-    alias = repo_dir("toolkit-host")
-    host = sibling_host(os.path.join(HERE, "..")) or tools_host() or (alias and alias_home(alias))
+    else $ODAP_TOOLS_DIR/core, else core/ of the workspace's tools row."""
+    host = sibling_host(os.path.join(HERE, "..")) or tools_host() or workspace_tools_core()
     if not host:
-        print(f"{TOOL}: error repo.not_found: no toolkit-host checkout\n  hint: its odw.clikit runs this tool's "
+        print(f"{TOOL}: error repo.not_found: no tools checkout\n  hint: its core/odw/clikit.py runs this tool's "
               "command line\n  fix: export ODAP_TOOLS_DIR=<tools checkout>", file=sys.stderr)
         sys.exit(2)
-    sys.path.insert(0, import_root(host))
+    sys.path.insert(0, host)
     from odw import clikit
     return clikit
 

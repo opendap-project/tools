@@ -1,4 +1,4 @@
-"""The toolkit-host lookups of this repository's tools in both toolkit layouts (F2 of the tools cut).
+"""The helper lookups of this folder's tools: core/ of the same repository, $ODAP_TOOLS_DIR/core, the tools row.
 
 Run from the repository root: python3 -m unittest tests.test_host_lookup
 """
@@ -16,18 +16,8 @@ for _k in [k for k in os.environ if k.startswith("GIT_")]:
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Under a pre-commit hook git exports GIT_DIR and others; neither git nor the tools may see them.
-ENV = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") and k not in ("ODAP_TOOLKIT_HOST_DIR", "ODAP_TOOLS_DIR")}
+ENV = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") and not k.startswith("ODAP_")}
 FAKE_SH = 'cli_fail() { echo "helpers of $FAKE_HOST"; exit 0; }\n'
-
-
-def fake_host(d, name):
-    """A toolkit-host checkout whose helpers say which one they are."""
-    os.makedirs(os.path.join(d, "lib"))
-    os.makedirs(os.path.join(d, "src", "odw"))
-    with open(os.path.join(d, "lib", "cli.sh"), "w") as f:
-        f.write(f"FAKE_HOST={name}\n" + FAKE_SH)
-    with open(os.path.join(d, "src", "odw", "clikit.py"), "w") as f:
-        f.write(f"MARK = {name!r}\n")
 
 
 def fake_core(d, name):
@@ -45,34 +35,29 @@ def git_init(d):
 
 
 def build(tmp, layout, folder, files, host=True):
-    """A workspace in one of the two toolkit layouts; returns the folder that holds this checkout's files.
+    """A workspace; returns the folder that holds this checkout's files.
 
-    today: public/toolkit/host and public/toolkit/<folder>, each a repository listed in repos.tsv.
-    merged: public/tools, one repository whose folders are host/ and <folder>/, the only row of repos.tsv.
+    merged: public/tools, one repository whose folders are core/ and <folder>/, the only row of repos.tsv.
+    row: this checkout is a repository of its own (public/other/<folder>), and the workspace's tools row
+    (public/tools) holds core/.
     """
     ws = os.path.join(tmp, "ws")
-    if layout == "today":
-        base, rows = os.path.join(ws, "public", "toolkit"), ["public/toolkit/host\to/toolkit-host",
-                                                             f"public/toolkit/{folder}\to/toolkit-{folder}"]
+    tools = os.path.join(ws, "public", "tools")
+    if layout == "merged":
+        mine, rows = os.path.join(tools, folder), ["public/tools\to/tools"]
     else:
-        base, rows = os.path.join(ws, "public", "tools"), ["public/tools\to/tools"]
-    mine = os.path.join(base, folder)
+        mine, rows = os.path.join(ws, "public", "other", folder), ["public/tools\to/tools", f"public/other/{folder}\to/{folder}"]
     for rel in files:
         os.makedirs(os.path.dirname(os.path.join(mine, rel)), exist_ok=True)
         shutil.copy2(os.path.join(ROOT, rel), os.path.join(mine, rel))
-    if host and layout == "today":
-        fake_host(os.path.join(base, "host"), "host")
-    elif host:
-        fake_core(os.path.join(base, "core"), "host")  # the helpers of the merged root are its core/ (HL-71)
-    if layout == "today":
+    if host:
+        fake_core(os.path.join(tools, "core"), "host")  # the helpers of the tools root are its core/ (HL-71)
+    os.makedirs(tools, exist_ok=True)
+    git_init(tools)
+    if layout == "row":
         git_init(mine)
-        if host:
-            git_init(os.path.join(base, "host"))
-    else:
-        git_init(base)
     with open(os.path.join(ws, "repos.tsv"), "w") as f:
         f.write("path\trepository\n" + "\n".join(rows) + "\n")
-    fake_host(os.path.join(tmp, "elsewhere"), "elsewhere")
     return mine
 
 
@@ -91,53 +76,43 @@ def probe_py(mine, env):
 
 
 class MotionHelpers(unittest.TestCase):
-    """motion/motioncli.py: host/ of the same repository first (the merged tools root), then
-    $ODAP_TOOLS_DIR/core, then ODAP_TOOLKIT_HOST_DIR (deprecated; its sibling core/ when it is host/ of a
-    tools root), then
-    the toolkit-host row of repos.tsv. Built in both toolkit layouts."""
+    """motion/motioncli.py: core/ of the same repository first (the merged tools root), then
+    $ODAP_TOOLS_DIR/core, then core/ of the tools row of repos.tsv; the former per-folder variable is never read."""
 
-    def found(self, layout, env=False, host=True, tools=False, alias_on_tools=False):
+    def found(self, layout, host=True, tools=False, former=False):
         with tempfile.TemporaryDirectory() as tmp:
             mine = build(tmp, layout, FOLDER, FILES, host)
-            extra = {"ODAP_TOOLKIT_HOST_DIR": os.path.join(tmp, "elsewhere")} if env else {}
-            if tools or alias_on_tools:  # ODAP_TOOLS_DIR: the tools root, whose host/ holds the helpers (HL-71)
+            extra = {}
+            if tools:  # ODAP_TOOLS_DIR: a tools root elsewhere, whose core/ holds the helpers (HL-71)
                 fake_core(os.path.join(tmp, "troot", "core"), "troot")
                 extra["ODAP_TOOLS_DIR"] = os.path.join(tmp, "troot")
-            if alias_on_tools:  # the deprecated variable names host/ of a tools root: its sibling core/ (HL-71)
+            if former:  # the per-folder variable removed in HL-71 phase 4: never read
                 fake_core(os.path.join(tmp, "aroot", "core"), "aroot")
                 os.makedirs(os.path.join(tmp, "aroot", "host"))
-                extra = {"ODAP_TOOLKIT_HOST_DIR": os.path.join(tmp, "aroot", "host")}
+                extra["ODAP_" + "_".join(["TOOLKIT", "HOST", "DIR"])] = os.path.join(tmp, "aroot", "host")
             return probe_py(mine, extra)
 
-    def test_today_reads_the_toolkit_host_row(self):
-        self.assertEqual(self.found("today"), "host")
-
-    def test_today_the_variable_moves_it(self):
-        self.assertEqual(self.found("today", env=True), "elsewhere")
-
-    def test_merged_finds_host_beside_it(self):
+    def test_merged_finds_core_beside_it(self):
         self.assertEqual(self.found("merged"), "host")
 
-    def test_merged_host_beside_it_comes_before_the_variable(self):
-        self.assertEqual(self.found("merged", env=True), "host")
+    def test_merged_core_beside_it_comes_before_the_tools_root(self):
+        self.assertEqual(self.found("merged", tools=True), "host")
 
-    def test_merged_without_host_takes_the_variable(self):
-        self.assertEqual(self.found("merged", env=True, host=False), "elsewhere")
-
-    def test_merged_without_host_or_variable_finds_none(self):
-        self.assertIsNone(self.found("merged", host=False))
-
-    def test_merged_without_host_takes_the_tools_root(self):
+    def test_merged_without_core_takes_the_tools_root(self):
         self.assertEqual(self.found("merged", host=False, tools=True), "troot")
 
-    def test_the_tools_root_comes_before_the_deprecated_variable(self):
-        self.assertEqual(self.found("merged", env=True, host=False, tools=True), "troot")
+    def test_merged_without_core_or_variable_finds_none(self):
+        self.assertIsNone(self.found("merged", host=False))
 
-    def test_merged_host_beside_it_comes_before_the_tools_root(self):
-        self.assertEqual(self.found("merged", host=True, tools=True), "host")
+    def test_a_checkout_of_its_own_reads_the_tools_row(self):
+        self.assertEqual(self.found("row"), "host")
 
-    def test_the_deprecated_variable_on_a_tools_host_finds_its_core(self):
-        self.assertEqual(self.found("merged", host=False, alias_on_tools=True), "aroot")
+    def test_the_tools_root_comes_before_the_tools_row(self):
+        self.assertEqual(self.found("row", tools=True), "troot")
+
+    def test_the_former_folder_variable_is_not_read(self):
+        self.assertIsNone(self.found("merged", host=False, former=True))
+        self.assertEqual(self.found("row", former=True), "host")
 
 
 if __name__ == "__main__":

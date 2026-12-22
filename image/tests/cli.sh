@@ -37,7 +37,7 @@ for t in cross deploy dev-key image security-check sysroot; do
   case "$err" in *"error input.invalid:"*"hint: "*"fix: "*) ;; *) fail "$t unknown flag: stderr '$err'" ;; esac
 done
 
-# The toolkit-host lookup of lib/odapkit.sh and security-check, in both toolkit layouts.
+# The helper lookup of lib/odapkit.sh and security-check (core/ of the tools root).
 (cd "$root" && python3 -m unittest -q tests.test_host_lookup 2>"$tmp/err") || fail "host lookup: $(cat "$tmp/err")"
 # Other repositories' checkouts, merged into the blackbird root or not (HL-84).
 (cd "$root" && python3 -m unittest -q tests.test_repo_lookup 2>"$tmp/err") || fail "repo lookup: $(cat "$tmp/err")"

@@ -143,7 +143,7 @@ class KicadCheck(unittest.TestCase):
             self.skipTest("jsonschema not installed")
         schema = os.path.join(ROOT, "..", "schemas", "check-result.schema.json")
         if not os.path.isfile(schema):
-            self.skipTest("no toolkit-host checkout next to this one")
+            self.skipTest("no schemas/ in this tools checkout")
         with open(schema) as f:
             s = json.load(f)
         doc = json.loads(self.run_tool("erc", "--json", "good.kicad_sch", "bad.kicad_sch").stdout)

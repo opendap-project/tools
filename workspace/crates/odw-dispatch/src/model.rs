@@ -12,61 +12,22 @@ pub struct Front {
     pub path_prefixes: &'static [&'static str],
     /// Built-in commands; a plugin never shadows one (§2).
     pub builtins: &'static [&'static str],
-    /// Tool folders exported to plugins as `ODAP_<NAME>_DIR` when unset: each is a repository of its
-    /// own, or a folder of one root that holds its `tools.toml` (the merged `tools` root).
-    pub export_roots: &'static [ExportRoot],
-}
-
-/// A tool folder a front exports: the repository `name` (`toolkit-host`, so `ODAP_TOOLKIT_HOST_DIR`),
-/// or the `folder` of that name directly below a root (`host` in `tools`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ExportRoot {
-    pub name: &'static str,
-    pub folder: &'static str,
 }
 
 impl Front {
-    /// The variables that name this front's tool folders, read as roots outside a workspace: the merged
-    /// root's (`ODAP_TOOLS_DIR`) first, then each export root's (`ODAP_TOOLKIT_HOST_DIR`, ...).
+    /// The variable that names this front's tools root, read as a root outside a workspace
+    /// (`ODAP_TOOLS_DIR`; a domain folder is `$ODAP_TOOLS_DIR/<domain>`).
     pub fn root_vars(&self) -> Vec<String> {
-        let mut v = vec![crate::workspace::root_env_var("tools")];
-        v.extend(
-            self.export_roots
-                .iter()
-                .map(|e| crate::workspace::root_env_var(e.name)),
-        );
-        v
+        vec![crate::workspace::root_env_var("tools")]
     }
 
-    /// The maintainers' umbrella. Plugins are still named `odapkit-<tool>` until the tools cut, so `PATH`
-    /// discovery accepts that prefix after `odw-`; plugins find the shared helpers through toolkit-host
-    /// and each other through the toolkit folders, in either layout.
+    /// The maintainers' umbrella. Plugins are `odw-<tool>`; `PATH` discovery still accepts the former
+    /// `odapkit-` prefix after `odw-` (HL-72). Plugins find the shared helpers and each other through the
+    /// tools root (`ODAP_TOOLS_DIR`).
     pub const ODW: Front = Front {
         name: "odw",
         path_prefixes: &["odw-", "odapkit-"],
         builtins: &["help", "check", "doctor"],
-        export_roots: &[
-            ExportRoot {
-                name: "toolkit-host",
-                folder: "host",
-            },
-            ExportRoot {
-                name: "toolkit-hardware",
-                folder: "hardware",
-            },
-            ExportRoot {
-                name: "toolkit-hooks",
-                folder: "hooks",
-            },
-            ExportRoot {
-                name: "toolkit-image",
-                folder: "image",
-            },
-            ExportRoot {
-                name: "toolkit-verify",
-                folder: "verify",
-            },
-        ],
     };
 }
 
@@ -117,7 +78,7 @@ pub struct Declared {
     pub stability: Stability,
     pub replaces: Option<String>,
     /// The folder whose `tools.toml` declares the tool, from the workspace: a root as the manifest lists
-    /// it (`public/toolkit/host`), or a folder directly below one (`public/tools/host`).
+    /// it (`public/blackbird`), or a folder directly below one (`public/tools/host`).
     pub root: String,
 }
 

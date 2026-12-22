@@ -47,7 +47,7 @@ fn path_plugins_run_when_no_root_declares_them() {
 }
 
 #[test]
-fn a_root_override_moves_the_root_and_is_exported_to_tools() {
+fn a_root_override_moves_the_root() {
     let f = workspace();
     let wt = f.dir.join("worktree");
     f.write(
@@ -56,22 +56,10 @@ fn a_root_override_moves_the_root_and_is_exported_to_tools() {
         false,
     );
     f.plugin("worktree/bin/odapkit-plan", "worktree-plan");
-    let o = f.odw(
-        &["plan"],
-        &[("ODAP_TOOLKIT_HOST_DIR", wt.to_str().unwrap())],
-    );
-    let out = stdout(&o);
-    assert_eq!(out.lines().next(), Some("worktree-plan "));
-    assert_eq!(
-        out.lines().nth(1).unwrap(),
-        format!("host={}", wt.display())
-    );
-    // Unset: the tool gets the manifest's toolkit-host root.
-    let out = stdout(&f.odw(&["sim"], &[]));
-    assert_eq!(
-        out.lines().nth(1).unwrap(),
-        format!("host={}", f.dir.join("ws/public/toolkit/host").display())
-    );
+    let o = f.odw(&["plan"], &[("ODAP_DEVTOOLS_DIR", wt.to_str().unwrap())]);
+    assert_eq!(stdout(&o).lines().next(), Some("worktree-plan "));
+    // A root with no tool folders is not exported: only a tools root is (ODAP_TOOLS_DIR).
+    assert_eq!(stdout(&o).lines().nth(1), Some("tools="));
 }
 
 #[test]
@@ -167,14 +155,14 @@ fn help_json_is_a_tools_list() {
         .collect();
     assert_eq!(names, ["plan", "sim", "loose"]);
     let plan = &doc["items"][0];
-    assert_eq!(plan["root"], "public/toolkit/host");
+    assert_eq!(plan["root"], "public/devtools");
     assert_eq!(plan["audience"], "maintainer");
     assert_eq!(plan["replaces"], Value::Null);
     assert!(
         plan["entry"]
             .as_str()
             .unwrap()
-            .ends_with("/ws/public/toolkit/host/bin/odapkit-plan")
+            .ends_with("/ws/public/devtools/bin/odapkit-plan")
     );
     let loose = &doc["items"][2];
     assert_eq!(
@@ -241,7 +229,7 @@ fn outside_a_workspace_only_path_is_read() {
     let nows = f.dir.join("nows");
     let o = f.odw(&["solo"], &[("ODAP_WORKSPACE_DIR", nows.to_str().unwrap())]);
     assert_eq!(stdout(&o).lines().next(), Some("solo "));
-    assert_eq!(stdout(&o).lines().nth(1), Some("host="));
+    assert_eq!(stdout(&o).lines().nth(1), Some("tools="));
 }
 
 #[test]
@@ -297,19 +285,19 @@ fn the_current_folder_never_chooses_the_workspace() {
 fn env_plugin(f: &Fixture, rel: &str) {
     f.write(
         rel,
-        "#!/bin/sh\n# odapkit env: the env fixture\nfor v in ODAP_TOOLKIT_HOST_DIR ODAP_TOOLKIT_HARDWARE_DIR ODAP_TOOLKIT_HOOKS_DIR ODAP_TOOLS_DIR; do eval \"echo $v=\\${$v:-}\"; done\n",
+        "#!/bin/sh\n# odapkit env: the env fixture\nfor v in ODAP_TOOLS_DIR ODAP_HOST_DIR; do eval \"echo $v=\\${$v:-}\"; done\n",
         true,
     );
 }
 
-/// Today's layout (a repository per toolkit folder) and the merged `tools` root (one repository whose
-/// folders each hold a tools.toml) give the same tools and the same tool folders to plugins.
+/// A repository per tool folder and the merged `tools` root (one repository whose folders each hold a
+/// tools.toml) give the same tools; plugins get the merged root as ODAP_TOOLS_DIR, and no folder variable.
 #[test]
-fn both_toolkit_layouts_discover_the_same_tools_and_export_the_tool_folders() {
+fn both_layouts_discover_the_same_tools_and_the_tools_root_is_exported() {
     let today = Fixture::new();
     today.write(
         "ws/repos.tsv",
-        "path\trepository\npublic/toolkit/host\to/toolkit-host\npublic/toolkit/hardware\to/toolkit-hardware\n",
+        "path\trepository\npublic/toolkit/host\to/host\npublic/toolkit/hardware\to/hardware\n",
         false,
     );
     let merged = Fixture::new();
@@ -364,33 +352,19 @@ fn both_toolkit_layouts_discover_the_same_tools_and_export_the_tool_folders() {
     let ws = |f: &Fixture| f.dir.join("ws").display().to_string();
     let o = today.odw(&["env"], &[]);
     assert_eq!(o.status.code(), Some(0), "{}", stderr(&o));
-    let w = ws(&today);
-    assert_eq!(
-        stdout(&o),
-        format!(
-            "ODAP_TOOLKIT_HOST_DIR={w}/public/toolkit/host\nODAP_TOOLKIT_HARDWARE_DIR={w}/public/toolkit/hardware\nODAP_TOOLKIT_HOOKS_DIR=\nODAP_TOOLS_DIR=\n"
-        )
-    );
+    assert_eq!(stdout(&o), "ODAP_TOOLS_DIR=\nODAP_HOST_DIR=\n");
     let o = merged.odw(&["env"], &[]);
     assert_eq!(o.status.code(), Some(0), "{}", stderr(&o));
     let w = ws(&merged);
     assert_eq!(
         stdout(&o),
-        format!(
-            "ODAP_TOOLKIT_HOST_DIR={w}/public/tools/host\nODAP_TOOLKIT_HARDWARE_DIR={w}/public/tools/hardware\nODAP_TOOLKIT_HOOKS_DIR=\nODAP_TOOLS_DIR={w}/public/tools\n"
-        )
-    );
-    // A variable already set is kept.
-    let o = merged.odw(&["env"], &[("ODAP_TOOLKIT_HOST_DIR", "/mine")]);
-    assert!(
-        stdout(&o).starts_with("ODAP_TOOLKIT_HOST_DIR=/mine\n"),
-        "{}",
-        stdout(&o)
+        format!("ODAP_TOOLS_DIR={w}/public/tools\nODAP_HOST_DIR=\n")
     );
 }
 
-/// Outside a workspace, a tool folder named by its variable (the alias sets ODAP_TOOLKIT_HOST_DIR) is a
-/// discovery root, read like a workspace root: its own tools.toml, then one level down.
+/// Outside a workspace, the tools root named by ODAP_TOOLS_DIR (the alias sets it) is a discovery root,
+/// read like a workspace root: its own tools.toml, then one level down. The former per-folder variables
+/// (removed in HL-71 phase 4) are not read.
 #[test]
 fn outside_a_workspace_the_set_tool_folder_variables_are_roots() {
     let f = Fixture::new();
@@ -404,7 +378,7 @@ fn outside_a_workspace_the_set_tool_folder_variables_are_roots() {
     let host = f.dir.join("checkout/host");
     let env = [
         ("ODAP_WORKSPACE_DIR", nows.to_str().unwrap()),
-        ("ODAP_TOOLKIT_HOST_DIR", host.to_str().unwrap()),
+        ("ODAP_TOOLS_DIR", host.to_str().unwrap()),
     ];
     let o = f.odw(&["help", "--json"], &env);
     assert_eq!(o.status.code(), Some(0), "{}", stderr(&o));
@@ -418,9 +392,18 @@ fn outside_a_workspace_the_set_tool_folder_variables_are_roots() {
     );
     let o = f.odw(&["plan", "x"], &env);
     assert_eq!(stdout(&o).lines().next(), Some("plan x"));
+    let former = format!("ODAP_{}_DIR", ["TOOLKIT", "HOST"].join("_"));
+    let o = f.odw(
+        &["help", "--json"],
+        &[
+            ("ODAP_WORKSPACE_DIR", nows.to_str().unwrap()),
+            (former.as_str(), host.to_str().unwrap()),
+        ],
+    );
+    let doc: Value = serde_json::from_str(&stdout(&o)).unwrap();
+    assert_eq!(doc["items"].as_array().unwrap().len(), 0, "{doc}");
 
-    // The merged root by its variable: each folder's tools.toml, and a folder variable that points
-    // inside it adds nothing twice.
+    // The merged root by its variable: each folder's tools.toml.
     let m = Fixture::new();
     m.write(
         "tools/host/tools.toml",
@@ -436,13 +419,11 @@ fn outside_a_workspace_the_set_tool_folder_variables_are_roots() {
     m.plugin("tools/hardware/bin/odapkit-sim", "sim");
     let nows = m.dir.join("nows");
     let tools = m.dir.join("tools");
-    let host = tools.join("host");
     let o = m.odw(
         &["help", "--json"],
         &[
             ("ODAP_WORKSPACE_DIR", nows.to_str().unwrap()),
             ("ODAP_TOOLS_DIR", tools.to_str().unwrap()),
-            ("ODAP_TOOLKIT_HOST_DIR", host.to_str().unwrap()),
         ],
     );
     assert_eq!(o.status.code(), Some(0), "{}", stderr(&o));

@@ -1,12 +1,11 @@
 """HL-109 (9): a commit the rename tool makes runs its hooks in the environment a plain `git commit` has, not the
-tool's own runtime (uv's virtual environment first on PATH, the dispatcher's folder variables)."""
+tool's own runtime (uv's virtual environment first on PATH, the tools root the dispatcher exports)."""
 import os
 import subprocess
 
 from odw import audit, rename, rename_config
 
 LEAKS = {"VIRTUAL_ENV": "/elsewhere/.venv", "UV_RUN_RECURSION_DEPTH": "1", "ODAP_TOOLS_DIR": "/elsewhere",
-         "ODAP_TOOLKIT_HOST_DIR": "/elsewhere/host", "ODAP_TOOLKIT_HARDWARE_DIR": "/elsewhere/hardware",
          "GIT_INDEX_FILE": "/elsewhere/index"}
 
 

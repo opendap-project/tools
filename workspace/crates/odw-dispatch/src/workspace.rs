@@ -8,7 +8,7 @@ use crate::discovery::Host;
 /// A root of the workspace manifest.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Root {
-    /// The path from the workspace (`public/toolkit/host`).
+    /// The path from the workspace (`public/blackbird`).
     pub path: String,
     /// The repository's name without its owner (`toolkit-host`).
     pub name: String,
@@ -40,7 +40,7 @@ pub fn parse_repos(text: &str) -> Vec<Root> {
 }
 
 /// `ODAP_<NAME>_DIR` for a repository name: upper case, every other character an underscore
-/// (`toolkit-host` → `ODAP_TOOLKIT_HOST_DIR`, `.github` → `ODAP_GITHUB_DIR`).
+/// (`blackbird` → `ODAP_BLACKBIRD_DIR`, `.github` → `ODAP_GITHUB_DIR`).
 pub fn root_env_var(name: &str) -> String {
     let mut s: String = name
         .chars()
@@ -69,7 +69,7 @@ pub struct ResolvedRoot {
 }
 
 /// The roots of the workspace manifest, in manifest order. Outside a workspace, the tool folders whose
-/// `fallback` variables are set (`ODAP_TOOLS_DIR`, `ODAP_TOOLKIT_HOST_DIR`, which the `odapkit` alias
+/// `fallback` variables are set (`ODAP_TOOLS_DIR`, which the `odapkit` alias
 /// sets), in that order; a folder already listed, or directly below one listed, is read once.
 pub fn roots(host: &dyn Host, workspace: Option<&Path>, fallback: &[String]) -> Vec<ResolvedRoot> {
     let Some(text) = workspace.and_then(|ws| host.read_to_string(&ws.join("repos.tsv"))) else {
@@ -140,17 +140,17 @@ mod tests {
     #[test]
     fn repos_rows_and_env_names() {
         let roots = parse_repos(
-            "path\trepository\npublic/toolkit/host\topendap-project/toolkit-host\npublic/.github\topendap-project/.github\n\n",
+            "path\trepository\npublic/blackbird\topendap-project/blackbird\npublic/.github\topendap-project/.github\n\n",
         );
         assert_eq!(roots.len(), 2);
         assert_eq!(
             roots[0],
             Root {
-                path: "public/toolkit/host".into(),
-                name: "toolkit-host".into()
+                path: "public/blackbird".into(),
+                name: "blackbird".into()
             }
         );
-        assert_eq!(root_env_var(&roots[0].name), "ODAP_TOOLKIT_HOST_DIR");
+        assert_eq!(root_env_var(&roots[0].name), "ODAP_BLACKBIRD_DIR");
         assert_eq!(root_env_var(&roots[1].name), "ODAP_GITHUB_DIR");
         assert_eq!(root_env_var("virtual-devices"), "ODAP_VIRTUAL_DEVICES_DIR");
     }

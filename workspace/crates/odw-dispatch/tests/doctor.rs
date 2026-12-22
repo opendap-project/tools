@@ -65,7 +65,7 @@ fn a_clean_workspace_passes_with_one_help_result_per_tool() {
 
 #[test]
 fn duplicate_names_across_roots_fail() {
-    let f = workspace(); // public/toolkit/host and public/other both declare plan
+    let f = workspace(); // public/devtools and public/other both declare plan
     let (code, doc) = doctor_json(&f);
     assert_eq!(code, Some(1));
     let fails = failing(&doc);

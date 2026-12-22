@@ -29,7 +29,7 @@ Usage: odw motion record (--region X,Y,W,H [--screen N] | --qmp SOCKET [--keys Q
 
 --dry-run (record, frames) checks the arguments, names the file it would write and records or writes
 nothing. analyze --json prints opendap.motion-analysis/v1. Errors carry a dotted code, a hint and a
-fix (odw.clikit from toolkit-host; with --json, also an opendap.error/v1 document on stdout).
+fix (odw.clikit from the tools root's core/; with --json, also an opendap.error/v1 document on stdout).
 
 Times are in seconds from the recording's start. Needs ffmpeg (env/Brewfile). On macOS
 the terminal needs the Screen Recording permission once. The capture is the host's: what it says
@@ -59,18 +59,6 @@ TOOL = "odw motion"
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-def alias_home(host):
-    """The helpers' folder for the deprecated ODAP_TOOLKIT_HOST_DIR: its sibling core/ when it is host/ of the tools
-    root (HL-71), else the toolkit-host checkout it names."""
-    core = os.path.normpath(os.path.join(host, "..", "core"))
-    return core if os.path.isfile(os.path.join(core, "odw", "clikit.py")) else host
-
-
-def import_root(home):
-    """The folder to put on sys.path so `odw` imports from `home`: core/ holds odw/, a toolkit-host checkout src/odw/."""
-    return home if os.path.isfile(os.path.join(home, "odw", "clikit.py")) else os.path.join(home, "src")
-
-
 def _sibling_host(start):
     """core/ of the same repository when `start` is one of its folders (the merged tools root): the nearest
     folder at or above `start` with a .git is the repository's top, and its core/ holds odw.clikit (HL-71)."""
@@ -87,8 +75,8 @@ def _sibling_host(start):
 
 
 def _host_dir():
-    """The helpers: core/ of this repository (the merged tools root), else $ODAP_TOOLS_DIR/core (odw sets
-    ODAP_TOOLS_DIR), else ODAP_TOOLKIT_HOST_DIR (deprecated; odapkit sets it), else the workspace's repos.tsv."""
+    """The helpers: core/ of this repository (the merged tools root), else $ODAP_TOOLS_DIR/core (odw and odapkit
+    set ODAP_TOOLS_DIR), else core/ of the tools row in the workspace's repos.tsv."""
     d = HERE
     sibling = _sibling_host(os.path.join(HERE, ".."))
     if sibling:
@@ -96,16 +84,15 @@ def _host_dir():
     tools = os.environ.get("ODAP_TOOLS_DIR")  # the tools root, which odw exports: its core/ holds the helpers (HL-71)
     if tools and os.path.isfile(os.path.join(tools, "core", "odw", "clikit.py")):
         return os.path.join(tools, "core")
-    if os.environ.get("ODAP_TOOLKIT_HOST_DIR"):  # deprecated alias, until HL-71 phase 4
-        return alias_home(os.environ["ODAP_TOOLKIT_HOST_DIR"])
     while d != os.path.dirname(d):
         if os.path.isfile(os.path.join(d, "repos.tsv")) and os.stat(os.path.join(d, "repos.tsv")).st_uid == os.getuid():
             for line in open(os.path.join(d, "repos.tsv")).read().splitlines()[1:]:
                 path, _, slug = line.partition("\t")
                 full = os.path.realpath(os.path.join(d, path))  # only a folder inside the workspace
-                if slug.split("/")[-1] == "toolkit-host" and full.startswith(os.path.realpath(d) + os.sep) \
-                        and os.path.isdir(full):
-                    return full
+                core = os.path.join(full, "core")
+                if slug.split("/")[-1] == "tools" and full.startswith(os.path.realpath(d) + os.sep) \
+                        and os.path.isfile(os.path.join(core, "odw", "clikit.py")):
+                    return core
             return None
         d = os.path.dirname(d)
     return None
@@ -114,9 +101,9 @@ def _host_dir():
 def _clikit():
     host = _host_dir()
     if not host:
-        sys.exit(f"{TOOL}: error repo.not_found: no toolkit-host checkout\n  hint: its odw.clikit runs this tool's "
+        sys.exit(f"{TOOL}: error repo.not_found: no tools checkout\n  hint: its core/odw/clikit.py runs this tool's "
                  "command line\n  fix: export ODAP_TOOLS_DIR=<tools checkout>")
-    sys.path.insert(0, import_root(host))
+    sys.path.insert(0, host)
     from odw import clikit
     return clikit
 

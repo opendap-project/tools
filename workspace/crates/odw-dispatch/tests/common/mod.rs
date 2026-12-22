@@ -46,10 +46,10 @@ impl Fixture {
         p
     }
 
-    /// A plugin that prints its name, its arguments and ODAP_TOOLKIT_HOST_DIR, and exits with $EXIT_WITH.
+    /// A plugin that prints its name, its arguments and ODAP_TOOLS_DIR, and exits with $EXIT_WITH.
     pub fn plugin(&self, rel: &str, label: &str) -> PathBuf {
         let body = format!(
-            "#!/bin/sh\n# odapkit {label}: the {label} fixture\necho \"{label} $*\"\necho \"host=${{ODAP_TOOLKIT_HOST_DIR:-}}\"\nexit \"${{EXIT_WITH:-0}}\"\n"
+            "#!/bin/sh\n# odapkit {label}: the {label} fixture\necho \"{label} $*\"\necho \"tools=${{ODAP_TOOLS_DIR:-}}\"\nexit \"${{EXIT_WITH:-0}}\"\n"
         );
         self.write(rel, &body, true)
     }
@@ -92,21 +92,21 @@ pub fn tools_toml(entries: &[(&str, &str)]) -> String {
     s
 }
 
-/// Two roots: `public/toolkit/host` (plan, internal secret) and `public/other` (sim, plan again).
+/// Two roots: `public/devtools` (plan, internal secret) and `public/other` (sim, plan again).
 pub fn workspace() -> Fixture {
     let f = Fixture::new();
     f.write(
         "ws/repos.tsv",
-        "path\trepository\npublic/toolkit/host\topendap-project/toolkit-host\npublic/other\topendap-project/other\n",
+        "path\trepository\npublic/devtools\topendap-project/devtools\npublic/other\topendap-project/other\n",
         false,
     );
     f.write(
-        "ws/public/toolkit/host/tools.toml",
+        "ws/public/devtools/tools.toml",
         &tools_toml(&[("plan", "preview"), ("secret", "internal")]),
         false,
     );
-    f.plugin("ws/public/toolkit/host/bin/odapkit-plan", "plan");
-    f.plugin("ws/public/toolkit/host/bin/odapkit-secret", "secret");
+    f.plugin("ws/public/devtools/bin/odapkit-plan", "plan");
+    f.plugin("ws/public/devtools/bin/odapkit-secret", "secret");
     f.write(
         "ws/public/other/tools.toml",
         &tools_toml(&[("sim", "stable"), ("plan", "preview")]),

@@ -261,7 +261,7 @@ def _conforms(ws):
 
 def test_the_tool_passes_its_own_test(tmp_path):
     """odw cli, inventoried and probed in a workspace that holds this checkout, conforms. The checkout's
-    git root is linked, so host/ is the root (toolkit-host) or a folder of it (the merged tools root)."""
+    git root is linked, so host/ is a folder of the merged tools root (or, in a former checkout, the root itself)."""
     top = pathlib.Path(_git(["rev-parse", "--show-toplevel"], HOST).strip()).resolve()
     root = "public/toolkit/host" if top == HOST else "public/tools"
     (tmp_path / "repos.tsv").write_text(f"path\trepository\n{root}\to/h\n")
