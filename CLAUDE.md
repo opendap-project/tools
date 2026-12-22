@@ -1,6 +1,6 @@
 # tools
 
-One folder per former repository (`hardware/`, `host/`, `image/` and `verify/`), whose content moves into the domain folders one domain at a time: `core/`, `documentation/`, `electronics/`, `env/`, `measure/`, `mechanical/`, `parts/`, `schemas/`, `sim/` and `workspace/` so far.
+One folder per domain: `core/`, `documentation/`, `electronics/`, `env/`, `image/`, `measure/`, `mechanical/`, `parts/`, `schemas/`, `sim/` and `workspace/`. `host/` (the `odapkit` alias) and `verify/` (`odap-inject`, HL-74) are what is left of two former repositories.
 
 <!-- >>> odapkit sync: managed block from the workspace templates; edit them, not this block -->
 Part of [OpenDAP](https://github.com/opendap-project). This repository is Open Source.

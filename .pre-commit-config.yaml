@@ -34,7 +34,7 @@ repos:
         entry: workspace/hooks/no-stray-files.sh
         language: script
         files: \.(pdf|html?)$
-  # hardware/
+  # core/: odw render
   - repo: local
     hooks:
       # odw render (RFC 0021): normalisation, manifests and stamps; the KiCad, FreeCAD and Blender
