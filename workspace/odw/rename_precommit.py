@@ -15,6 +15,8 @@ line), so they are read and written as text, comments kept, with no YAML library
 import dataclasses
 import re
 
+from odw import check_hooks
+
 PLAIN_START = set("-?:,[]{}#&*!|>'\"%@`") | {" ", "\t"}
 RUST_TYPES, RUST_PUSH_TYPES = "[rust]", "[rust, cargo, cargo-lock]"
 YAML_WORDS = {"true", "false", "yes", "no", "on", "off", "null", "~", ""}
@@ -234,6 +236,7 @@ def _scope_remote(h, folders):
 
 def _local(h, folder, suffix):
     """A folder's own local hook, scoped to it and run inside it."""
+    check_hooks.safe_folder(folder)  # the folder is written into a shell command and a pattern
     h = Hook(list(h.comments), [list(i[:3]) + [list(i[3])] for i in h.items])
     if suffix:
         h.set("id", f"{h.get('id')}-{folder.rsplit('/', 1)[-1]}")

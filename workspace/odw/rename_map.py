@@ -11,6 +11,7 @@ import re
 import subprocess
 
 from odw import audit
+from odw.rename_merge_git import LANDING
 
 ORDER = ["libs", "tools", "hats", "host", "t1", "blackbird"]
 MOVE_ACTIONS = {"move", "rename", "keep"}
@@ -117,7 +118,10 @@ def recorded_landings(checkout):
         return {}
     log = subprocess.run(["git", "-C", str(checkout), "log", "--format=%B", "--grep=^Source-Head: "],
                          capture_output=True, text=True, env=audit.git_env()).stdout
-    return {n: "" if f == "." else f for n, f in LANDING_LINE.findall(log)}
+    # A commit message is anyone's text: only a plain folder path is taken (rename merge's own rule), since the
+    # landing becomes a folder in generated hooks (odw rename config).
+    return {n: "" if f == "." else f for n, f in LANDING_LINE.findall(log)
+            if f == "." or (LANDING.fullmatch(f) and ".." not in f.split("/"))}
 
 
 def former_paths(ws):

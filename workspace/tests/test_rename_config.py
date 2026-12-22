@@ -513,3 +513,27 @@ def test_rust_pre_push_hooks_also_run_on_cargo_manifests_and_locks():
     assert clippy.get("types") is None and clippy.get("types_or") == "[rust, cargo, cargo-lock]"
     assert clippy.get("files") == "^cli/"
     assert fmt.get("types") == "[rust]" and fmt.get("types_or") is None
+
+
+def test_a_local_hook_in_an_unsafe_folder_is_refused():
+    """A folder reaches `sh -c 'cd <folder> && …'` and a files pattern: one that is not a plain path is refused
+    (security review of abd87ec: landings come from commit messages)."""
+    from odw import clikit, rename_precommit as rp
+    h = rp.Hook([], [["entry", "entry: ", "x", []], ["language", "language: ", "system", []],
+                     ["pass_filenames", "pass_filenames: ", "false", []]])
+    for bad in ("a$(touch pwned)", "../outside", "a b", "a;b"):
+        with pytest.raises(clikit.CliError) as e:
+            rp._local(h, bad, False)
+        assert e.value.code == "sync.unsafe-root"
+
+
+def test_recorded_landings_keep_only_plain_folders(tmp_path):
+    """A merge commit's landing lines are anyone's text: only plain folder paths are taken."""
+    from odw import rename_map
+    repo = tmp_path / "root"
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    msg = ("cut\n\n- toolkit-a → a/: 1 commits, head 0\n- toolkit-b → b$(touch${IFS}pwned)/: 1 commits, head 0\n"
+           "- toolkit-c → ../up/: 1 commits, head 0\n- toolkit-d → ./: 1 commits, head 0\n\nSource-Head: x 0\n")
+    subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q",
+                    "--allow-empty", "-m", msg], check=True)
+    assert rename_map.recorded_landings(repo) == {"toolkit-a": "a", "toolkit-d": ""}

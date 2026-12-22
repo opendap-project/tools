@@ -45,11 +45,13 @@ def roots(top, files):
     return out
 
 
-def _safe(folder):
+def safe_folder(folder):
+    """`folder` when it is a plain relative path (letters, digits, '.', '_', '-' segments, no '..'); else sync.unsafe-root."""
     if folder and (not SAFE_FOLDER.fullmatch(folder) or ".." in folder.split("/")):
-        raise clikit.CliError("sync.unsafe-root", f"check root {folder!r} is not a plain path",
-                              "a folder holding a check.toml is rendered into a shell hook; its segments may use "
-                              "letters, digits, '.', '_' and '-' only", "rename the folder, or move its check.toml")
+        raise clikit.CliError("sync.unsafe-root", f"folder {folder!r} is not a plain path",
+                              "a folder (a check root, or where a cut landed a source) is rendered into a shell hook; "
+                              "its segments may use letters, digits, '.', '_' and '-' only",
+                              "rename the folder, or move what names it")
     return folder
 
 
@@ -64,7 +66,7 @@ def _entry(folder, stage):
 
 def hook(folder, stage):
     """The YAML lines of one hook (six spaces in, as a `- repo: local` block's); an unsafe folder is refused."""
-    folder = _safe(folder)
+    folder = safe_folder(folder)
     suffix = f"-{folder.replace('/', '-')}" if folder else ""
     name = f"{folder + ' ' if folder else ''}odw check --stage {stage}" + (" (before push)" if STAGES[stage] else "")
     lines = [f"      - id: odw-check-{stage}{suffix}", f"        name: {name}", f"        entry: {_entry(folder, stage)}",
