@@ -4,12 +4,16 @@
 name = "odw"
 version = "0.1.0"
 description = "The OpenDAP maintainers' workspace tools: schemas, programme plan, audit."
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 license = "GPL-3.0-or-later"
 dependencies = ["jsonschema>=4.23,<5"]
 
 [dependency-groups]
 dev = ["pytest>=8.3,<9"]
+# The engines' dependencies, pinned exactly and hash-locked in uv.lock, outside the odw wheel: odw stackup
+# (numpy, scipy, scikit-fem), odw component and the craft rules' schema test (pyyaml, jsonschema). The
+# plugins that need them run `uv run --locked --group engines --project <this root>` (HL-71 phase 5).
+engines = ["numpy==2.5.4", "scipy==1.18.1", "scikit-fem==12.0.2", "pyyaml==6.0.3", "jsonschema==4.26.0"]
 
 [build-system]
 requires = ["hatchling>=1.25"]

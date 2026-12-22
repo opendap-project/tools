@@ -2,7 +2,7 @@
 
 | Folder | Content |
 | --- | --- |
-| [`hardware/`](hardware/README.md) | The hardware tools' Python project, and the [component export contract](hardware/docs/specs/component-export.md) every component follows |
+| [`hardware/`](hardware/README.md) | The [component export contract](hardware/docs/specs/component-export.md) every component follows |
 | [`host/`](host/README.md) | Developer host setup for OpenDAP: the tools, toolchains and checks every contributor installs |
 | [`image/`](image/README.md) | Tools to build Blackbird OS images and the software that goes into them, for the platform's maintainers |
 | [`core/`](core/README.md) | What every domain shares: command-line conventions and their conformance test, the evaluation-matrix engine, the `odw` package's shared modules |

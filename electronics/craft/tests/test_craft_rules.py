@@ -25,7 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..", "..")  # electronics/ (HL-71)
 RULES = os.path.join(ROOT, "craft", "rules.toml")
 SCHEMA = os.path.join(ROOT, "schemas", "craft-rules.schema.json")
-TOOLS_PROJECT = os.path.join(ROOT, "..", "hardware", "tools")  # the hardware tools' uv project, until the one workspace
+TOOLS_PROJECT = os.path.join(ROOT, "..")  # the tools root's uv project (its engines group)
 # The two craft checks, each beside its models (HL-71).
 SCRIPTS = {"pcb-craft-check": os.path.join(ROOT, "pcb", "craft", "pcb-craft-check.py"),
            "sch-craft-check": os.path.join(ROOT, "schematic", "craft", "sch-craft-check.py")}
@@ -134,8 +134,8 @@ class Data(unittest.TestCase):
             self.skipTest("uv not found")
         code = ("import json,sys,tomllib,jsonschema;"
                 "jsonschema.Draft202012Validator(json.load(open(sys.argv[1]))).validate(tomllib.load(open(sys.argv[2],'rb')))")
-        # jsonschema from the tools' environment (tools/pyproject.toml, tools/uv.lock).
-        res = subprocess.run(["uv", "run", "--quiet", "--locked", "--project", TOOLS_PROJECT,
+        # jsonschema from the tools root's environment (pyproject.toml, uv.lock, engines group).
+        res = subprocess.run(["uv", "run", "--quiet", "--locked", "--group", "engines", "--project", TOOLS_PROJECT,
                               "python", "-c", code, SCHEMA, RULES], capture_output=True, text=True)
         self.assertEqual(res.returncode, 0, res.stderr)
 

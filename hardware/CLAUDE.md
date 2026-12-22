@@ -1,6 +1,6 @@
 # Toolkit hardware
 
-The component export contract and the hardware tools' Python project; the tools moved to the domain folders (HL-71).
+The component export contract; the tools moved to the domain folders (HL-71).
 
 ## Working here
 
