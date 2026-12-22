@@ -20,6 +20,7 @@ printf 'OTTO' > "$tmp/bb/ui/export/fonts/Test.otf"
 
 run() { out="$("$@" 2>"$tmp/err")"; rc=$?; err="$(cat "$tmp/err")"; }
 json_schema() { printf '%s' "$1" | python3 -c 'import json,sys; print(json.load(sys.stdin)["schema"])' 2>/dev/null; }
+json_field() { printf '%s' "$1" | python3 -c 'import json,sys; v=json.load(sys.stdin)[sys.argv[1]]; print(json.dumps(v) if isinstance(v, list) else v)' "$2" 2>/dev/null; }
 
 for t in cross deploy dev-key image security-check sysroot; do
   exe="$root/bin/odw-$t"
@@ -66,6 +67,25 @@ printf '[workspace]\n\n[workspace.metadata.odap]\ndeploy = ["odap-a", "odap-b"]\
 out="$(cd "$tmp/ws" && "$root/bin/odw-deploy" --dry-run --json 2>"$tmp/err")"; rc=$?
 [ "$rc" = 0 ] && [ "$(json_schema "$out")" = opendap.deploy/v1 ] || fail "deploy --dry-run --json: exit $rc, $out $(cat "$tmp/err")"
 [ ! -e "$tmp/ws/target" ] || fail "deploy --dry-run built"
+
+# Per-package deploy metadata (one Cargo workspace for several extensions): each crate names its extension and units.
+mkdir -p "$tmp/pk/a/src" "$tmp/pk/b/src" "$tmp/pk/c/src"
+printf '[workspace]\nmembers = ["a", "b", "c"]\nresolver = "3"\n' > "$tmp/pk/Cargo.toml"
+for c in a b c; do echo 'fn main() {}' > "$tmp/pk/$c/src/main.rs"; done
+printf '[package]\nname = "p-a"\nversion = "0.1.0"\nedition = "2024"\n[package.metadata.opendap.deploy]\nextension = "system"\nrestart = ["p-a.service"]\n' > "$tmp/pk/a/Cargo.toml"
+printf '[package]\nname = "p-b"\nversion = "0.1.0"\nedition = "2024"\n[package.metadata.opendap.deploy]\nextension = "board"\nrestart = ["p-b.service"]\n' > "$tmp/pk/b/Cargo.toml"
+printf '[package]\nname = "p-c"\nversion = "0.1.0"\nedition = "2024"\n' > "$tmp/pk/c/Cargo.toml"
+out="$(cd "$tmp/pk" && "$root/bin/odw-deploy" --dry-run --json 2>"$tmp/err")"; rc=$?
+[ "$rc" = 0 ] && [ "$(json_field "$out" extension)" = odap-dev-system ] && [ "$(json_field "$out" crates)" = '["p-a"]' ] \
+  && [ "$(json_field "$out" restart)" = '["p-a.service"]' ] || fail "deploy per package (default extension): exit $rc, $out $(cat "$tmp/err")"
+out="$(cd "$tmp/pk" && "$root/bin/odw-deploy" --dry-run --json --extension board 2>"$tmp/err")"; rc=$?
+[ "$rc" = 0 ] && [ "$(json_field "$out" extension)" = odap-dev-board ] && [ "$(json_field "$out" crates)" = '["p-b"]' ] \
+  || fail "deploy --extension board: exit $rc, $out $(cat "$tmp/err")"
+out="$(cd "$tmp/pk" && "$root/bin/odw-deploy" --dry-run --json p-b 2>"$tmp/err")"; rc=$?
+[ "$rc" = 0 ] && [ "$(json_field "$out" extension)" = odap-dev-board ] || fail "deploy p-b: the crate's extension: exit $rc, $out"
+out="$(cd "$tmp/pk" && "$root/bin/odw-deploy" --dry-run --json p-a p-b 2>"$tmp/err")"; rc=$?
+[ "$rc" = 2 ] && [ "$(json_schema "$out")" = opendap.error/v1 ] || fail "deploy across two extensions: exit $rc, $out"
+[ ! -e "$tmp/pk/target" ] || fail "deploy --dry-run built"
 
 out="$(cd "$tmp/ws" && "$root/bin/odw-cross" --dry-run --json build -p odap-a 2>"$tmp/err")"; rc=$?
 [ "$(json_schema "$out")" = opendap.cross-command/v1 ] || fail "cross --dry-run --json: exit $rc, $out $(cat "$tmp/err")"

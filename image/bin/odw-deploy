@@ -1,28 +1,37 @@
 #!/bin/sh
 # Deploy the Cargo workspace's binaries to a running device, without rebuilding the image.
 # The workspace is the one in the current directory; they go as a development system extension.
-# Usage: odw deploy [--debug] [--dry-run] [--json] [crate…]
-#   crate   binaries to deploy (default: [workspace.metadata.odap] deploy in Cargo.toml). Naming
-#           crates updates only those in the extension and keeps the others; the default list
-#           replaces the extension, so a crate dropped from the list leaves the device too.
+# Usage: odw deploy [--debug] [--dry-run] [--json] [--extension NAME] [crate…]
+#   crate   binaries to deploy. Each deployable crate declares, in its own Cargo.toml,
+#           [package.metadata.opendap.deploy] extension = "NAME" and restart = ["unit", …]; one Cargo
+#           workspace can then hold the crates of several extensions (RFC 0022). The default is every
+#           crate of the extension --extension names (default "system"); named crates must share one
+#           extension. Naming crates updates only those in the extension and keeps the others; the
+#           default list replaces the extension, so a crate dropped from it leaves the device too.
+#           A workspace whose Cargo.toml still has [workspace.metadata.odap] deploy and restart uses
+#           them, with the extension named after its folder.
 # Each crate's binaries go to /usr/lib/blackbird/<binary> (RFC 0017 §3: Blackbird OS's internal programs
 # carry no prefix; a crate names its binary with [[bin]]). The extension is
-# /var/lib/extensions/odap-dev-<workspace>/usr/lib/blackbird/…, merged with
-# `systemd-sysext refresh`; the units in [workspace.metadata.odap] restart are restarted.
+# /var/lib/extensions/odap-dev-<extension>/usr/lib/blackbird/…, merged with
+# `systemd-sysext refresh`; the deployed crates' units are restarted.
 # `systemd-sysext unmerge` and removing the directory return the device to its image.
 # Target: the running virtual device (odap-vdev ssh); ODAP_DEVICE_SSH="ssh …" for another one.
 # --dry-run names the crates, the extension, the target and the units to restart, and builds and
 # sends nothing. --json prints opendap.deploy/v1 (extension, crates, profile, restart, target, done).
 # Examples:
 #   odw deploy --dry-run
+#   odw deploy --extension board
 #   odw deploy --json blackbird-composer
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
 . "$here/../lib/odapkit.sh"
 profile=release flag=--release
-names=""
+names="" extension=system next=
 for a in "$@"; do
+  if [ "$next" = extension ]; then extension="$a" next=; continue; fi
   case "$a" in
+    --extension) next=extension ;;
+    --extension=*) extension="${a#--extension=}" ;;
     --debug) profile=debug flag= ;;
     -*) cli_flag "$a" ;;
     *) names="$names $a" ;;
@@ -33,12 +42,36 @@ set -- $names
 [ -f Cargo.toml ] || cli_fail "cargo.not_found" "no Cargo.toml in $PWD" "deploy runs in the Cargo workspace it deploys" \
   "cd <cargo workspace> && odw deploy" 2
 meta() { awk -v key="$1" '/^\[workspace\.metadata\.odap\]/ {f=1; next} /^\[/ {f=0} f && $1 == key { sub(/^[^=]*=[ ]*\[/, ""); sub(/\].*$/, ""); gsub(/[",]/, " "); print }' Cargo.toml; }
-crates="${*:-$(meta deploy)}"
 keep=0; [ $# -gt 0 ] && keep=1
-[ -n "$crates" ] || cli_fail "deploy.no_crates" "no crates given and no [workspace.metadata.odap] deploy list" \
-  "name the crates, or list them in Cargo.toml" "odw deploy <crate>" 2
-restart="$(meta restart)"
-name="odap-dev-$(basename "$PWD")"
+if grep -q '^\[workspace\.metadata\.odap\]' Cargo.toml; then
+  crates="${*:-$(meta deploy)}"
+  restart="$(meta restart)"
+  name="odap-dev-$(basename "$PWD")"
+else
+  # Per-package metadata, read through cargo metadata: "extension|crates|units", or "!" and the message.
+  plan="$(cargo metadata --no-deps --format-version 1 2>/dev/null | python3 -c 'import json, sys
+ext, named = sys.argv[1], sys.argv[2:]
+pk = {p["name"]: ((p.get("metadata") or {}).get("opendap") or {}).get("deploy") for p in json.load(sys.stdin)["packages"]}
+if named:
+    exts = sorted({(pk.get(c) or {}).get("extension", "?") for c in named})
+    if len(exts) != 1 or exts == ["?"]:
+        print("!" + ", ".join(c + ": " + (pk.get(c) or {}).get("extension", "no deploy metadata") for c in named))
+        sys.exit()
+    ext, crates = exts[0], named
+else:
+    crates = sorted(c for c, d in pk.items() if d and d.get("extension") == ext)
+units = []
+for c in crates:
+    units += [u for u in (pk.get(c) or {}).get("restart", []) if u not in units]
+print(ext + "|" + " ".join(crates) + "|" + " ".join(units))' "$extension" "$@")" ||
+    cli_fail "cargo.metadata" "cargo metadata failed in $PWD" "deploy reads each crate's deploy metadata from it" "cargo metadata --no-deps" 1
+  case "$plan" in "!"*) cli_fail "deploy.extensions" "the crates do not share one extension (${plan#!})" \
+    "one deploy installs one extension; deploy each extension's crates on their own" "odw deploy --extension NAME" 2 ;; esac
+  extension="${plan%%|*}"; rest="${plan#*|}"; crates="${rest%%|*}"; restart="${rest#*|}"
+  name="odap-dev-$extension"
+fi
+[ -n "$crates" ] || cli_fail "deploy.no_crates" "no crates given and none declares extension $extension" \
+  "name the crates, or declare [package.metadata.opendap.deploy] extension in their Cargo.toml" "odw deploy <crate>" 2
 target="${ODAP_DEVICE_SSH:-odap-vdev ssh}"
 
 result() {
