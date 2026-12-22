@@ -86,6 +86,16 @@ out="$(cd "$tmp/pk" && "$root/bin/odw-deploy" --dry-run --json p-b 2>"$tmp/err")
 out="$(cd "$tmp/pk" && "$root/bin/odw-deploy" --dry-run --json p-a p-b 2>"$tmp/err")"; rc=$?
 [ "$rc" = 2 ] && [ "$(json_schema "$out")" = opendap.error/v1 ] || fail "deploy across two extensions: exit $rc, $out"
 [ ! -e "$tmp/pk/target" ] || fail "deploy --dry-run built"
+printf '[package]\nname = "p-c"\nversion = "0.1.0"\nedition = "2024"\n[package.metadata.opendap.deploy]\nextension = "x;touch pwned"\nrestart = ["a.service; reboot"]\n' > "$tmp/pk/c/Cargo.toml"
+out="$(cd "$tmp/pk" && "$root/bin/odw-deploy" --dry-run --json p-c 2>"$tmp/err")"; rc=$?
+[ "$rc" = 2 ] && [ "$(json_schema "$out")" = opendap.error/v1 ] || fail "deploy with an unsafe extension name: exit $rc, $out"
+printf '[package]\nname = "p-c"\nversion = "0.1.0"\nedition = "2024"\n[package.metadata.opendap.deploy]\nextension = "system"\nrestart = ["a.service; reboot"]\n' > "$tmp/pk/c/Cargo.toml"
+out="$(cd "$tmp/pk" && "$root/bin/odw-deploy" --dry-run --json 2>"$tmp/err")"; rc=$?
+[ "$rc" = 2 ] && [ "$(json_schema "$out")" = opendap.error/v1 ] || fail "deploy with an unsafe unit: exit $rc, $out"
+mkdir -p "$tmp/bad;x"
+printf '[workspace]\n\n[workspace.metadata.odap]\ndeploy = ["a"]\nrestart = []\n' > "$tmp/bad;x/Cargo.toml"
+out="$(cd "$tmp/bad;x" && "$root/bin/odw-deploy" --dry-run --json 2>"$tmp/err")"; rc=$?
+[ "$rc" = 2 ] || fail "deploy from a folder with an unsafe name: exit $rc, $out"
 
 out="$(cd "$tmp/ws" && "$root/bin/odw-cross" --dry-run --json build -p odap-a 2>"$tmp/err")"; rc=$?
 [ "$(json_schema "$out")" = opendap.cross-command/v1 ] || fail "cross --dry-run --json: exit $rc, $out $(cat "$tmp/err")"

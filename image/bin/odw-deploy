@@ -49,7 +49,7 @@ if grep -q '^\[workspace\.metadata\.odap\]' Cargo.toml; then
   name="odap-dev-$(basename "$PWD")"
 else
   # Per-package metadata, read through cargo metadata: "extension|crates|units", or "!" and the message.
-  plan="$(cargo metadata --no-deps --format-version 1 2>/dev/null | python3 -c 'import json, sys
+  plan="$(cargo metadata --no-deps --format-version 1 2>/dev/null | python3 -I -c 'import json, sys
 ext, named = sys.argv[1], sys.argv[2:]
 pk = {p["name"]: ((p.get("metadata") or {}).get("opendap") or {}).get("deploy") for p in json.load(sys.stdin)["packages"]}
 if named:
@@ -70,6 +70,16 @@ print(ext + "|" + " ".join(crates) + "|" + " ".join(units))' "$extension" "$@")"
   extension="${plan%%|*}"; rest="${plan#*|}"; crates="${rest%%|*}"; restart="${rest#*|}"
   name="odap-dev-$extension"
 fi
+# Names reach the device's shell (the extension's directory, systemctl restart): plain names only, refused otherwise.
+safe() { printf '%s' "$2" | grep -Eq "^$1\$"; }
+safe '[A-Za-z0-9][A-Za-z0-9_-]*' "$extension" || [ -z "$extension" ] ||
+  cli_fail "deploy.unsafe" "extension name '$extension' is not a plain name" "letters, digits, '_' and '-' only" "odw deploy --extension NAME" 2
+safe '[A-Za-z0-9][A-Za-z0-9_-]*' "${name#odap-dev-}" ||
+  cli_fail "deploy.unsafe" "extension name '${name#odap-dev-}' is not a plain name" "letters, digits, '_' and '-' only" "odw deploy --extension NAME" 2
+for c in $crates; do safe '[A-Za-z0-9][A-Za-z0-9_-]*' "$c" ||
+  cli_fail "deploy.unsafe" "crate name '$c' is not a plain name" "letters, digits, '_' and '-' only" "odw deploy <crate>" 2; done
+for u in $restart; do safe '[A-Za-z0-9][A-Za-z0-9:_.@-]*' "$u" ||
+  cli_fail "deploy.unsafe" "unit '$u' is not a plain unit name" "letters, digits and ':_.@-' only" "fix restart in the crate's Cargo.toml" 2; done
 [ -n "$crates" ] || cli_fail "deploy.no_crates" "no crates given and none declares extension $extension" \
   "name the crates, or declare [package.metadata.opendap.deploy] extension in their Cargo.toml" "odw deploy <crate>" 2
 target="${ODAP_DEVICE_SSH:-odap-vdev ssh}"
@@ -98,7 +108,7 @@ stage="$(mktemp -d)"; trap 'rm -rf "$stage"' EXIT
 mkdir -p "$stage/usr/lib/blackbird" "$stage/usr/lib/extension-release.d"
 # The binaries of the named crates, by their [[bin]] names (cargo metadata).
 # shellcheck disable=SC2086
-bins="$(cargo metadata --no-deps --format-version 1 | python3 -c 'import json, sys
+bins="$(cargo metadata --no-deps --format-version 1 | python3 -I -c 'import json, sys
 crates = set(sys.argv[1:])
 for p in json.load(sys.stdin)["packages"]:
     if p["name"] in crates:
