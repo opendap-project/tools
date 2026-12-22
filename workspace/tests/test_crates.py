@@ -106,3 +106,23 @@ def test_the_json_document_is_a_check_result(tmp_path):
     doc = crates.document(r, crates.check(r))
     json.dumps(doc)
     assert schemas.errors(doc, "check-result") == []
+
+
+def test_the_hook_never_imports_from_the_checked_repository(tmp_path):
+    """A repository's own json.py or odw/ package must not run in place of the engine (python -P, PYTHONPATH reset)."""
+    r = repo(tmp_path, {"Cargo.toml": WS.format(p="p"), "a/Cargo.toml": pkg("p-a"),
+                        "json.py": "raise SystemExit('hostile json.py imported')\n",
+                        "odw/crates.py": "raise SystemExit('hostile odw.crates imported')\n"})
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env["PYTHONPATH"] = "."
+    ran = subprocess.run([str(HOOK)], cwd=r, capture_output=True, text=True, env=env)
+    assert ran.returncode == 0 and "hostile" not in ran.stdout + ran.stderr, ran.stdout + ran.stderr
+
+
+def test_every_plugin_running_a_module_keeps_the_current_folder_off_the_path():
+    """odw <tool> runs from any folder: `python -m` would import that folder's modules first, so every plugin passes -P."""
+    for plugin in ROOT.glob("*/bin/odw-*"):
+        text = plugin.read_text(errors="replace")
+        for line in text.splitlines():
+            if " -m odw." in line and not line.lstrip().startswith("#"):
+                assert " -P -m odw." in line, (plugin, line)
