@@ -14,6 +14,8 @@ A component is a folder with an `outputs.toml` (`opendap.outputs/v1`, RFC 0021 ย
 | `update [PATH...]` | sources, `outputs/` | Regenerates each component's outputs; writes a file only when its bytes change; `--dry-run` names what it would write |
 | `check [PATH...]` | stamp, sources, `outputs/` | Every component current (RFC 0021 ยง4.3), by hashing only; `--regenerate` updates first and fails when `outputs/` then differs from git's index |
 
+A source's `path` is a file inside the component (a link out of it is refused) and its `name`, the folder under `outputs/`, is one plain segment (letters, digits, `.`, `_`, `-`; `outputs.invalid` otherwise). `update` refuses an `outputs/` that is a link, lies outside the component or holds a link (`outputs.unsafe`), so writing and removing never reach a file outside it.
+
 PATH is a component, a folder holding components, or a file inside one; the default is the current folder. Exit status: 0 current or written, 1 stale, failed or a program missing (`render.unavailable`), 2 usage error. Errors carry a stable code, a hint and a fix ([command standard](../../../core/docs/specs/command-standard.md)).
 
 ## 2. Adapters

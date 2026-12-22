@@ -6,6 +6,7 @@ with `outputs/stamp.json` (`opendap.outputs-stamp/v1`) and a generated `outputs/
 import hashlib
 import json
 import os
+import re
 import subprocess
 import tempfile
 import tomllib
@@ -21,6 +22,8 @@ FORMAT = 1                      # bumped when a change in this tool changes its 
 MAX_FILE = 5 * 1024 * 1024      # per file (§8.1), check-added-large-files' limit
 MAX_COMPONENT = 100 * 1024 * 1024
 ADAPTERS = {a.type: a for a in (kicad.Sch(), kicad.Pcb(), cad.FreeCAD(), cad.Blender())}
+# A source's name is its folder under outputs/: one plain path segment.
+NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 SKIP_DIRS = {".git", "node_modules", "target", "__pycache__", FOLDER}
 
 
@@ -125,12 +128,18 @@ def _source(path, i, s):
     if extra:
         raise Problem("outputs.invalid", "%s: unknown keys %s" % (where, ", ".join(extra)),
                       "a %s source takes %s" % (a.type, ", ".join(sorted(allowed))), "odw render --help", 2)
-    p = s["path"]
-    if os.path.isabs(p) or ".." in p.split("/") or not os.path.isfile(os.path.join(os.path.dirname(path), p)):
+    p, top = s["path"], os.path.realpath(os.path.dirname(path))
+    full = os.path.realpath(os.path.join(top, p))
+    if (os.path.isabs(p) or ".." in p.split("/") or not os.path.isfile(full)
+            or os.path.commonpath([full, top]) != top):
         raise Problem("outputs.invalid", "%s: no file %s in the component" % (where, p),
                       "path is relative to the folder of outputs.toml, inside it", "odw render --help", 2)
     src = dict(a.defaults, **s)
     src.setdefault("name", os.path.splitext(os.path.basename(p))[0])
+    if not isinstance(src["name"], str) or not NAME.fullmatch(src["name"]):
+        raise Problem("outputs.invalid", "%s: name %r is not one plain folder name" % (where, src["name"]),
+                      "a source's name is its folder under outputs/: letters, digits, '.', '_' and '-'",
+                      "odw render --help", 2)
     bad = a.check_options(src) if hasattr(a, "check_options") else None
     if bad:
         raise Problem("outputs.invalid", "%s: %s" % (where, bad), "the options are in odw render --help",
@@ -221,10 +230,33 @@ def update(comp, log, dry_run=False):
                       "reduce layers, views or size in %s" % MANIFEST)
     files[INDEX] = index(comp, entries)
     files[STAMP] = stamp_bytes(entries)
-    return _write(os.path.join(comp, FOLDER), files, dry_run)
+    return _write(comp, os.path.join(comp, FOLDER), files, dry_run)
 
 
-def _write(folder, files, dry_run):
+def _unsafe(comp, folder):
+    """Why outputs/ cannot be written safely, or None: it, or anything below it, is a link, or it lies outside the
+    component. Writing and removing there must never reach a file outside the component's outputs/."""
+    if os.path.islink(folder):
+        return "%s is a link" % folder
+    if not os.path.isdir(folder):
+        return None
+    top = os.path.realpath(comp)
+    if os.path.commonpath([os.path.realpath(folder), top]) != top:
+        return "%s is outside the component" % folder
+    for d, dirs, names in os.walk(folder):
+        for n in dirs + names:
+            if os.path.islink(os.path.join(d, n)):
+                return "%s is a link" % os.path.join(d, n)
+    return None
+
+
+def _write(comp, folder, files, dry_run):
+    why = _unsafe(comp, folder)
+    bad = [rel for rel in files if os.path.isabs(rel) or ".." in rel.split("/") or not rel]
+    if why or bad:
+        raise Problem("outputs.unsafe", why or "output paths outside outputs/: %s" % ", ".join(sorted(bad)),
+                      "outputs/ holds only generated files and folders, never links; outputs stay inside it",
+                      "remove the links from %s and run odw render update again" % folder)
     actions = []
     for d, _, names in os.walk(folder):
         for n in names:

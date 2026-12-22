@@ -194,6 +194,43 @@ class Stamps(unittest.TestCase):
                 self.assertEqual((e.exception.code, e.exception.status), ("outputs.invalid", 2))
                 self.assertIn(word, e.exception.message)
 
+    def test_a_name_is_one_plain_folder(self):
+        for name in ("../../escape", "a/b", ".hidden", ""):
+            with self.subTest(name=name):
+                self.write("outputs.toml", 'schema = "opendap.outputs/v1"\n[[source]]\ntype = "stub"\n'
+                           'path = "src/model.txt"\nname = "%s"\n' % name)
+                with self.assertRaises(core.Problem) as e:
+                    core.load(self.comp)
+                self.assertEqual(e.exception.code, "outputs.invalid")
+
+    def test_a_source_linking_out_of_the_component_is_refused(self):
+        outside = os.path.join(self.tmp, "secret.txt")
+        with open(outside, "w") as fh:
+            fh.write("secret\n")
+        os.symlink(outside, os.path.join(self.comp, "src", "link.txt"))
+        self.write("outputs.toml", 'schema = "opendap.outputs/v1"\n[[source]]\ntype = "stub"\npath = "src/link.txt"\n')
+        with self.assertRaises(core.Problem) as e:
+            core.load(self.comp)
+        self.assertIn("no file", e.exception.message)
+
+    def test_links_in_outputs_are_refused_and_nothing_outside_changes(self):
+        victim = os.path.join(self.tmp, "victim")
+        os.makedirs(victim)
+        with open(os.path.join(victim, "keep.txt"), "w") as fh:
+            fh.write("keep\n")
+        os.symlink(victim, os.path.join(self.comp, "outputs"))
+        with self.assertRaises(core.Problem) as e:
+            core.update(self.comp, lambda s: None)
+        self.assertEqual(e.exception.code, "outputs.unsafe")
+        self.assertEqual(os.listdir(victim), ["keep.txt"])
+        os.remove(os.path.join(self.comp, "outputs"))
+        os.makedirs(os.path.join(self.comp, "outputs"))
+        os.symlink(victim, os.path.join(self.comp, "outputs", "model"))
+        with self.assertRaises(core.Problem) as e:
+            core.update(self.comp, lambda s: None)
+        self.assertEqual(e.exception.code, "outputs.unsafe")
+        self.assertEqual(os.listdir(victim), ["keep.txt"])
+
     def test_too_large_is_refused(self):
         old = core.MAX_FILE
         core.MAX_FILE = 3
