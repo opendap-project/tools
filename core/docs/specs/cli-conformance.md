@@ -19,12 +19,12 @@ Roots are the paths of the workspace's `repos.tsv`; `--root` limits the run to s
 | --- | --- | --- |
 | `umbrella` | `odapkit`, `odw`, `opendap` | `opendap` and `odw` plugins |
 | `plugin` | `odapkit-*`, `odw-*`, `opendap-*` | `opendap` and `odw` plugins |
-| `device-binary` | Cargo binaries of `system` and of a HAT's `software/`; files an image installs (`mkosi.extra/`) | device binaries |
+| `device-binary` | Cargo binaries of a crate `odw deploy` installs (`[package.metadata.opendap.deploy]`) and of a HAT's `software/`; files an image installs (`mkosi.extra/`) | device binaries |
 | `host-binary` | every other Cargo binary, and other files in a `bin/` folder | device binaries |
 | `script` | everything else | repository scripts, generators, studies |
 | `hook` | files under `hooks/`, files a `.pre-commit-hooks.yaml` or a plugin's `hooks.json` runs, and image build scripts (`*.chroot`) | hooks |
 
-Each entry carries the facts read from its source and from the sources it runs, two levels down (`python -m`, a script it `exec`s, a shell library it sources, a module it imports, including each module a `from pkg import a, b` names): the flags it names (`--help`, `--json`, `--dry-run`, `--check`), whether it prompts, whether it writes files or changes state, whether it uses the network, a VM or a disk image, exit statuses other than 0, 1 and 2, subcommands outside the closed verb set, and the argument parser (`argparse`, `clap`) that guarantees `--help` and exit 2 on an unknown flag. A Cargo binary's sources are its crate's and those of the crates it depends on in the same repository, so a `--help` handled in `cli.rs` counts.
+Each entry carries the facts read from its source and from the sources it runs, two levels down (`python -m`, a script it `exec`s, a shell library it sources, a module it imports, including each module a `from pkg import a, b` names): the flags it names (`--help`, `--json`, `--dry-run`, `--check`), whether it prompts (Python's `input()`, not a method of that name), whether it writes files or changes state, whether it uses the network, a VM or a disk image, exit statuses other than 0, 1 and 2, subcommands outside the closed verb set, and the argument parser (`argparse`, `clap`) that guarantees `--help` and exit 2 on an unknown flag. A Cargo binary's sources are its crate's and those of the crates it depends on in the same repository, so a `--help` handled in `cli.rs` counts.
 
 ## Probes
 

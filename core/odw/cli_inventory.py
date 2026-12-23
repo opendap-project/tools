@@ -26,7 +26,7 @@ UMBRELLAS = {"odapkit", "odw", "opendap"}
 PLUGIN = re.compile(r"^(odapkit|odw|opendap)-[a-z][a-z0-9-]*$")
 SKIP = re.compile(r"(^|/)(tests?|fixtures|vendor|__pycache__)/|(^|/)test_[^/]*$|(^|/)__init__\.py$")
 SCRIPT_SUFFIXES = {"", ".py", ".sh"}
-# Roots whose Cargo binaries run on the device; every other Cargo binary runs on the host.
+# Roots whose Cargo binaries run on the device, besides the crates odw deploy installs; every other runs on the host.
 DEVICE_ROOTS = re.compile(r"^public/(blackbird/)?system(/|$)|^public/hats/[^/]+/software(/|$)")
 
 FACTS = {
@@ -40,7 +40,7 @@ FACTS = {
     "stderr": re.compile(r">&2|sys\.stderr|eprintln!|file=sys\.stderr"),
 }
 # A bracketed letter keeps a pattern from matching its own source, which the closure of odw cli reads.
-PROMPT = re.compile(r"\binput\(|getpass\.getpass\(|\bread\s+-[a-z]*p\b|<[/]dev/tty|stdin\(\)\s*\.\s*(read_line|lines|lock)"
+PROMPT = re.compile(r"(?<![.\w])input\(|getpass\.getpass\(|\bread\s+-[a-z]*p\b|<[/]dev/tty|stdin\(\)\s*\.\s*(read_line|lines|lock)"
                     r"|dialogue[r]|inquir[e]::|rpasswor[d]")
 WRITES = {
     "py": re.compile(r"write_text\(|write_bytes\(|open\([^)\n]*[\"'][wax]b?\+?[\"']|shutil\.(copy|move|rmtree)|os\.(remove|unlink"
@@ -262,9 +262,11 @@ def _cargo_bins(repo, files):
             if m:
                 bins.setdefault(m.group(1), b)
         deps = sorted(data.get("dependencies", {}))
+        # What odw deploy installs on a device ([package.metadata.opendap.deploy]) runs there.
+        deployed = "deploy" in data.get("package", {}).get("metadata", {}).get("opendap", {})
         for name, entry in sorted(bins.items()):
             entry = entry if entry.startswith(prefix) else f"{prefix}{entry}"
-            out.append((name, crate, entry, deps))
+            out.append((name, crate, entry, deps, deployed))
     return out
 
 
@@ -362,7 +364,7 @@ def inventory(ws, roots=None):
                     item["json_reaches"] = reaches(tool["probe"], base)
             items.append(item)
         crates = _crates(repo, files)
-        for name, crate, entry, deps in _cargo_bins(repo, files):
+        for name, crate, entry, deps, deployed in _cargo_bins(repo, files):
             # The binary's crate and the crates of this repository it depends on (its errors may live there).
             dirs = [crate] + [crates[d] for d in deps if d in crates]
             srcs = [f for f in files for d in dirs if f.startswith(f"{d}/src/" if d else "src/") and f.endswith(".rs")]
@@ -370,7 +372,7 @@ def inventory(ws, roots=None):
             f = facts(sources)
             f["cargo"] = True
             full = f"{root}/{crate}" if crate else root
-            kind = "umbrella" if name in UMBRELLAS else "device-binary" if DEVICE_ROOTS.match(full) else "host-binary"
+            kind = "umbrella" if name in UMBRELLAS else "device-binary" if deployed or DEVICE_ROOTS.match(full) else "host-binary"
             # An umbrella is probed through the build its checkout made (HL-102); other Cargo binaries are read.
             built = built_binary(repo, crate, name) if kind == "umbrella" else None
             items.append(_entry(root, entry, name, kind, "cargo", f, built))

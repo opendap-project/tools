@@ -133,6 +133,26 @@ def test_a_merged_blackbird_root_keeps_system_binaries_on_the_device(tmp_path):
     assert kinds == {"odap-led": "device-binary", "odap-view": "host-binary"}  # the emulator runs on the host
 
 
+def test_a_crate_odw_deploy_installs_is_a_device_binary(tmp_path):
+    """After system/ dissolved, the device's crates sit anywhere in blackbird: what odw deploy installs
+    ([package.metadata.opendap.deploy]) runs on the device; the rest runs on the host."""
+    (tmp_path / "repos.tsv").write_text("path\trepository\npublic/blackbird\to/blackbird\n")
+    repo(tmp_path, "public/blackbird", {
+        "apps/led/Cargo.toml": ('[package]\nname = "blackbird-apps-led"\nversion = "0.1.0"\n'
+                                '[package.metadata.opendap.deploy]\nextension = "system"\n', 0o644),
+        "apps/led/src/main.rs": ('fn main() {}\n', 0o644),
+        "emulator/viewer/Cargo.toml": ('[package]\nname = "blackbird-emulator-viewer"\nversion = "0.1.0"\n', 0o644),
+        "emulator/viewer/src/main.rs": (CLAP, 0o644),
+    })
+    kinds = {k: e["kind"] for k, e in by_name(cli_inventory.inventory(tmp_path)).items()}
+    assert kinds == {"blackbird-apps-led": "device-binary", "blackbird-emulator-viewer": "host-binary"}
+
+
+def test_a_rust_method_named_input_is_not_a_prompt():
+    assert not cli_inventory.facts([("src/main.rs", "fn main() { form.input(&name, &text); }\n")])["prompt"]
+    assert cli_inventory.facts([("x.py", "name = input('name? ')\n")])["prompt"]
+
+
 def test_only_safe_executables_are_marked_to_run(ws):
     items = by_name(cli_inventory.inventory(ws))
     assert items["odapkit-good"]["probe"] and items["hang.sh"]["probe"]
