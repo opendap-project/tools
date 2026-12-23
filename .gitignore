@@ -23,3 +23,5 @@ _autosave-*
 ~*.lck
 fab/
 # <<< odapkit sync
+# The fab package's board steps are source, not a package output (fab/ above).
+!/electronics/pcb/fab/

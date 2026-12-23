@@ -1,6 +1,7 @@
 #!/bin/sh
 # Build a fab + assembly package for one KiCad project, locally.
-# Usage: fab-package.sh PROJECT.kicad_pro [--out DIR] [--skip-checks] [--json]
+# Usage: fab-package.sh PROJECT.kicad_pro [--out DIR] [--skip-checks] [--json] [--variant NAME]
+#                        [--stackup STACKUP.toml] [--notes FAB-NOTES.toml] [--title TEXT]
 #        fab-package.sh PROJECT.kicad_pro --check
 # Output (default): <project dir>/fab/<name>-<git describe>/  (fab/ is never committed)
 # --check runs only the checks the package needs (the project's files, ERC and DRC) and writes
@@ -10,6 +11,11 @@
 # pcb/flexfab.py's fab gate (role layers named, bend areas named, fab notes, the fab's coverlay expansion) and
 # the package adds a Gerber per flex role layer in use (stiffeners, bend lines, shield film), the flex drawing
 # (outline, dimensions, stiffeners and bend lines) and the flex fabrication table (layers, stiffeners, bends).
+# Board steps (pcb/fab/): the paste layers are replotted from a copy of the board without the paste of the
+# parts not fitted in --variant (the base population without it), with KiCad's Python (board.py), which also
+# writes the board facts; <name>-fab-notes.md comes from those facts, --notes, --stackup and, for a flex, the
+# flex document (notes.py); --stackup also draws <name>-stackup.svg and .pdf (stackdraw.py, titled --title).
+# --variant also selects the variant of the Gerbers' fab layers, the pick-and-place and the BOM.
 # Example: fab-package.sh hardware/board.kicad_pro --check
 # Exit status: 0 package written (or checks pass), 1 a check or an export failed, 2 usage error.
 set -eu
@@ -17,19 +23,26 @@ usage() {
   printf 'fab-package.sh: error input.invalid: %s\n  hint: the usage is in fab-package.sh --help\n  fix: fab-package.sh --help\n' "$1" >&2
   exit 2
 }
-pro=""; out=""; skip=0; check=0; json=0
+pro=""; out=""; skip=0; check=0; json=0; variant=""; stackup=""; notes=""; title=""
 while [ $# -gt 0 ]; do
   case "$1" in
-    -h|--help) sed -n '2,17s/^# \{0,1\}//p' "$0"; exit 0;;
+    -h|--help) sed -n '2,20s/^# \{0,1\}//p' "$0"; exit 0;;
     --out) [ $# -ge 2 ] || usage "--out needs a DIR"; out="$2"; shift 2;;
     --skip-checks) skip=1; shift;;
     --check) check=1; shift;;
     --json) json=1; shift;;
+    --variant) [ $# -ge 2 ] || usage "--variant needs a NAME"; variant="$2"; shift 2;;
+    --stackup) [ $# -ge 2 ] || usage "--stackup needs a FILE"; stackup="$2"; shift 2;;
+    --notes) [ $# -ge 2 ] || usage "--notes needs a FILE"; notes="$2"; shift 2;;
+    --title) [ $# -ge 2 ] || usage "--title needs a TEXT"; title="$2"; shift 2;;
     -*) usage "unknown flag $1";;
     *) pro="$1"; shift;;
   esac
 done
 [ -f "$pro" ] || usage "no project file ${pro:-given} (PROJECT.kicad_pro)"
+for f in "$stackup" "$notes"; do [ -z "$f" ] || [ -f "$f" ] || usage "no file $f"; done
+case "$stackup" in ""|/*) ;; *) stackup="$(pwd)/$stackup";; esac
+case "$notes" in ""|/*) ;; *) notes="$(pwd)/$notes";; esac
 here="$(cd "$(dirname "$0")/.." && pwd)"  # electronics/ (this script is pcb/fab-package.sh)
 # The kicad-erc and kicad-drc hooks' engine, in this folder's hooks/ (HL-71 phase 3).
 kicad_check="$here/hooks/kicad-check.sh"
@@ -87,7 +100,7 @@ out="${out:-$dir/fab/$name-$rev}"
 rm -rf "$out"; mkdir -p "$out/gerbers"
 log="$out/kicad-cli.log"
 echo "== Gerbers and drill"
-"$kicad_cli" pcb export gerbers --output "$out/gerbers/" "$pcb" >>"$log" 2>&1
+"$kicad_cli" pcb export gerbers ${variant:+--variant "$variant"} --output "$out/gerbers/" "$pcb" >>"$log" 2>&1
 "$kicad_cli" pcb export drill --output "$out/gerbers/" --format excellon --excellon-units mm --generate-map --map-format pdf "$pcb" >>"$log" 2>&1
 if [ "$flex" = 1 ]; then
   echo "== Flex layers, drawing and table"
@@ -111,11 +124,25 @@ if [ "$flex" = 1 ]; then
   "$kicad_cli" pcb export pdf --layers "Edge.Cuts,User.Drawings$roles" --include-border-title --scale 0 --mode-single --output "$out/$name-flex-drawing.pdf" "$pcb" >>"$log" 2>&1
   "$py3" -P "$flexfab" "$pcb" --table > "$out/$name-flex-table.txt" || true
 fi
+echo "== Paste without the parts not fitted, board facts"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+# KiCad's Python is 3.9 (no -P): -I keeps the script's folder and the user's site out of sys.path.
+if ! "$kicad_py" -I "$here/pcb/fab/board.py" "$pcb" "$work" ${variant:+--variant "$variant"} >>"$log" 2>&1; then
+  echo "fab-package.sh: the board step failed with KiCad's Python ($kicad_py); see $log" >&2
+  exit 1
+fi
+# Same naming as the main export above (KiCad's default extensions): the two files replace its paste layers.
+"$kicad_cli" pcb export gerbers --layers F.Paste,B.Paste --output "$work/paste/" "$work/$name.kicad_pcb" >>"$log" 2>&1
+for f in "$work/paste/$name-F_Paste".* "$work/paste/$name-B_Paste".*; do
+  [ -f "$out/gerbers/$(basename "$f")" ] || { echo "fab-package.sh: unexpected paste file $f" >&2; exit 1; }
+  mv "$f" "$out/gerbers/"
+done
 (cd "$out/gerbers" && zip -q -r "../$name-gerbers.zip" .)
 echo "== Pick and place"
-"$kicad_cli" pcb export pos --format csv --units mm --side both --exclude-dnp --output "$out/$name-pos.csv" "$pcb" >>"$log" 2>&1
+"$kicad_cli" pcb export pos ${variant:+--variant "$variant"} --format csv --units mm --side both --exclude-dnp --output "$out/$name-pos.csv" "$pcb" >>"$log" 2>&1
 echo "== BOM"
-"$kicad_cli" sch export bom --exclude-dnp \
+"$kicad_cli" sch export bom ${variant:+--variant "$variant"} --exclude-dnp \
   --fields 'Reference,${QUANTITY},Value,Footprint,Manufacturer,MPN,Distributor PN' \
   --labels 'Designator,Quantity,Value,Package,Manufacturer,Manufacturer Part Number,Distributor Part Number' \
   --group-by 'Value,Footprint,MPN' --output "$out/$name-bom.csv" "$sch" >>"$log" 2>&1
@@ -128,6 +155,17 @@ echo "== Documents and 3D"
 "$kicad_cli" pcb export pdf --layers B.Fab,Edge.Cuts --mode-single --mirror --output "$out/$name-assembly-bottom.pdf" "$pcb" >>"$log" 2>&1
 "$kicad_cli" pcb export step --output "$out/$name.step" "$pcb" >>"$log" 2>&1 || echo "WARNING: STEP export failed (missing 3D models?)" >&2
 "$kicad_cli" pcb export ipc2581 --output "$out/$name.xml" "$pcb" >>"$log" 2>&1 || echo "WARNING: IPC-2581 export failed" >&2
+echo "== Fab notes and stack-up"
+if [ -n "$stackup" ]; then
+  "$py3" -P "$here/pcb/fab/stackdraw.py" "$stackup" "$out/$name-stackup.svg" --title "${title:-$name}" >>"$log"
+fi
+flexdoc=""
+if [ "$flex" = 1 ]; then
+  flexdoc="$work/flex.json"
+  "$py3" -P "$flexfab" "$pcb" > "$flexdoc" || true
+fi
+"$py3" -P "$here/pcb/fab/notes.py" --facts "$work/board-facts.json" --rev "$rev" ${notes:+--notes "$notes"} \
+  ${stackup:+--stackup "$stackup" --stackup-file "$name-stackup.svg"} ${flexdoc:+--flex "$flexdoc"} > "$out/$name-fab-notes.md"
 echo "== Interactive HTML BOM"
 "$kicad_py" -m InteractiveHtmlBom.generate_interactive_bom --no-browser --dest-dir "$out" --name-format "%f-ibom" "$pcb" >>"$log" 2>&1 \
   || echo "WARNING: Interactive HTML BOM failed (install it with env/setup.sh)" >&2

@@ -177,6 +177,13 @@ class FabPackageChecks(KicadCheck):
         self.assertFalse(os.path.exists(os.path.join(self.proj, "fab")))
         self.assertEqual([c[0] for c in self.calls()], ["sch", "pcb"])
 
+    def test_board_step_inputs_are_checked(self):
+        for args in (("--stackup", "missing.toml"), ("--notes", "missing.toml"), ("--variant",)):
+            r = self.run_fab("good.kicad_pro", "--check", *args)
+            self.assertEqual(r.returncode, 2, args)
+            self.assertIn("error input.invalid", r.stderr)
+        self.assertEqual(self.calls(), [])
+
     def test_check_fails_on_violations(self):
         r = self.run_fab("bad.kicad_pro", "--check")
         self.assertEqual(r.returncode, 1)
