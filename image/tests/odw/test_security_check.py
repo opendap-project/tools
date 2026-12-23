@@ -69,3 +69,17 @@ def test_blackbird_is_found_through_the_workspace_row(tmp_path, monkeypatch):
     assert sc.os_dir() == str(tmp_path / "public/blackbird/os")
     monkeypatch.setenv("ODAP_BLACKBIRD_OS_DIR", "/nowhere")  # the former variable is not read (HL-91)
     assert sc.os_dir() == str(tmp_path / "public/blackbird/os")
+
+
+def test_the_record_never_follows_a_link(tmp_path):
+    (tmp_path / "target").mkdir()
+    (tmp_path / ".state").symlink_to(tmp_path / "target")
+    with pytest.raises(clikit.CliError) as e:
+        sc.record_run(str(tmp_path / ".state"), "x")
+    assert e.value.code == "state.unsafe" and not (tmp_path / "target/security-check").exists()
+    real = tmp_path / "real"
+    real.mkdir()
+    (real / "security-check").symlink_to(tmp_path / "victim")
+    sc.record_run(str(real), "run\n")
+    assert (real / "security-check").read_text() == "run\n" and not (real / "security-check").is_symlink()
+    assert not (tmp_path / "victim").exists()

@@ -14,6 +14,7 @@ import lzma
 import os
 import re
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -96,17 +97,26 @@ def index(base, suite):
 
 
 def os_dir():
-    """Blackbird's os/ folder: under ODAP_BLACKBIRD_DIR, else under the workspace's blackbird row."""
-    base = os.environ.get("ODAP_BLACKBIRD_DIR")
-    if not base:
-        ws = workspace.root(os.path.dirname(os.path.abspath(__file__)))
-        if ws:
-            for line in (ws / "repos.tsv").read_text().splitlines()[1:]:
-                path, _, slug = line.partition("\t")
-                if slug.split("/")[-1] == "blackbird":
-                    base = str(ws / path)
+    """Blackbird's os/ folder: under ODAP_BLACKBIRD_DIR, else under the blackbird row of a workspace this user
+    owns, inside it (odw.workspace)."""
+    base = workspace.repo_dir("blackbird", os.path.dirname(os.path.abspath(__file__)))
     folder = os.path.join(base, "os") if base else None
     return folder if folder and os.path.isdir(folder) else None
+
+
+def record_run(state, text):
+    """Writes state/security-check without following a link: the folder must be this user's real directory,
+    and the file is replaced through a temporary file in it."""
+    os.makedirs(state, exist_ok=True)
+    st = os.lstat(state)
+    if not os.path.isdir(state) or os.path.islink(state) or st.st_uid != os.getuid():
+        raise clikit.CliError("state.unsafe", f"{state} is not a folder this user owns",
+                              "the run record is written only into the user's own .state folder",
+                              f"ls -ld {state}", status=2)
+    fd, tmp = tempfile.mkstemp(dir=state, prefix=".security-check.")
+    with os.fdopen(fd, "w") as f:
+        f.write(text)
+    os.replace(tmp, os.path.join(state, "security-check"))
 
 
 def check_result(newer):
@@ -168,13 +178,11 @@ def run(argv):
     installed = installed_packages(manifests)
     newer = newer_versions(installed)
     ws = workspace.root(os.path.dirname(os.path.abspath(__file__)))
-    record = os.path.join(str(ws) if ws else os.path.expanduser("~/.local/state/opendap"), ".state", "security-check")
+    state = os.path.join(str(ws) if ws else os.path.expanduser("~/.local/state/opendap"), ".state")
     if args.dry_run:
-        print(f"{TOOL}: would record the run in {record}", file=sys.stderr)
+        print(f"{TOOL}: would record the run in {os.path.join(state, 'security-check')}", file=sys.stderr)
     else:
-        os.makedirs(os.path.dirname(record), exist_ok=True)
-        with open(record, "w") as f:
-            f.write(f"{int(time.time())}\n{len(newer)} updates\n{' '.join(os.path.basename(m) for m in manifests)}\n")
+        record_run(state, f"{int(time.time())}\n{len(newer)} updates\n{' '.join(os.path.basename(m) for m in manifests)}\n")
     if args.json:
         print(json.dumps(check_result(newer)))
         return 1 if newer else 0
