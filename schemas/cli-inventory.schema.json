@@ -26,6 +26,7 @@
           "mode": {"enum": ["100755", "100644", "cargo"]},
           "probe": {"type": "boolean"},
           "probe_skipped": {"type": "string"},
+          "probe_scope": {"enum": ["sandboxed-help"], "description": "a network or VM tool: only --help and an unknown flag are run, inside the macOS sandbox (HL-57)"},
           "declared_in": {"type": "string", "minLength": 1},
           "json_probe": {"type": "array", "minItems": 1, "items": {"type": "array", "minItems": 1, "items": {"type": "string"}}},
           "json_reaches": {"type": "array", "items": {"type": ["string", "null"]}},

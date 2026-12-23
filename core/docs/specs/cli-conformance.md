@@ -28,7 +28,7 @@ Each entry carries the facts read from its source and from the sources it runs, 
 
 ## Probes
 
-An executable is run only when its source handles `--help` and it is not a device binary, a hook, a Cargo binary (not built by the test; a Cargo umbrella, `odw`, runs as its checkout's release build, `target/release/<name>` in its crate folder or a folder above it up to the repository, when there is one), or a command that uses the network, a VM, a disk image or a system service; the inventory says why each other executable was read from source only. Each run:
+An executable is run only when its source handles `--help` and it is not a device binary, a hook, a Cargo binary (not built by the test; a Cargo umbrella, `odw`, runs as its checkout's release build, `target/release/<name>` in its crate folder or a folder above it up to the repository, when there is one), or a command that uses the network, a VM, a disk image or a system service; the inventory says why each other executable was read from source only. A command that uses the network, a VM, a disk image or a system service and handles `--help` is run for `--help` and the unknown flag only, and only inside the macOS sandbox, never for its `--json` calls (`probe_scope = "sandboxed-help"`); where there is no sandbox it is not run. Each run:
 
 - has stdin at end of file and no terminal, `NO_COLOR=1`, an empty temporary working folder and a timeout (`--timeout`, 20 s by default);
 - on macOS runs inside a sandbox that denies the network and every file write outside that folder, the uv cache and Python virtual environments.

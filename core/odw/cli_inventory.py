@@ -289,12 +289,16 @@ def _entry(root, path, name, kind, mode, f, built=None):
         probe, why = False, f"{kind}: classified from source, never run"
     elif f.get("cargo") and not built:
         probe, why = False, "Cargo binary: classified from source, not built"
-    elif f["network"]:
-        probe, why = False, f"network or VM ({f['network']}): classified from source, never run"
     elif not f["help"]:
         probe, why = False, "no --help handling in source: running it would run its action"
+    elif f["network"]:
+        # HL-57: --help and an unknown flag only, inside the macOS sandbox (no network, no writes outside its
+        # folder); never its --json call, and nothing where there is no sandbox.
+        probe, why = True, f"network or VM ({f['network']}): run only for --help and an unknown flag, in the sandbox"
     item = {"path": f"{root}/{path}", "root": root, "name": name, "kind": kind, "mode": mode, "probe": probe,
             "probe_skipped": why, "facts": f}
+    if probe and f["network"]:
+        item["probe_scope"] = "sandboxed-help"
     if built and probe:
         item["exec"] = built
     return item

@@ -133,6 +133,32 @@ def test_a_merged_blackbird_root_keeps_system_binaries_on_the_device(tmp_path):
     assert kinds == {"odap-led": "device-binary", "odap-view": "host-binary"}  # the emulator runs on the host
 
 
+def _vm_tool(tmp_path):
+    (tmp_path / "bin").mkdir(exist_ok=True)
+    tool = tmp_path / "bin/odw-vmx"
+    tool.write_text('#!/bin/sh\nfor a do case "$a" in --help) echo "odw vmx: a VM tool"; exit 0 ;; -*) exit 2 ;; esac; done\n'
+                    'limactl start x\n')
+    tool.chmod(0o755)
+    return tool
+
+
+def test_a_vm_tool_is_probed_only_for_help_and_an_unknown_flag_in_the_sandbox(tmp_path, monkeypatch):
+    """HL-57: a network or VM tool runs --help and an unknown flag inside the macOS sandbox, never its --json
+    call, and is not run at all where there is no sandbox."""
+    _vm_tool(tmp_path)
+    f = cli_inventory.facts([("bin/odw-vmx", (tmp_path / "bin/odw-vmx").read_text())])
+    e = cli_inventory._entry("public/x", "bin/odw-vmx", "odw-vmx", "plugin", "100755", f)
+    assert e["probe"] and e["probe_scope"] == "sandboxed-help"
+    e["path"] = "bin/odw-vmx"
+    e["json_probe"], e["declared_in"] = [["status", "--json"]], "."
+    if shutil.which("sandbox-exec"):
+        res = cli_probe.probe(e, tmp_path)
+        assert res["help"]["sandboxed"] and res["help"]["exit"] == 0 and res["unknown_flag"]["exit"] == 2
+        assert "json" not in res and "json_calls" not in res
+    monkeypatch.setattr(cli_probe.shutil, "which", lambda name: None)
+    assert cli_probe.probe(e, tmp_path) is None
+
+
 def test_a_crate_odw_deploy_installs_is_a_device_binary(tmp_path):
     """After system/ dissolved, the device's crates sit anywhere in blackbird: what odw deploy installs
     ([package.metadata.opendap.deploy]) runs on the device; the rest runs on the host."""

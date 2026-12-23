@@ -3,6 +3,59 @@
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
 
+usage() {
+  cat <<'USAGE'
+setup.sh: set up an OpenDAP developer host (macOS); safe to run again
+
+usage: public/tools/env/setup.sh [--check]
+
+  (none)    install and update everything: Homebrew packages, Git LFS, the Rust targets and cargo tools,
+            KiCad's Interactive HTML BOM, odw and odapkit on ~/.local/bin, the global Git ignore
+  --check   install nothing: say what is missing, one line each, and exit 1 if anything is
+  -h, --help  show this help
+USAGE
+}
+
+targets="aarch64-unknown-linux-gnu aarch64-unknown-linux-musl thumbv6m-none-eabi thumbv8m.main-none-eabihf riscv32imac-unknown-none-elf"
+cargo_tools="cargo-nextest cargo-deny cargo-zigbuild"
+ignore_patterns="*.noindex target .venv .pytest_cache .ruff_cache .mypy_cache"
+
+global_ignore() {
+  ignore="${XDG_CONFIG_HOME:-$HOME/.config}/git/ignore"
+  [ -n "$(git config --global core.excludesFile || true)" ] && ignore="$(git config --global core.excludesFile)"
+  echo "$ignore"
+}
+
+# What a finished setup has, checked without changing anything.
+check() {
+  missing=0
+  report() { if [ "$1" = ok ]; then echo "ok       $2"; else echo "missing  $2"; missing=1; fi; }
+  if brew bundle check --file="$here/Brewfile" >/dev/null 2>&1; then report ok "Homebrew packages (Brewfile)"; else report no "Homebrew packages (Brewfile): run setup.sh"; fi
+  if [ -n "$(git config --global filter.lfs.process || true)" ]; then report ok "Git LFS"; else report no "Git LFS: git lfs install --skip-repo"; fi
+  installed="$(rustup target list --installed 2>/dev/null || true)"
+  for t in $targets; do
+    if printf '%s\n' "$installed" | grep -qxF "$t"; then report ok "Rust target $t"; else report no "Rust target $t: rustup target add $t"; fi
+  done
+  for c in $cargo_tools; do
+    if command -v "$c" >/dev/null 2>&1; then report ok "$c"; else report no "$c: cargo binstall -y --locked $c"; fi
+  done
+  for b in odw odapkit; do
+    if [ -x "$HOME/.local/bin/$b" ]; then report ok "$b on ~/.local/bin"; else report no "$b on ~/.local/bin: run setup.sh"; fi
+  done
+  ignore="$(global_ignore)"
+  for pattern in $ignore_patterns; do
+    if [ -f "$ignore" ] && grep -qxF "$pattern" "$ignore"; then report ok "global Git ignore: $pattern"; else report no "global Git ignore: $pattern ($ignore)"; fi
+  done
+  return "$missing"
+}
+
+case "${1:-}" in
+  -h|--help) usage; exit 0 ;;
+  --check) [ $# -eq 1 ] || { echo "setup.sh: --check takes no other argument" >&2; exit 2; }; check; exit $? ;;
+  "") ;;
+  *) echo "setup.sh: unknown argument $1 (setup.sh --help)" >&2; exit 2 ;;
+esac
+
 echo "== Homebrew packages"
 brew bundle --file="$here/Brewfile"
 
@@ -11,11 +64,12 @@ git lfs install --skip-repo
 
 echo "== Rust targets"
 # aarch64 Linux (Blackbird OS, glibc and musl), Cortex-M0+ (STM32U0), Cortex-M33 and RISC-V (RP2350)
-rustup target add aarch64-unknown-linux-gnu aarch64-unknown-linux-musl \
-  thumbv6m-none-eabi thumbv8m.main-none-eabihf riscv32imac-unknown-none-elf
+# shellcheck disable=SC2086 # one word per target
+rustup target add $targets
 
 echo "== Rust cargo tools"
-cargo binstall -y --locked cargo-nextest cargo-deny cargo-zigbuild
+# shellcheck disable=SC2086 # one word per tool
+cargo binstall -y --locked $cargo_tools
 
 echo "== KiCad"
 kicad_cli="${KICAD_CLI:-/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli}"
@@ -57,12 +111,13 @@ echo "linked ~/.local/bin/odw and ~/.local/bin/odapkit; odw help lists the tools
 echo "== Generated trees out of the Spotlight index"
 # odw noindex renames target/, .venv/ and test caches to <name>.noindex behind a symlink; the global
 # Git ignore must cover both, because repositories ignore target/ as a directory only.
-ignore="${XDG_CONFIG_HOME:-$HOME/.config}/git/ignore"
-[ -n "$(git config --global core.excludesFile)" ] && ignore="$(git config --global core.excludesFile)"
+ignore="$(global_ignore)"
 mkdir -p "$(dirname "$ignore")"; touch "$ignore"
-for pattern in '*.noindex' target .venv .pytest_cache .ruff_cache .mypy_cache; do
+set -f  # the patterns are words, not globs
+for pattern in $ignore_patterns; do
   grep -qxF "$pattern" "$ignore" || echo "$pattern" >> "$ignore"
 done
+set +f
 echo "global Git ignore: $ignore; run odw noindex --apply <workspace> after builds create new trees"
 
 echo "== QEMU for virtual devices"

@@ -85,10 +85,13 @@ def probe(entry, ws, timeout=20.0):
     """The probes of one inventory entry, or None when it may not be run."""
     if not entry["probe"]:
         return None
+    limited = entry.get("probe_scope") == "sandboxed-help"
+    if limited and not shutil.which("sandbox-exec"):
+        return None
     # A built Cargo umbrella runs as its binary; its entry path is the source it was built from.
     base = [entry["exec"]] if entry.get("exec") else command(pathlib.Path(ws) / entry["path"], entry["mode"])
     res = {"help": run(base + ["--help"], timeout, ws), "unknown_flag": run(base + [UNKNOWN_FLAG], timeout, ws)}
-    calls = json_args(entry, ws)
+    calls = [] if limited else json_args(entry, ws)
     if not calls:
         return res
     res["json_calls"] = [run(base + args, timeout, ws) for args in calls]
