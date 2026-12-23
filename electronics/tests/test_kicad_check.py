@@ -208,6 +208,21 @@ class FabPackageFlex(FabPackageChecks):
         self.assertIn("CRAFT-201", r.stderr)
         self.assertNotIn("nothing written", r.stdout)
 
+    def test_rigid_project_on_a_role_layer_fails(self):
+        self.flex_project("rigidflex", "flex-rigid")
+        r = self.run_fab("rigidflex.kicad_pro", "--check")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("process is rigid", r.stderr)
+
+    def test_unreadable_process_fails_closed(self):
+        self.flex_project("broken", "flex-good")
+        with open(os.path.join(self.proj, "broken.craft.toml"), "w") as fh:
+            fh.write('process = "flexible"\n')
+        r = self.run_fab("broken.kicad_pro", "--check")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("cannot read the process", r.stderr)
+        self.assertEqual(self.calls(), [])
+
     def test_rigid_project_has_no_flex_gate(self):
         r = self.run_fab("good.kicad_pro", "--check")
         self.assertNotIn("Flex fab gate", r.stdout)

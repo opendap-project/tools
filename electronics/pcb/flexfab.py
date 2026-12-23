@@ -2,12 +2,13 @@
 """What a flex board's fab package needs: the process, the flex role layers in use, the bend zones and the
 stiffeners, and the fab-gate checks a flex order cannot go without (RFC 0023 §4).
 
-Usage: flexfab.py BOARD.kicad_pcb [--config PROJECT.craft.toml] [--table | --errors | --layers | --empty-roles]
+Usage: flexfab.py BOARD.kicad_pcb [--config PROJECT.craft.toml] [--table | --errors | --layers | --empty-roles | --process]
 
 Prints opendap.flex-fab/v1 as JSON (or, with --table, the flex table the package writes for the fab):
-process, layers (id, name, role, items), empty_roles (enabled role layers with nothing on them), bends (name, radius, angle, type), stiffeners (layer, thickness
+process, layers (id, name, role, items), empty_roles (the roles of enabled role layers with nothing on them), bends (name, radius, angle, type), stiffeners (layer, thickness
 texts) and errors. --errors, --layers and --empty-roles print one item per line instead: the errors,
-the role layer ids in use, the names of the enabled role layers left empty. Exit status: 0 no error (or a rigid board), 1 errors, 2 usage error.
+the role layer ids in use, the roles of the enabled role layers left empty; --process prints the
+process. Exit status: 0 no error (or a rigid board), 1 errors, 2 usage error.
 
 Reads the board as text (no pcbnew), so it runs with any Python 3.11. The role table and the notes terms
 are the craft rules' (craft/rules.toml, CRAFT-201 and CRAFT-212); the full geometry checks are
@@ -65,7 +66,7 @@ def analyse(pcb, cfg):
         if n:
             doc["layers"].append({"id": lid, "name": names.get(lid, lid), "role": role, "items": n})
         elif lid in names:
-            doc["empty_roles"].append(names[lid])
+            doc["empty_roles"].append(role)
     if process == "rigid":
         if doc["layers"]:
             doc["errors"].append("process is rigid but the board draws on flex role layers: set process in the craft configuration")
@@ -113,8 +114,15 @@ def main(argv):
     cfg_path = argv[argv.index("--config") + 1] if "--config" in argv else pcb[: -len(".kicad_pcb")] + ".craft.toml"
     cfg = {}
     if os.path.exists(cfg_path):
-        with open(cfg_path, "rb") as fh:
-            cfg = tomllib.load(fh)
+        try:
+            with open(cfg_path, "rb") as fh:
+                cfg = tomllib.load(fh)
+        except (OSError, tomllib.TOMLDecodeError) as e:
+            print("flexfab.py: %s: %s" % (cfg_path, e), file=sys.stderr)
+            return 2
+    if cfg.get("process", "rigid") not in ("rigid", "flex", "rigid-flex"):
+        print("flexfab.py: %s: process must be rigid, flex or rigid-flex" % cfg_path, file=sys.stderr)
+        return 2
     doc = analyse(pcb, cfg)
     if "--table" in argv:
         print(table(doc), end="")
@@ -122,6 +130,9 @@ def main(argv):
         print("".join(e + "\n" for e in doc["errors"]), end="")
     elif "--layers" in argv:
         print("".join(l["id"] + "\n" for l in doc["layers"]), end="")
+    elif "--process" in argv:
+        print(doc["process"])
+        return 0
     elif "--empty-roles" in argv:
         print("".join(n + "\n" for n in doc["empty_roles"]), end="")
     else:

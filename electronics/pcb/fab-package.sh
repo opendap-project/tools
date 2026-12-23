@@ -47,13 +47,17 @@ kicad_py="${KICAD_PYTHON:-/Applications/KiCad/KiCad.app/Contents/Frameworks/Pyth
 rev="$(git -C "$dir" describe --tags --always --dirty 2>/dev/null || echo untracked)"
 py3="${ODAPKIT_PYTHON3:-python3}"
 flexfab="$here/pcb/flexfab.py"
-flex=0
-if [ -f "$dir/$name.craft.toml" ] && grep -Eq '^[[:space:]]*process[[:space:]]*=[[:space:]]*"(flex|rigid-flex)"' "$dir/$name.craft.toml"; then
-  flex=1
+# The process comes from the craft configuration through the TOML parser; a parse error or an unknown
+# process stops the package (fail closed).
+if ! process="$("$py3" -P "$flexfab" "$pcb" --process)"; then
+  echo "fab-package.sh: cannot read the process from $name.craft.toml" >&2
+  exit 1
 fi
+flex=0
+case "$process" in flex|rigid-flex) flex=1 ;; esac
 flex_check() {
-  [ "$flex" = 1 ] || return 0
-  echo "== Flex fab gate (RFC 0023)"
+  # Every board goes through the gate: a rigid board that draws on a flex role layer fails it too.
+  [ "$flex" = 1 ] && echo "== Flex fab gate (RFC 0023)"
   "$py3" -P "$flexfab" "$pcb" --table >/dev/null 2>&1 && return 0
   "$py3" -P "$flexfab" "$pcb" --errors | sed 's/^/  /' >&2
   echo "fab-package.sh: the flex fab gate failed; see the items above (odw craft check runs the full flex checks)" >&2
@@ -96,8 +100,13 @@ if [ "$flex" = 1 ]; then
     roles=",$roles"
   fi
   # An enabled role layer with nothing on it would reach the fab as an empty Gerber: leave it out.
-  for empty in $("$py3" -P "$flexfab" "$pcb" --empty-roles | tr . _); do
-    rm -f "$out/gerbers/$name-$empty.gbr"
+  # Only the fixed role names of craft/rules.toml (CRAFT-201) come back, one per line.
+  "$py3" -P "$flexfab" "$pcb" --empty-roles | while IFS= read -r empty; do
+    case "$empty" in
+      [FB].Stiffener.PI|[FB].Stiffener.FR4|[FB].Stiffener.Steel|Bend.Lines|[FB].Shield)
+        rm -f -- "$out/gerbers/$name-$(printf %s "$empty" | tr . _).gbr" ;;
+      *) echo "fab-package.sh: unexpected role $empty" >&2 ;;
+    esac
   done
   "$kicad_cli" pcb export pdf --layers "Edge.Cuts,User.Drawings$roles" --include-border-title --scale 0 --mode-single --output "$out/$name-flex-drawing.pdf" "$pcb" >>"$log" 2>&1
   "$py3" -P "$flexfab" "$pcb" --table > "$out/$name-flex-table.txt" || true

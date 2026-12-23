@@ -67,6 +67,15 @@ class FlexFab(unittest.TestCase):
         r = run("--config", os.path.join(FIX, "flex-good.craft.toml"), good, "--layers")
         self.assertEqual(r.stdout, "User.14\nUser.17\n")
 
+    def test_process(self):
+        self.assertEqual(run(os.path.join(FIX, "flex-good.kicad_pcb"), "--process").stdout, "flex\n")
+        self.assertEqual(run(os.path.join(FIX, "good.kicad_pcb"), "--process").stdout, "rigid\n")
+
+    def test_empty_roles_are_the_fixed_names(self):
+        out = run(os.path.join(FIX, "flex-bad.kicad_pcb"), "--empty-roles").stdout.split()
+        self.assertTrue(set(out) <= {"F.Stiffener.PI", "B.Stiffener.PI", "F.Stiffener.FR4", "B.Stiffener.FR4",
+                                     "F.Stiffener.Steel", "B.Stiffener.Steel", "Bend.Lines", "F.Shield", "B.Shield"})
+
     def test_usage(self):
         self.assertEqual(run().returncode, 2)
 
