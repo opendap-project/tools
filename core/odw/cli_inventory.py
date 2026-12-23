@@ -62,7 +62,8 @@ BAD_EXIT = {
 FORBIDDEN_VERBS = ("info", "show", "ls", "rm", "remove")
 VERB_SOURCE = re.compile(r"""add_parser\(\s*["'](%s)["']|^\s*"?(%s)"?\)\s|^\s*(%s)\|""" % (("|".join(FORBIDDEN_VERBS),) * 3), re.M)
 RUST_VERB = re.compile(r"#\[derive\([^)]*Subcommand[^)]*\)\][^}]*?\b(Info|Show|Ls|Rm|Remove)\b", re.S)
-RUNS = re.compile(r"python3?\"?\s+(?:-m\s+([\w.]+)|\"?\$\w+/([\w./-]+\.py))|exec\s+\"\$\w+/([\w./-]+)\""
+# Interpreter flags (-P, -I, -B…) may come before -m: python3 -P -m odw.crates.
+RUNS = re.compile(r"python3?\"?\s+(?:(?:-[A-Za-z]+\s+)*-m\s+([\w.]+)|\"?\$\w+/([\w./-]+\.py))|exec\s+\"\$\w+/([\w./-]+)\""
                   r"|^from\s+([\w.]+)\s+import|^\s*kicad_check=\"\$here/([\w./-]+)\"", re.M)
 
 
@@ -97,18 +98,34 @@ FROM_IMPORT = re.compile(r"^from\s+([\w.]+)\s+import\s+\(?([\w ,]+)", re.M)
 SOURCED = re.compile(r'^\s*\.\s+.*?/([\w.-]+/[\w.-]+\.sh)"?\s*$', re.M)
 
 
-def _resolve(repo, files, token):
-    """The tracked file a `python -m X`, `$here/x.py` or `from X import` names, if this repository has it."""
-    def named(f, tail):  # the whole name: `validate.py` is never `test_validate.py` (HL-71)
+def _resolve(repo, files, token, near=""):
+    """The tracked file a `python -m X`, `$here/x.py` or `from X import` names, if this repository has it. A name
+    is matched whole (`validate.py` is never `test_validate.py`, HL-71) and by its module path (`odw.crates` is a
+    file ending in odw/crates.py); among several, the one nearest the importing file `near` wins, as Python finds
+    the script's own folder first, then the folders above it (HL-65)."""
+    def named(f, tail):
         return f == tail or f.endswith("/" + tail)
 
     if token.endswith(".py") or "/" in token:
-        tail = token.lstrip("./")
-        hits = [f for f in files if named(f, tail)]
+        tails = [token.lstrip("./")]
     else:
-        tail = token.replace(".", "/")
-        hits = [f for f in files if named(f, f"{tail}.py") or named(f, f"{tail}/__init__.py")]
-    return hits[0] if hits else None
+        tails = [token.replace(".", "/") + ".py", token.replace(".", "/") + "/__init__.py"]
+    hits = [f for f in files if any(named(f, t) for t in tails)]
+    if not hits:
+        return None
+    base = pathlib.PurePosixPath(near).parent.parts if near else ()
+
+    def distance(f):
+        parts = pathlib.PurePosixPath(f).parent.parts
+        shared = 0
+        for a, b in zip(base, parts):
+            if a != b:
+                break
+            shared += 1
+        # In a test folder only when the importer is one; then the closest shared prefix, then the shortest path.
+        in_tests = any(p in ("tests", "test") for p in parts) and not any(p in ("tests", "test") for p in base)
+        return (in_tests, -shared, len(parts), f)
+    return min(hits, key=distance)
 
 
 def _closure(repo, files, rel, depth=2):
@@ -130,12 +147,12 @@ def _closure(repo, files, rel, depth=2):
             continue
         for m in RUNS.finditer(text):
             token = next(g for g in m.groups() if g)
-            hit = _resolve(repo, files, token)
+            hit = _resolve(repo, files, token, f)
             if hit:
                 queue.append((hit, d + 1))
         for m in FROM_IMPORT.finditer(text):
             for name in (n.split(" as ")[0].strip() for n in m.group(2).split(",")):
-                hit = _resolve(repo, files, f"{m.group(1)}.{name}") if name else None
+                hit = _resolve(repo, files, f"{m.group(1)}.{name}", f) if name else None
                 if hit:
                     queue.append((hit, d + 1))
     return out

@@ -323,6 +323,34 @@ def test_closure_resolves_a_module_by_its_whole_name_not_a_suffix(tmp_path):
     assert "component/validate.py" in sources and "component/tests/test_validate.py" not in sources
 
 
+def test_closure_resolves_a_module_by_its_path_from_the_importer(tmp_path):
+    """HL-65: `from sexpr import parse` in electronics/craft/ is electronics/craft/sexpr.py, the module next to the
+    importer (Python puts the script's folder first), not another folder's sexpr.py that sorts first."""
+    files = ["bin/odw-x", "aaa/sexpr.py", "electronics/craft/run.py", "electronics/craft/sexpr.py",
+             "electronics/craft/tests/test_sexpr.py"]
+    for f in files:
+        (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
+    (tmp_path / "bin/odw-x").write_text('#!/bin/sh\nexec python3 "$here/electronics/craft/run.py" "$@"\n')
+    (tmp_path / "electronics/craft/run.py").write_text("from sexpr import parse\n")
+    (tmp_path / "electronics/craft/sexpr.py").write_text("def parse():\n    pass\n")
+    (tmp_path / "aaa/sexpr.py").write_text('open("x", "w")\n')
+    (tmp_path / "electronics/craft/tests/test_sexpr.py").write_text('open("y", "w")\n')
+    sources = [p for p, _ in cli_inventory._closure(tmp_path, files, "bin/odw-x")]
+    assert "electronics/craft/sexpr.py" in sources
+    assert "aaa/sexpr.py" not in sources and "electronics/craft/tests/test_sexpr.py" not in sources
+
+
+def test_closure_resolves_a_dotted_module_to_its_package_path(tmp_path):
+    """`python -m odw.crates` is a file whose path ends in odw/crates.py, preferring the one nearest the caller."""
+    files = ["bin/odw-y", "workspace/odw/crates.py", "zzz/other/odw/crates.py"]
+    for f in files:
+        (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / f).write_text("x = 1\n")
+    (tmp_path / "bin/odw-y").write_text('#!/bin/sh\nexec python3 -P -m odw.crates "$@"\n')
+    sources = [p for p, _ in cli_inventory._closure(tmp_path, files, "bin/odw-y")]
+    assert "workspace/odw/crates.py" in sources and "zzz/other/odw/crates.py" not in sources
+
+
 def test_closure_follows_modules_named_by_from_imports(tmp_path):
     (tmp_path / "bin").mkdir()
     (tmp_path / "src/pkg").mkdir(parents=True)
