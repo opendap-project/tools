@@ -94,6 +94,13 @@ repos:
         language: system
         pass_filenames: false
         files: ^electronics/(?:hooks/|pcb/dru/|pcb/fab-package\.sh$|bin/odw-dru$|tests/test_kicad_check\.py$|tools\.toml$)
+      # The engines no other hook tests (the root run collects every suite: core/tests/test_domain_suites.py).
+      - id: electronics-engine-tests
+        name: electronics PCB craft, stackup, schematic craft and variant engines (their tests/)
+        entry: sh -c 'cd electronics && for d in pcb/craft pcb/stackup schematic/craft variant; do (cd "$d" && python3 -m unittest discover -q tests) || exit 1; done'
+        language: system
+        pass_filenames: false
+        files: ^(?:core/kicad/|electronics/(?:pcb/craft|pcb/stackup|schematic/craft|variant|lib|bin)/)
   # The root's requirements and Python project, and workspace/ (odw itself)
   - repo: local
     hooks:
@@ -107,7 +114,7 @@ repos:
       # The root's Python project (pyproject.toml, uv.lock, conftest.py) runs every pytest suite from the root.
       - id: odw-tests
         name: odw tests (schemas, plan, audit; the root's pytest suites)
-        entry: uv run --quiet pytest -q
+        entry: uv run --quiet pytest -q -m "not suites"
         language: system
         pass_filenames: false
         files: ^(?:(?:core|documentation|env|workspace)/(?:odw|tests|bin|lib|component|hooks)/|core/clihost\.py$|(?:core|documentation|env|workspace)/tools\.toml$|schemas/|pyproject\.toml$|uv\.lock$|conftest\.py$|\.pre-commit-hooks\.yaml$|electronics/(?:hooks/|pcb/dru/compose\.py$))

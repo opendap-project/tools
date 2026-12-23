@@ -17,6 +17,10 @@
 
 Each folder keeps its own `README.md`, `CLAUDE.md` and `REUSE.toml`; the licence texts are in `LICENSES/`. The former `toolkit-hardware`, `toolkit-host`, `toolkit-image`, `toolkit-verify` and `toolkit-hooks` repositories came here with their history ([RFC 0017](https://github.com/opendap-project/rfcs/blob/main/text/0017-naming-and-topology.md)), and their content is now in the domain folders; `host/` keeps the `odapkit` alias and `verify/` the `odap-inject` crate.
 
+## Tests
+
+`uv run pytest` at the root runs every test of the repository. Its pytest suites are the `testpaths` of `pyproject.toml`; each other folder with a `tests/` (the unittest suites of `core/render`, `electronics/…`, `image`, `measure`, `parts`, `sim`) is one item of `core/tests/test_domain_suites.py`, which runs `python3 -m unittest discover tests` in that folder, as its hook does. `-m "not suites"` leaves those out (the pre-commit `odw-tests` hook does, since each domain has its own hook); `-m suites` runs only them.
+
 ## Tests never inherit a hook's git variables
 
 Under a pre-commit hook, git exports `GIT_DIR`, `GIT_INDEX_FILE` and others. A test that runs git (a fixture repository, `git init`, a tool that calls git) with them acts on the repository being committed: it has set `core.bare` and written a placeholder identity there. Every test file that starts a process removes every `GIT_*` variable first, one way per language:

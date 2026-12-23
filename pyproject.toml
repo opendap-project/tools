@@ -35,4 +35,4 @@ dev-mode-dirs = ["core", "documentation", "env", "workspace"]
 [tool.pytest.ini_options]
 testpaths = ["core/tests", "core/component/tests", "documentation/tests", "env/tests", "schemas/tests", "workspace/tests"]
 pythonpath = ["core/tests"]  # clifixtures, the helpers several domains' tests share
-markers = ["slow: builds the package"]
+markers = ["slow: builds the package", "suites: a domain's unittest suite, run in its own folder (core/tests/test_domain_suites.py)"]
