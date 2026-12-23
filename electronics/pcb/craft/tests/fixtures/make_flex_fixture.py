@@ -75,6 +75,10 @@ class Flex(Fixture):
         self.rule_area("BEND1_R1.7_A180_S" if not bad else "BEND1_R0.5_A180_S", 20, 0, 26, 20)  # CRAFT-206
         self.line(23, 1, 23, 19, L["User.17"], 0.1)
         self.track([(14, 10), (32, 10)], 0.2, "SIG")
+        self.track([(18, 11 if not bad else 10.1), (28, 11 if not bad else 10.1)], 0.2, "SIG4")  # CRAFT-211: stacked
+        for t in list(b.GetTracks()):
+            if t.GetNetname() == "SIG4":
+                t.SetLayer(pcbnew.B_Cu)
         notes = "Fabrication notes: polyimide, adhesive build; coverlay yellow; stiffener FR-4; thickness 0.168 mm"
         if bad:
             notes = notes.replace("coverlay yellow; ", "")                 # CRAFT-212

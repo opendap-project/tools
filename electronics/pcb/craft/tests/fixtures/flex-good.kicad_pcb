@@ -308,7 +308,7 @@
 	(gr_text "Fabrication notes: polyimide, adhesive build; coverlay yellow; stiffener FR-4; thickness 0.168 mm"
 		(at 1 22 0)
 		(layer "Cmts.User")
-		(uuid "8161b39d-df63-490c-a92f-8a5c7c9d70be")
+		(uuid "e0709abb-546c-4daa-b267-1910525970fe")
 		(effects
 			(font
 				(size 0.8 0.8)
@@ -336,6 +336,14 @@
 		(layer "F.Cu")
 		(net "SIG")
 		(uuid "2f1144ca-6ea8-42ad-a050-c8e7ac65fefc")
+	)
+	(segment
+		(start 18 11)
+		(end 28 11)
+		(width 0.2)
+		(layer "B.Cu")
+		(net "SIG4")
+		(uuid "8161b39d-df63-490c-a92f-8a5c7c9d70be")
 	)
 	(zone
 		(layers "F.Cu" "B.Cu")

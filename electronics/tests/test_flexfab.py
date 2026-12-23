@@ -37,7 +37,7 @@ class FlexFab(unittest.TestCase):
         code, d = self.doc("flex-bad")
         self.assertEqual(code, 1)
         text = " ".join(d["errors"])
-        for item in ("CRAFT-201", "CRAFT-204", "CRAFT-212", "ask the fab"):
+        for item in ("CRAFT-201", "CRAFT-204", "CRAFT-212", "CRAFT-208"):
             self.assertIn(item, text)
 
     def test_rigid_on_a_role_layer(self):

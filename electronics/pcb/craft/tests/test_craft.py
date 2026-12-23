@@ -110,7 +110,7 @@ def box(x, y, w, h):
 
 
 FLEX = ("CRAFT-200", "CRAFT-201", "CRAFT-202", "CRAFT-203", "CRAFT-204", "CRAFT-205", "CRAFT-206", "CRAFT-207",
-        "CRAFT-208", "CRAFT-212")
+        "CRAFT-208", "CRAFT-211", "CRAFT-212")
 
 
 @unittest.skipIf(not os.path.exists(KICAD_PY), "KiCad's Python not found")
@@ -132,7 +132,7 @@ class FlexCraft(unittest.TestCase):
         for cid in FLEX[1:]:
             self.assertEqual(got[cid]["status"], "fail", cid)
         self.assertEqual(len(got["CRAFT-205"]["findings"]), 3)
-        self.assertIn("ask the fab", " ".join(got["CRAFT-208"]["findings"]))
+        self.assertIn("coverlay_expansion_mm", " ".join(got["CRAFT-208"]["findings"]))
 
     def test_rigid_board_on_a_flex_layer_fails_the_process(self):
         got = self.report("flex-rigid.kicad_pcb")

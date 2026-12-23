@@ -31,8 +31,8 @@ SCRIPTS = {"pcb-craft-check": os.path.join(ROOT, "pcb", "craft", "pcb-craft-chec
            "sch-craft-check": os.path.join(ROOT, "schematic", "craft", "sch-craft-check.py")}
 SPEC = os.path.join(HERE, "fixtures", "craft-rules", "pcb-craft-standard.md")
 TOOL = os.path.join(ROOT, "bin", "odw-craft")
-# sha256 of kicad/docs/specs/pcb-craft-standard.md at libs v0.3.10
-SPEC_SHA256 = "36d926a90493ee2ff07dcbfcc7854cfa0f5038b638247e20c5744516c0541305"
+# sha256 of kicad/docs/specs/pcb-craft-standard.md at libs v0.3.11
+SPEC_SHA256 = "354bab6f34da9b12393557abf6edf4fe0ad8d79519e8a56fa8792fab0ff3f92c"
 
 sys.path.insert(0, os.path.join(ROOT, "craft"))
 sys.path.insert(0, os.path.join(ROOT, "pcb", "craft"))

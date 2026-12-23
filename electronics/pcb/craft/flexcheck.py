@@ -209,6 +209,7 @@ def check(b, cfg, out, notes):
             c204.fail("bend line (%.2f, %.2f)-(%.2f, %.2f) is not inside a BEND area" % (a + bb))
     out += [c200, c201, c202, c203, c204]
     out += bend_checks(board, cfg, zones, stiff, lines)
+    out.append(ibeam_check(board, zones))
     out += coverlay_and_notes(board, cfg, notes)
 
 
@@ -268,6 +269,32 @@ def bend_checks(board, cfg, zones, stiff, lines):
     return [c205, c206, c207]
 
 
+def ibeam_check(board, zones, step=0.05):
+    """CRAFT-211: inside a bend zone, a track on one copper layer and a track on the next may overlap in plan
+    view over no more than the wider track's width (a crossing); a longer overlap is a stacked pair."""
+    c211 = pcbmodel.Check("CRAFT-211", "Q2", "No tracks stacked on adjacent layers through a bend")
+    stack = list(board.GetEnabledLayers().CuStack())
+    segs = {}
+    for t in board.GetTracks():
+        if t.GetClass() != "PCB_VIA" and t.GetLayer() in stack:
+            segs.setdefault(t.GetLayer(), []).append(
+                ((t.GetStart().x / MM, t.GetStart().y / MM), (t.GetEnd().x / MM, t.GetEnd().y / MM), t.GetWidth() / MM,
+                 t.GetNetname()))
+    for z in zones:
+        for la, lb in zip(stack, stack[1:]):
+            for a, b, wa, na in segs.get(la, []):
+                n = max(1, int(math.hypot(b[0] - a[0], b[1] - a[1]) / step))
+                pts = [(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(n + 1)]
+                pts = [p for p in pts if inside(p, z["poly"])]
+                for c, d, wc, nc in segs.get(lb, []):
+                    hit = sum(1 for p in pts if pcbmodel.seg_point_dist(p[0], p[1], c[0], c[1], d[0], d[1]) < (wa + wc) / 2)
+                    if hit * step > max(wa, wc) + step:
+                        c211.fail("%s: %s on %s over %s on %s for %.2f mm" % (
+                            z["name"], na or "(no net)", board.GetLayerName(la), nc or "(no net)",
+                            board.GetLayerName(lb), hit * step))
+    return c211
+
+
 def coverlay_and_notes(board, cfg, notes):
     Check = pcbmodel.Check
     c208 = Check("CRAFT-208", "Q1", "Coverlay web and opening set in Board Setup from the fab's figures")
@@ -279,7 +306,7 @@ def coverlay_and_notes(board, cfg, notes):
     want = cfg.get("coverlay_expansion_mm")
     got = ds.m_SolderMaskExpansion / MM
     if want is None:
-        c208.fail("no coverlay_expansion_mm in the craft configuration: the fab's coverlay opening (ask the fab)")
+        c208.fail("no coverlay_expansion_mm in the craft configuration: the fab's coverlay opening, which it does not publish")
     elif abs(got - want) > 1e-6:
         c208.fail("mask expansion %.4g mm, the fab's coverlay expansion is %.4g mm" % (got, want))
     c212 = Check("CRAFT-212", "Q1", "Fabrication notes carry the flex items")

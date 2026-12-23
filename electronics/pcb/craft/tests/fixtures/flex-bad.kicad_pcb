@@ -292,7 +292,7 @@
 			(type default)
 		)
 		(layer "User.11")
-		(uuid "3bf6dc3e-f4d7-4534-9a7d-db26358527fe")
+		(uuid "1637d73c-e15b-4b88-8376-a29139cc4117")
 	)
 	(gr_rect
 		(start 30 2)
@@ -303,7 +303,7 @@
 		)
 		(fill no)
 		(layer "User.12")
-		(uuid "1032c17f-a495-4ffd-9def-551b99798f30")
+		(uuid "d2a9013a-fafc-4f07-89b1-57dfea8d1866")
 	)
 	(gr_rect
 		(start 13 14)
@@ -314,7 +314,7 @@
 		)
 		(fill no)
 		(layer "User.13")
-		(uuid "79f90ded-ef08-4f2d-a45c-1baee3a7f0fe")
+		(uuid "32707f8e-7179-4746-b7e7-9e1223af9a2f")
 	)
 	(gr_rect
 		(start 2 2)
@@ -345,12 +345,12 @@
 			(type default)
 		)
 		(layer "User.17")
-		(uuid "c10d5323-90ee-447f-9ae4-4719c7f5e0b6")
+		(uuid "79f90ded-ef08-4f2d-a45c-1baee3a7f0fe")
 	)
 	(gr_text "Fabrication notes: polyimide, adhesive build; stiffener FR-4; thickness 0.168 mm"
 		(at 1 22 0)
 		(layer "Cmts.User")
-		(uuid "d2a9013a-fafc-4f07-89b1-57dfea8d1866")
+		(uuid "bf156c98-caf8-4ff6-b13b-5d909c9dbe5b")
 		(effects
 			(font
 				(size 0.8 0.8)
@@ -362,7 +362,7 @@
 	(gr_text "PI t=0.05"
 		(at 31 4 0)
 		(layer "User.12")
-		(uuid "8950c8e9-b294-4822-b021-6b5dc22d5c2e")
+		(uuid "9c61e822-a737-4d2a-9869-833cf6a13c0a")
 		(effects
 			(font
 				(size 0.5 0.5)
@@ -397,20 +397,28 @@
 		(drill 0.2)
 		(layers "F.Cu" "B.Cu")
 		(net "SIG")
-		(uuid "1637d73c-e15b-4b88-8376-a29139cc4117")
+		(uuid "1423f7d6-b079-4773-a404-c367bceb8e6c")
 	)
 	(segment
-		(start 15 13)
-		(end 23 13)
+		(start 18 10.1)
+		(end 28 10.1)
 		(width 0.2)
-		(layer "F.Cu")
-		(net "SIG2")
-		(uuid "32707f8e-7179-4746-b7e7-9e1223af9a2f")
+		(layer "B.Cu")
+		(net "SIG4")
+		(uuid "8545a3af-3b8d-408b-99c6-5a8c717f22a0")
 	)
 	(segment
 		(start 23 13)
 		(end 28 13)
 		(width 0.3)
+		(layer "F.Cu")
+		(net "SIG2")
+		(uuid "53ed24fc-ab25-4003-8302-f2df195f79bf")
+	)
+	(segment
+		(start 15 13)
+		(end 23 13)
+		(width 0.2)
 		(layer "F.Cu")
 		(net "SIG2")
 		(uuid "eb431625-bec0-4e00-8423-e0305bc4fc80")
@@ -421,7 +429,7 @@
 		(width 0.2)
 		(layer "F.Cu")
 		(net "SIG3")
-		(uuid "86979a7d-ed09-4676-bd3a-47b6f845dcca")
+		(uuid "1032c17f-a495-4ffd-9def-551b99798f30")
 	)
 	(zone
 		(layers "F.Cu" "B.Cu")
@@ -456,7 +464,7 @@
 	)
 	(zone
 		(layers "F.Cu" "B.Cu")
-		(uuid "8545a3af-3b8d-408b-99c6-5a8c717f22a0")
+		(uuid "3bf6dc3e-f4d7-4534-9a7d-db26358527fe")
 		(name "BEND_X")
 		(hatch edge 0.5)
 		(connect_pads

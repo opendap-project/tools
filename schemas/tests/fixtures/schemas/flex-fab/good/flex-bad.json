@@ -68,7 +68,7 @@
     "User.12 is named 'Stiffener', not 'B.Stiffener.PI' (CRAFT-201)",
     "rule area 'BEND_X': not BEND<n>_R<mm>_A<deg>_<S|D> (CRAFT-204)",
     "fabrication notes do not name: coverlay (CRAFT-212)",
-    "no coverlay_expansion_mm in the craft configuration: the fab's coverlay opening is not published; ask the fab and record its answer (CRAFT-208)"
+    "no coverlay_expansion_mm in the craft configuration: the fab's coverlay opening is not published; record the fab's figure (CRAFT-208)"
   ],
   "empty_roles": [
     "F.Stiffener.Steel",

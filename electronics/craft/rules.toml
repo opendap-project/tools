@@ -1201,7 +1201,7 @@ level = "Q1"
 rule = "Parts only on stiffened areas: every footprint with pads (an FPC tail excepted) has its courtyard inside a stiffener shape, on either side."
 value = "Courtyard inside a stiffener"
 why = "Solder joints on a bending area crack; a connector on an FPC needs a reinforcing board"
-source = "[HRS-FH35C] p. 12; [JLC-FLEX]"
+source = "[HRS-FH35C] p. 12; [JLC]"
 enforcement = "CHK"
 
 [[rule]]
@@ -1221,8 +1221,8 @@ level = "Q1"
 rule = "Nothing that stiffens or concentrates strain in a bend zone or within the margin around it: no pad, via, courtyard or stiffener; a net's tracks keep one width there."
 value = "Margin 1.0 mm"
 why = "Vias, pads and width changes crack under bending; the margin is the OpenDAP flexes' value (FFX-32, HFC-26), **UNVERIFIED** against IPC-2223"
-source = "[JLC-FLEX] (no vias or pads in the bend); [IPC-2223] 5.2.3 (title only)"
-enforcement = "CHK"
+source = "[JLC] (no vias or pads in the bend); [IPC-2223] 5.2.3 (title only)"
+enforcement = "DRC (via, pad or footprint inside the zone); CHK (margin, widths, stiffeners)"
 [rule.limits]
 bend_margin_mm = 1.0
 
@@ -1233,7 +1233,7 @@ level = "Q1"
 rule = "Inside bend radius at least the ratio times the flex thickness in the zone (`thickness_mm` in the craft configuration): the stricter of the two published fab figures."
 value = "One copper layer 6 ×; two or more 10 ×; dynamic 15 ×"
 why = "Copper fatigue; 6 × and 10 × are the higher of the prototype fab's and the second fab's minimums, 15 × the upper end of both dynamic figures"
-source = "[RES] (flex: 3–6, 7–10, 10–15 ×); [JLC-FLEX] (≥ 6 ×, ≥ 10 ×, dynamic 10–15 ×)"
+source = "[RES] (flex: 3–6, 7–10, 10–15 ×); [JLC] (≥ 6 ×, ≥ 10 ×, dynamic 10–15 ×)"
 enforcement = "CHK"
 [rule.limits]
 ratio_one_layer = 6
@@ -1259,7 +1259,7 @@ level = "Q1"
 rule = "Coverlay drawn on the solder-mask layers. Board Setup: minimum web at least the fab's coverlay bridge (narrower webs merge into one opening per row) and mask expansion equal to the fab's coverlay expansion, `coverlay_expansion_mm` in the craft configuration."
 value = "Web ≥ 8 mil (0.2032 mm) at the prototype fab (`coverlay_bridge_mm` overrides); expansion from the fab"
 why = "KiCad has no coverlay layer; a web below the fab's bridge is removed at fab, so the design states the merged opening"
-source = "[RES] (coverlay bridge 8 mil); [JLC-FLEX]"
+source = "[RES] (coverlay bridge 8 mil); [JLC]"
 enforcement = "CHK"
 [rule.limits]
 coverlay_bridge_mm = 0.2032
@@ -1289,10 +1289,10 @@ id = "CRAFT-211"
 section = "14"
 level = "Q2"
 rule = "No track over another on adjacent layers through a bend (no I-beaming): stagger them."
-value = "—"
-why = "Stacked conductors stiffen the bend and fatigue first"
+value = "Inside a bend zone, tracks on adjacent copper layers overlap in plan view over no more than the wider track's width (a crossing)"
+why = "Stacked conductors stiffen the bend and fatigue first; the crossing allowance is OpenDAP's choice"
 source = "[IPC-2223] Figure 5-16 (title only)"
-enforcement = "Review"
+enforcement = "CHK"
 
 [[rule]]
 id = "CRAFT-212"

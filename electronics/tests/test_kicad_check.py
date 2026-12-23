@@ -204,7 +204,7 @@ class FabPackageFlex(FabPackageChecks):
         self.flex_project("flexno", "flex-bad")
         r = self.run_fab("flexno.kicad_pro", "--check")
         self.assertEqual(r.returncode, 1)
-        self.assertIn("ask the fab", r.stderr)
+        self.assertIn("CRAFT-208", r.stderr)
         self.assertIn("CRAFT-201", r.stderr)
         self.assertNotIn("nothing written", r.stdout)
 

@@ -90,7 +90,7 @@ def analyse(pcb, cfg):
         doc["errors"].append("fabrication notes do not name: %s (CRAFT-212)" % ", ".join(missing))
     if "coverlay_expansion_mm" not in cfg:
         doc["errors"].append("no coverlay_expansion_mm in the craft configuration: the fab's coverlay opening "
-                             "is not published; ask the fab and record its answer (CRAFT-208)")
+                             "is not published; record the fab's figure (CRAFT-208)")
     return doc
 
 
