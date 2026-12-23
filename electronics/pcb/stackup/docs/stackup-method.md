@@ -1,9 +1,9 @@
 # Stackup and trace geometry method
 
-- **Status:** draft, v1, 2026-10-24. Generic, for every OpenDAP board.
+- **Status:** draft, v2, 2026-12-22 (v1 2026-10-24; v2 adds the flex format of §8, [RFC 0023](https://github.com/opendap-project/rfcs/blob/main/text/0023-flex-circuits-in-the-hardware-harness.md)). Generic, for every OpenDAP board, rigid or flexible.
 - **Tool:** `odw stackup` ([`bin/odw-stackup`](../../../bin/odw-stackup), [`tools/stackup/`](../)).
 
-A board keeps its layer stack and the geometry of each impedance class in one machine-readable file, `hardware/stackup/stackup-<version>.toml`, explained by a spec in its `docs/specs/`. The file is the input to the fab's stack-up request and to the net classes; `odw stackup check` recomputes it after every change, so a width in the net classes is never older than the stack it came from. With `--json` every command prints one document with a `schema`: `opendap.stackup-stack/v1`, `-design/v1` and `-coupling/v1` (their results in `items`), `-check/v1`, `-validate/v1`, `-explore/v1` and `-pdn/v1`.
+A board keeps its layer stack and the geometry of each impedance class in one machine-readable file, `hardware/stackup/stackup-<version>.toml`, explained by a spec in its `docs/specs/`. The file is the input to the fab's stack-up request and to the net classes; `odw stackup check` recomputes it after every change, so a width in the net classes is never older than the stack it came from. With `--json` every command prints one document with a `schema`: `opendap.stackup-stack/v1`, `-design/v1` and `-coupling/v1` (their results in `items`), `-check/v1`, `-validate/v1`, `-explore/v1`, `-pdn/v1`, `-loss/v1` and `-conductor/v1` (§8).
 
 ## 1. Steps
 
@@ -139,3 +139,30 @@ Z(f) = Z<sub>load vias</sub> + 1 / (Y<sub>VRM</sub> + Σ Y<sub>capacitors</sub> 
 - the target is ripple / current step, judged up to `sweep.band_max_hz`.
 
 The report gives the peak |Z| in the band, its margin to the target and `f_cross`, the first frequency where |Z| rises over the target: below it the board holds the rail alone, above it the package must. Compare cases by `f_cross` and the peak, never by the plane capacitance alone. It is a screening model: a layout's PDN simulation with the makers' capacitor models replaces it.
+
+## 8. Flexible circuits (format v2)
+
+`version = 2` keeps every v1 key and adds what a flexible or rigid-flex circuit needs. A v1 file refuses the v2 types and keys.
+
+**Layer types.**
+
+| Type | Model |
+|---|---|
+| `coverlay` | A polyimide film and its adhesive, pressed onto an outer copper layer: it fills the gaps between the traces to the copper top and lies its full thickness over them (a v1 `mask` is conformal instead). As a dielectric between a line and an upper reference it fills the line's layer like `fills`. |
+| `adhesive` | A dielectric (adhesive or bonding sheet), kept apart in the layer table. |
+| `shield` | An EMI shielding film: a conductor. It is a reference plane when a class names it in `reference`, and never a conductor layer for `conductor`. It does not count as an outer copper layer for the etch. |
+| `stiffener` | Outside the main stack, used only in `[[region]]` thicknesses. Any other layer with `region_only = true` (a stiffener's bonding tape) is too. |
+
+**Regions.** A `[[region]]` names the layers of one area of the circuit (`layers`, any of the file's layers, main or region-only), for the thickness at a bend, at a stiffened tail or in each zone of a rigid-flex board. `odw stackup stack` reports each region's thickness and checks `min_mm`, `max_mm` and `tolerance_mm` as for `[thickness]`. Impedance is solved on the main stack; a rigid-flex zone with its own stack is a file of its own.
+
+**Hatched reference planes.** A copper layer with `hatch_pitch_um` and `hatch_line_um` is hatched. The 2D model draws the hatch as strips parallel to the line, `hatch_line_um` wide at `hatch_pitch_um`, and solves twice: a strip centred under the line (or the pair) and a gap centred under it. The nominal is the mean; `check` reports both as `hatch_z_range_ohm`. The layers beyond the hatch and air close the domain. A hatch drawn at an angle to the line sits between the two cases along the line; the coupon decides the final width (**UNVERIFIED**: no published measurement checks this model).
+
+**Loss** (`odw stackup loss`). For each class at its recorded geometry, from `[loss]` (`frequencies_ghz`, `tan_delta`, `recede_um`, default 1 µm):
+
+- conductor loss by Wheeler's incremental-inductance rule: every conductor surface moved inward by `recede_um`, R′ = R<sub>s</sub> (∂L/∂n) / μ₀ with R<sub>s</sub> = √(π f μ₀ ρ), α<sub>c</sub> = R′ / (2 Z) with Z the single line or the pair's odd mode; ρ = 1.7241 × 10⁻⁸ Ω·m (annealed copper, 100 % IACS, IEC 60028); smooth copper, no roughness;
+- dielectric loss α<sub>d</sub> = π f √ε<sub>eff</sub> tan δ / c for each `tan_delta`, an upper bound where part of the field is in air;
+- both in dB per 100 mm. Conductor loss over a hatched reference is not modelled and is refused.
+
+**Conductors** (`odw stackup conductor`). Each `[[conductor]]` (`name`, `layer`, `current_a`, `rise_c` default 10, optional `width_mm` and `length_mm`) is sized by the IPC-2221B design equation I = k ΔT<sup>0.44</sup> A<sup>0.725</sup> (A in mil², k = 0.048 on an outer layer, 0.024 on an inner one), on the layer's `base_um` copper when given, else its thickness. It reports the width the current needs and, at the recorded width, the rise, the resistance and the drop over `length_mm`; a recorded width narrower than the need fails.
+
+**Validation.** The tests' flex fixtures repeat two cases solved by an independent finite-difference solver (2D, uniform grid, odd and even modes from the field energy, Wheeler's rule for loss): a 90 Ω stripline on a 4-layer flex (89.96 Ω against 89.9 Ω; 1.34 dB per 100 mm conductor loss at 2.5 GHz in both) and a 100 Ω microstrip under a pressed coverlay on a 2-layer flex (100.2 Ω against 99.9 Ω). A hatch drawn solid agrees with a solid plane within 0.3 Ω.

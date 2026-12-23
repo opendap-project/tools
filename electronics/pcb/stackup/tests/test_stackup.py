@@ -93,7 +93,7 @@ class Stackup(unittest.TestCase):
         self.assertIn('"z_ohm"', r.stdout, r.stderr)
 
     def test_bad_file(self):
-        path = self.variant("version = 1", "version = 2")
+        path = self.variant("version = 1", "version = 3")
         self.assertEqual(self.run_tool("stack", path).returncode, 2)
 
 

@@ -1,0 +1,82 @@
+# Fixture for tests/test_stackup.py (format v2): a 2-layer flexible circuit, a 100 ohm pair on L1 over the
+# L2 plane under a pressed coverlay, the same plane hatched, and an EMI film over the top coverlay.
+# Thicknesses and Dk follow a fab's published standard 2-layer FPC stack-up (0.156 mm), the stack the T1
+# faceplate-flex study solved (t1 board/sim/flex-impedance: 99.9 ohm for w 85, gap 150, coverlay filling
+# the gaps). The adhesive Dk 3.5 is an assumption there; the hatch and film values are made up for the test.
+version = 2
+name = "fixture 2-layer flex"
+design_window_pct = 2.0
+
+[etch]
+outer_reduction_um = 0.0
+inner_reduction_um = 0.0
+
+[[layer]]
+name = "Film"
+type = "shield"
+thickness_um = 18
+material = "EMI film, made up for the test"
+
+[[layer]]
+name = "CL top"
+type = "coverlay"
+thickness_um = 27.5
+er = 3.4
+
+[[layer]]
+name = "L1"
+type = "copper"
+thickness_um = 24
+base_um = 18
+
+[[layer]]
+name = "Adh 1"
+type = "adhesive"
+thickness_um = 20
+er = 3.5
+
+[[layer]]
+name = "PI"
+type = "dielectric"
+thickness_um = 25
+er = 3.3
+
+[[layer]]
+name = "Adh 2"
+type = "adhesive"
+thickness_um = 20
+er = 3.5
+
+[[layer]]
+name = "L2"
+type = "copper"
+thickness_um = 24
+base_um = 18
+
+[[layer]]
+name = "CL bottom"
+type = "coverlay"
+thickness_um = 27.5
+er = 3.4
+
+[[class]]
+name = "D100-L1"
+type = "diff"
+target_ohm = 100
+tolerance_pct = 10
+layer = "L1"
+reference = ["L2"]
+solve = "width"
+gap_um = 150
+width_um = 85
+
+[[class]]
+name = "D100-L1-film"
+type = "diff"
+target_ohm = 100
+tolerance_pct = 10
+layer = "L1"
+reference = ["Film", "L2"]
+solve = "width"
+gap_um = 150
+width_um = 85

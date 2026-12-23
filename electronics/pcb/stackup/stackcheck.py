@@ -106,6 +106,8 @@ def check_class(doc, layers, cls, do_corners=True):
            "delay_ps_per_mm": round(r.delay_ps_per_mm, 3)}
     if cls["type"] == "diff":
         out.update(zodd=round(r.zodd, 2), zeven=round(r.zeven, 2), zcommon=round(r.zcommon, 2))
+    if r.z_range[1] - r.z_range[0] > 1e-6:
+        out["hatch_z_range_ohm"] = [round(r.z_range[0], 2), round(r.z_range[1], 2)]
     if do_corners:
         c = corners(doc, layers, cls, w, gap)
         out["corners"] = c

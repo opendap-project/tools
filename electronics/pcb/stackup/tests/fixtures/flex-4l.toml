@@ -1,0 +1,161 @@
+# Fixture for tests/test_stackup.py (format v2): a 4-layer flexible circuit with pressed coverlay, a
+# 90 ohm pair on L2 between the L1 and L4 planes with L3 voided under it, an EMI film case and supply
+# conductors. Thicknesses and Dk follow a fab's published standard 4-layer FPC stack-up (0.268 mm), the
+# stack the T1 HAT flat-cable study solved with an independent finite-difference solver (t1
+# board/sim/flex-impedance: 89.9 ohm and 1.34 dB per 100 mm conductor loss at 2.5 GHz for w 70, gap 100;
+# 18.15 mm for 4.5 A on 12 um internal copper at a 10 C rise). The adhesive Dk 3.5 is an assumption there.
+version = 2
+name = "fixture 4-layer flex"
+design_window_pct = 2.0
+
+[etch]
+outer_reduction_um = 0.0
+inner_reduction_um = 0.0
+
+[thickness]
+min_mm = 0.25
+max_mm = 0.32
+tolerance_mm = 0.03
+
+[loss]
+frequencies_ghz = [1.25, 2.5]
+tan_delta = [0.005, 0.02]
+recede_um = 1.0
+
+[[layer]]
+name = "CL top"
+type = "coverlay"
+thickness_um = 27.5
+er = 3.4
+
+[[layer]]
+name = "L1"
+type = "copper"
+thickness_um = 24
+base_um = 18
+
+[[layer]]
+name = "Adh 1"
+type = "adhesive"
+thickness_um = 13
+er = 3.5
+
+[[layer]]
+name = "PI 1"
+type = "dielectric"
+thickness_um = 25
+er = 3.3
+
+[[layer]]
+name = "Bond 1"
+type = "adhesive"
+thickness_um = 13
+er = 3.5
+
+[[layer]]
+name = "L2"
+type = "copper"
+thickness_um = 12
+fills = "above"
+
+[[layer]]
+name = "Adh 2"
+type = "adhesive"
+thickness_um = 13
+er = 3.5
+
+[[layer]]
+name = "PI 2"
+type = "dielectric"
+thickness_um = 25
+er = 3.3
+
+[[layer]]
+name = "Adh 3"
+type = "adhesive"
+thickness_um = 13
+er = 3.5
+
+[[layer]]
+name = "L3"
+type = "copper"
+thickness_um = 12
+
+[[layer]]
+name = "Bond 3"
+type = "adhesive"
+thickness_um = 13
+er = 3.5
+
+[[layer]]
+name = "PI 3"
+type = "dielectric"
+thickness_um = 25
+er = 3.3
+
+[[layer]]
+name = "Adh 4"
+type = "adhesive"
+thickness_um = 13
+er = 3.5
+
+[[layer]]
+name = "L4"
+type = "copper"
+thickness_um = 24
+base_um = 18
+
+[[layer]]
+name = "CL bottom"
+type = "coverlay"
+thickness_um = 27.5
+er = 3.4
+
+[[layer]]
+name = "Stiffener"
+type = "stiffener"
+thickness_um = 200
+material = "PI stiffener"
+
+[[layer]]
+name = "Tape"
+type = "adhesive"
+thickness_um = 50
+er = 3.5
+region_only = true
+
+[[region]]
+name = "flex"
+layers = ["CL top", "L1", "Adh 1", "PI 1", "Bond 1", "L2", "Adh 2", "PI 2", "Adh 3", "L3", "Bond 3", "PI 3", "Adh 4", "L4", "CL bottom"]
+
+[[region]]
+name = "stiffened tail"
+layers = ["CL top", "L1", "Adh 1", "PI 1", "Bond 1", "L2", "Adh 2", "PI 2", "Adh 3", "L3", "Bond 3", "PI 3", "Adh 4", "L4", "CL bottom", "Tape", "Stiffener"]
+min_mm = 0.45
+max_mm = 0.6
+tolerance_mm = 0.05
+
+[[class]]
+name = "D90-L2"
+type = "diff"
+target_ohm = 90
+tolerance_pct = 10
+layer = "L2"
+reference = ["L1", "L4"]
+solve = "width"
+gap_um = 100
+width_um = 70
+
+[[conductor]]
+name = "VBUS"
+layer = "L3"
+current_a = 4.5
+rise_c = 10
+width_mm = 18.5
+length_mm = 100
+
+[[conductor]]
+name = "GND outer"
+layer = "L4"
+current_a = 4.5
+width_mm = 1.0

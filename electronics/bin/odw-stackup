@@ -6,6 +6,8 @@
 #        odw stackup check    STACKUP.toml [--only CLASS]... [--json] [--no-corners]
 #        odw stackup validate [--json]                   solver against closed forms
 #        odw stackup coupling STACKUP.toml [--json]      broadside coupling of [[coupling]] cases
+#        odw stackup loss     STACKUP.toml [--only CLASS]... [--json]   conductor and dielectric loss
+#        odw stackup conductor STACKUP.toml [--json]     supply copper width, rise and drop (IPC-2221B)
 #        odw stackup explore  EXPLORE.toml [--csv F]     enumerate and rank zoned stackups
 #        odw stackup pdn      PDN.toml [--json]          plane pairing against a rail's target impedance
 #

@@ -25,6 +25,14 @@ CLASS_KEYS = {"name", "type", "target_ohm", "tolerance_pct", "design_window_pct"
               "constraints", "notes", "cutout_um", "min_width_um", "max_width_um", "role", "netclasses"}
 LAYER_KEYS = {"name", "type", "thickness_um", "role", "material", "er", "df", "base_um",
               "notes", "fills"}
+# Format v2 (flex, RFC 0023): the layer types and keys it adds. A coverlay is pressed (it fills the gaps
+# between the traces below it), an adhesive is a dielectric, a shield (EMI film) is a conductor that can be
+# a reference, a stiffener and any layer with region_only sit outside the main stack, in [[region]]s.
+TYPES = {1: ("copper", "dielectric", "mask"),
+         2: ("copper", "dielectric", "mask", "coverlay", "adhesive", "shield", "stiffener")}
+V2_KEYS = {"hatch_pitch_um", "hatch_line_um", "region_only"}
+NORMAL = {"adhesive": "dielectric", "coverlay": "mask", "shield": "copper", "stiffener": "dielectric"}
+REGION_KEYS = {"name", "layers", "min_mm", "max_mm", "tolerance_mm", "source", "notes"}
 
 
 class StackupError(Exception):
@@ -42,6 +50,9 @@ class Layer:
     role: str = ""
     material: str = ""
     fills: str = ""    # for a copper layer: "above" or "below", the dielectric pressed around its traces
+    kind: str = ""     # the type as written (v2: coverlay, adhesive, shield, stiffener); type is the model's
+    base: float = 0.0  # base copper, µm (conductor sizing); 0: use t
+    hatch: tuple | None = None   # (pitch, line) µm of a hatched reference plane
     z_top: float = 0.0
     z_bot: float = 0.0
 
@@ -52,26 +63,43 @@ def load(path):
             doc = tomllib.load(f)
     except (OSError, tomllib.TOMLDecodeError) as e:
         raise StackupError(f"{path}: {e}")
-    if doc.get("version") != 1:
-        raise StackupError(f"{path}: version = 1 expected")
+    version = doc.get("version")
+    if version not in TYPES:
+        raise StackupError(f"{path}: version = 1 or 2 expected")
     if "layer" not in doc and "zone" in doc:
         raise StackupError(f"{path}: an explore file: use `odw stackup explore`")
-    layers = []
+    layers, extra = [], []
     for i, d in enumerate(doc.get("layer", [])):
-        unknown = set(d) - LAYER_KEYS
+        unknown = set(d) - LAYER_KEYS - (V2_KEYS if version == 2 else set())
         if unknown:
             raise StackupError(f"layer {i}: unknown keys {sorted(unknown)}")
-        if d.get("type") not in ("copper", "dielectric", "mask"):
-            raise StackupError(f"layer {i}: type must be copper, dielectric or mask")
-        layers.append(Layer(name=d.get("name", f"#{i}"), type=d["type"], t=float(d["thickness_um"]),
-                            er=float(d.get("er", 1.0)), role=d.get("role", ""),
-                            material=d.get("material", ""), fills=d.get("fills", "")))
+        kind = d.get("type")
+        if kind not in TYPES[version]:
+            raise StackupError(f"layer {i}: type must be one of {', '.join(TYPES[version])}")
+        L = Layer(name=d.get("name", f"#{i}"), type=NORMAL.get(kind, kind), t=float(d["thickness_um"]),
+                  er=float(d.get("er", 1.0)), role=d.get("role", ""), material=d.get("material", ""),
+                  fills=d.get("fills", ""), kind=kind, base=float(d.get("base_um", 0.0)))
+        if "hatch_pitch_um" in d or "hatch_line_um" in d:
+            p, w = float(d.get("hatch_pitch_um", 0)), float(d.get("hatch_line_um", 0))
+            if kind != "copper" or not 0 < w < p:
+                raise StackupError(f"layer {L.name}: a hatch needs a copper layer and 0 < hatch_line_um < hatch_pitch_um")
+            L.hatch = (p, w)
+        (extra if d.get("region_only", kind == "stiffener") else layers).append(L)
+    doc["_region_layers"] = extra
     if not layers:
         raise StackupError(f"{path}: no [[layer]]")
     z = 0.0
     for L in layers:              # z grows downward from the top surface
         L.z_top, L.z_bot = z, z + L.t
         z += L.t
+    names = {L.name for L in layers + extra}
+    for r in doc.get("region", []):
+        unknown = set(r) - REGION_KEYS
+        if unknown:
+            raise StackupError(f"region {r.get('name')}: unknown keys {sorted(unknown)}")
+        missing = [n for n in r.get("layers", []) if n not in names]
+        if missing or not r.get("layers"):
+            raise StackupError(f"region {r.get('name')}: no layers, or unknown layers {missing}")
     for c in doc.get("class", []):
         unknown = set(c) - CLASS_KEYS
         if unknown:
@@ -95,7 +123,7 @@ def laminate_thickness(layers):
 
 
 def stack_report(doc, layers):
-    rows = [{"name": L.name, "type": L.type, "role": L.role, "material": L.material,
+    rows = [{"name": L.name, "type": L.kind or L.type, "role": L.role, "material": L.material,
              "thickness_um": L.t, "er": L.er if L.type != "copper" else None,
              "z_top_um": round(L.z_top, 2)} for L in layers]
     checks = []
@@ -121,8 +149,20 @@ def stack_report(doc, layers):
                        "value_mm": round(fin, 3),
                        "range_mm": [round(lo, 3), round(hi, 3)], "min_mm": th.get("min_mm"),
                        "max_mm": th.get("max_mm"), "source": th.get("source", ""), "ok": ok})
+    regions = []
+    by_name = {L.name: L for L in layers + doc.get("_region_layers", [])}
+    for r in doc.get("region", []):
+        t = sum(by_name[n].t for n in r["layers"]) / 1000
+        regions.append({"name": r["name"], "layers": r["layers"], "thickness_mm": round(t, 4)})
+        if "max_mm" in r or "min_mm" in r:
+            tol = r.get("tolerance_mm", 0.0)
+            ok = bool(r.get("min_mm", -math.inf) <= t and t + tol <= r.get("max_mm", math.inf))
+            checks.append({"check": f"region {r['name']} thickness (nominal >= min, nominal + tolerance <= max)",
+                           "value_mm": round(t, 3), "range_mm": [round(t - tol, 3), round(t + tol, 3)],
+                           "min_mm": r.get("min_mm"), "max_mm": r.get("max_mm"),
+                           "source": r.get("source", ""), "ok": ok})
     return {"layers": rows, "laminate_mm": round(lam, 4), "finished_mm": round(fin, 4),
-            "checks": checks, "ok": all(c["ok"] for c in checks)}
+            "regions": regions, "checks": checks, "ok": all(c["ok"] for c in checks)}
 
 
 # ---------------------------------------------------------------- cross-sections
@@ -135,6 +175,8 @@ class Geometry:
     scale_er: float = 1.0
     scale_t: float = 1.0
     dwidth: float = 0.0   # added to the width (tolerance corners), µm
+    recede: float = 0.0   # every conductor surface moved inward by this, µm (Wheeler's rule, conductor loss)
+    hatch_offset: float = 0.0   # a hatched reference: centre of a hatch line from the line's centre, µm
 
 
 def _er_of_cut(layers, i):
@@ -163,17 +205,24 @@ def build(doc, layers, cls, g: Geometry):
     etch = doc.get("etch", {})
     outer = i_sig in (_first_copper(layers), _last_copper(layers))
     reduction = etch.get("outer_reduction_um" if outer else "inner_reduction_um", 0.0)
-    w_mean = g.width + g.dwidth - reduction / 2          # trapezoid -> mean width
-    gap_mean = None if g.gap is None else g.gap - g.dwidth + reduction / 2
+    d = g.recede
+    w_mean = g.width + g.dwidth - reduction / 2 - 2 * d   # trapezoid -> mean width
+    gap_mean = None if g.gap is None else g.gap - g.dwidth + reduction / 2 + 2 * d
     t_sig = sig.t * g.scale_t
 
     # Vertical extent: from the lower reference plane's top surface (y = 0) upward.
     i_lo = below[0][0]
     i_hi = above[0][0] if above else None
+    hatched = [i for i in (i_lo, i_hi) if i is not None and layers[i].hatch]
+    if hatched and d:
+        raise StackupError(f"{cls['name']}: conductor loss over a hatched reference is not modelled")
 
     # Layers strictly between the lower plane and the signal, then the signal band, then above.
     boxes = []   # (y0, y1, er) bands, y upward
     y = 0.0
+    if d:        # the lower plane's surface recedes into it: a band of the dielectric above it
+        boxes.append((0.0, d, layers[i_lo - 1].er if layers[i_lo - 1].type == "dielectric" else _er_of_cut(layers, i_lo - 1)))
+        y = d
     cut_bands = []   # copper layers between the line and its plane, cut out under the line
     for j in range(i_lo - 1, i_sig, -1):
         L = layers[j]
@@ -202,6 +251,9 @@ def build(doc, layers, cls, g: Geometry):
             er = L.er if L.type == "dielectric" else _er_of_cut(layers, j)
             boxes.append((y, y + h, er * g.scale_er))
             y += h
+        if d:
+            boxes.append((y, y + d, boxes[-1][2]))
+            y += d
         y_top = y
         top_ground = True
     else:
@@ -228,37 +280,79 @@ def build(doc, layers, cls, g: Geometry):
     if mask is not None:
         tm = mask.t
         er_m = mask.er * g.scale_er
-        cs.dielectrics.append((fs.Box(-W, W, y_sig0, y_sig0 + tm), er_m))
-        for x0, x1 in xs:
-            cs.dielectrics.append((fs.Box(x0 - tm, x1 + tm, y_sig0, y_sig1 + tm), er_m))
+        if mask.kind == "coverlay":
+            # pressed: the coverlay's adhesive fills the gaps between the traces, and it lies tm over them
+            cs.dielectrics.append((fs.Box(-W, W, y_sig0, y_sig1 + tm), er_m))
+        else:
+            cs.dielectrics.append((fs.Box(-W, W, y_sig0, y_sig0 + tm), er_m))
+            for x0, x1 in xs:
+                cs.dielectrics.append((fs.Box(x0 - tm, x1 + tm, y_sig0, y_sig1 + tm), er_m))
     for x0, x1 in xs:
-        cs.signals.append(fs.Box(x0, x1, y_sig0, y_sig1))
+        cs.signals.append(fs.Box(x0, x1, y_sig0 + d, y_sig1 - d))
     cut = cls.get("cutout_um")
     if cut:
         # the cut-out is `cut` wide, centred on the line; the layer is ground copper outside it
         for y0, y1 in cut_bands:
-            cs.grounds.append(fs.Box(-W, -cut / 2, y0, y1))
-            cs.grounds.append(fs.Box(cut / 2, W, y0, y1))
+            cs.grounds.append(fs.Box(-W, -cut / 2 - d, y0 + d, y1 - d))
+            cs.grounds.append(fs.Box(cut / 2 + d, W, y0 + d, y1 - d))
     cpg = cls.get("coplanar_gap_um")
     if cpg:
-        xmin = min(x for x, _ in xs) - cpg
-        xmax = max(x for _, x in xs) + cpg
-        cs.grounds.append(fs.Box(-W, xmin, y_sig0, y_sig1))
-        cs.grounds.append(fs.Box(xmax, W, y_sig0, y_sig1))
+        xmin = min(x for x, _ in xs) - cpg - d
+        xmax = max(x for _, x in xs) + cpg + d
+        cs.grounds.append(fs.Box(-W, xmin, y_sig0 + d, y_sig1 - d))
+        cs.grounds.append(fs.Box(xmax, W, y_sig0 + d, y_sig1 - d))
+    if i_lo in hatched:
+        _hatch(cs, layers, i_lo, range(i_lo + 1, len(layers)), -1, 0.0, g)
+    if i_hi in hatched:
+        _hatch(cs, layers, i_hi, range(i_hi - 1, -1, -1), +1, y_top, g)
     return cs, h_ref
 
 
+def _hatch(cs, layers, i_ref, outward, sign, y_face, g):
+    """Replace a solid reference plane by a hatch. Model (docs/specs/stackup-method.md, hatched planes): the
+    hatch is drawn as strips parallel to the line, `line` wide at `pitch`, one strip centred `hatch_offset`
+    from the line's centre; the layers beyond the plane and air close the domain."""
+    pitch, line = layers[i_ref].hatch
+    W = cs.width_um / 2
+    t_ref = layers[i_ref].t
+    y = y_face
+    bands = [(t_ref, _er_of_cut(layers, i_ref))] + [(layers[j].t, layers[j].er if layers[j].type != "copper"
+                                                     else _er_of_cut(layers, j)) for j in outward]
+    for t, er in bands:
+        y0, y1 = sorted((y, y + sign * t))
+        cs.dielectrics.append((fs.Box(-W, W, y0, y1), er))
+        y += sign * t
+    y0, y1 = sorted((y_face, y_face + sign * t_ref))
+    k = math.ceil((W + pitch) / pitch)
+    for n in range(-k, k + 1):
+        x = g.hatch_offset + n * pitch
+        x0, x1 = max(-W, x - line / 2), min(W, x + line / 2)
+        if x1 > x0:
+            cs.grounds.append(fs.Box(x0, x1, y0, y1))
+    reach = abs(y - y_face) + W / 2
+    if sign < 0:
+        cs.bottom_ground, cs.y_min = False, y_face - reach
+    else:
+        cs.top_ground, cs.y_max = False, y_face + reach
+
+
 def _first_copper(layers):
-    return next(i for i, L in enumerate(layers) if L.type == "copper")
+    return next(i for i, L in enumerate(layers) if L.type == "copper" and L.kind != "shield")
 
 
 def _last_copper(layers):
-    return max(i for i, L in enumerate(layers) if L.type == "copper")
+    return max(i for i, L in enumerate(layers) if L.type == "copper" and L.kind != "shield")
 
 
 def impedance(doc, layers, cls, g: Geometry, draft=False):
     """Z of the class at geometry g. `draft` uses a coarser mesh (about 0.3 % low) for searches."""
-    cs, _ = build(doc, layers, cls, g)
-    r = fs.solve(cs, fine=1.0, coarse=10.0) if draft else fs.solve(cs)
-    z = r.zdiff if cls["type"] == "diff" else r.z0
-    return z, r
+    refs = [copper(layers, n)[1] for n in cls["reference"]]
+    hatch = next((L.hatch for L in refs if L.hatch), None)
+    offsets = [g.hatch_offset] if not hatch or g.hatch_offset else [0.0, hatch[0] / 2]
+    zs = []
+    for off in offsets:      # a hatched reference: over a hatch line and over a gap; the mean is the nominal
+        cs, _ = build(doc, layers, cls, Geometry(**{**g.__dict__, "hatch_offset": off}))
+        r = fs.solve(cs, fine=1.0, coarse=10.0) if draft else fs.solve(cs)
+        zs.append(r.zdiff if cls["type"] == "diff" else r.z0)
+    r.z_range = (min(zs), max(zs))
+    return sum(zs) / len(zs), r

@@ -1,0 +1,118 @@
+"""Tests for odw stackup format v2 (flex, RFC 0023): coverlay, adhesive, shield and stiffener layers, regions,
+hatched reference planes, conductor loss and conductor sizing. Fixtures: tests/fixtures/flex-2l.toml and
+flex-4l.toml, cross-checked against an independent finite-difference solver (their headers).
+
+Run from the repository root: python3 -m unittest discover tests
+"""
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+for _k in [k for k in os.environ if k.startswith("GIT_")]:   # tests never inherit a hook's GIT_* (HL-64)
+    del os.environ[_k]
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+TOOL = os.path.join(HERE, "..", "..", "..", "bin", "odw-stackup")
+F2 = os.path.join(HERE, "fixtures", "flex-2l.toml")
+F4 = os.path.join(HERE, "fixtures", "flex-4l.toml")
+
+
+@unittest.skipIf(shutil.which("uv") is None, "uv not on PATH")
+class FlexStackup(unittest.TestCase):
+    def run_json(self, *args, rc=0):
+        r = subprocess.run([TOOL, *args, "--json"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, rc, r.stderr + r.stdout)
+        return json.loads(r.stdout)
+
+    def variant(self, path, old, new):
+        with open(path) as f:
+            text = f.read()
+        self.assertIn(old, text)
+        fd, out = tempfile.mkstemp(suffix=".toml")
+        with os.fdopen(fd, "w") as f:
+            f.write(text.replace(old, new, 1))
+        self.addCleanup(os.remove, out)
+        return out
+
+    def z(self, path, cls, rc=0):
+        d = self.run_json("check", path, "--no-corners", "--only", cls, rc=rc)
+        return d["classes"][0]
+
+    def test_stripline_matches_the_reference_solver(self):
+        self.assertAlmostEqual(self.z(F4, "D90-L2")["z_ohm"], 89.9, delta=1.0)
+
+    def test_pressed_coverlay_microstrip_matches_the_reference_solver(self):
+        self.assertAlmostEqual(self.z(F2, "D100-L1")["z_ohm"], 99.9, delta=1.5)
+
+    def test_pressed_coverlay_lowers_z_against_conformal(self):
+        conformal = self.variant(F2, 'name = "CL top"\ntype = "coverlay"', 'name = "CL top"\ntype = "mask"')
+        self.assertGreater(self.z(conformal, "D100-L1", rc=1)["z_ohm"], self.z(F2, "D100-L1")["z_ohm"] + 1.0)
+
+    def test_shield_as_reference_lowers_z(self):
+        film = self.z(F2, "D100-L1-film", rc=1)["z_ohm"]
+        self.assertLess(film, 0.85 * self.z(F2, "D100-L1")["z_ohm"])
+
+    def test_hatch_bounds(self):
+        hatched = 'name = "L2"\nhatch_pitch_um = 400\nhatch_line_um = %s\n'
+        full = self.variant(F2, 'name = "L2"\n', hatched % 399)
+        self.assertAlmostEqual(self.z(full, "D100-L1")["z_ohm"], self.z(F2, "D100-L1")["z_ohm"], delta=0.3)
+        sparse = self.z(self.variant(F2, 'name = "L2"\n', hatched % 150), "D100-L1", rc=1)
+        lo, hi = sparse["hatch_z_range_ohm"]
+        self.assertLess(lo, sparse["z_ohm"])
+        self.assertGreater(hi, sparse["z_ohm"])
+        self.assertGreater(lo, 100.5)
+
+    def test_loss_matches_the_reference_solver(self):
+        d = self.run_json("loss", F4)
+        rows = {r["frequency_ghz"]: r for r in d["items"][0]["rows"]}
+        self.assertAlmostEqual(rows[2.5]["conductor_db_per_100mm"], 1.34, delta=0.07)
+        self.assertLess(rows[1.25]["conductor_db_per_100mm"], rows[2.5]["conductor_db_per_100mm"])
+        diel = {x["tan_delta"]: x["db"] for x in rows[2.5]["dielectric_db_per_100mm"]}
+        self.assertAlmostEqual(diel[0.02], 4 * diel[0.005], places=2)
+
+    def test_loss_over_a_hatch_is_refused(self):
+        path = self.variant(F2, 'name = "L2"\n', 'name = "L2"\nhatch_pitch_um = 400\nhatch_line_um = 150\n')
+        r = subprocess.run([TOOL, "loss", path, "--only", "D100-L1"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("hatched", r.stderr)
+
+    def test_conductor_sizing(self):
+        d = self.run_json("conductor", F4, rc=1)
+        by = {o["name"]: o for o in d["items"]}
+        self.assertEqual(by["VBUS"]["where"], "internal")
+        self.assertAlmostEqual(by["VBUS"]["required_width_mm"], 18.15, delta=0.02)
+        self.assertTrue(by["VBUS"]["ok"])
+        self.assertAlmostEqual(by["VBUS"]["resistance_mohm"], 7.77, delta=0.05)
+        self.assertEqual(by["GND outer"]["where"], "external")
+        self.assertEqual(by["GND outer"]["copper_um"], 18)
+        self.assertFalse(by["GND outer"]["ok"])
+        self.assertFalse(d["ok"])
+
+    def test_regions_and_region_only_layers(self):
+        d = self.run_json("stack", F4)
+        self.assertNotIn("Stiffener", [r["name"] for r in d["layers"]])
+        reg = {r["name"]: r["thickness_mm"] for r in d["regions"]}
+        self.assertAlmostEqual(reg["flex"], d["finished_mm"], places=4)
+        self.assertAlmostEqual(reg["stiffened tail"] - reg["flex"], 0.25, places=4)
+        too_thin = self.variant(F4, "max_mm = 0.6", "max_mm = 0.5")
+        self.assertFalse(self.run_json("stack", too_thin, rc=1)["ok"])
+
+    def test_v2_types_and_keys_are_refused_in_v1(self):
+        for old, new in (("version = 2", "version = 1"), ('type = "stiffener"', 'type = "steel"'),
+                         ('layers = ["CL top", "L1"', 'layers = ["CL top", "L9"')):
+            path = self.variant(F4, old, new)
+            r = subprocess.run([TOOL, "stack", path], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 2, (old, r.stdout))
+
+    def test_bad_hatch(self):
+        path = self.variant(F2, 'name = "L2"\n', 'name = "L2"\nhatch_pitch_um = 100\nhatch_line_um = 150\n')
+        r = subprocess.run([TOOL, "stack", path], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("hatch", r.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

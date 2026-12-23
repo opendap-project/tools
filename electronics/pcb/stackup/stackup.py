@@ -6,6 +6,8 @@ Usage:
     odw stackup check    STACKUP.toml [--only CLASS]... [--json] [--no-corners]
     odw stackup validate [--json]
     odw stackup coupling STACKUP.toml [--json]
+    odw stackup loss     STACKUP.toml [--only CLASS]... [--json]
+    odw stackup conductor STACKUP.toml [--json]
     odw stackup explore  EXPLORE.toml [--csv OUT.csv] [--json] [--set KEY=VALUE]...
     odw stackup pdn      PDN.toml [--json]
 
@@ -20,6 +22,11 @@ check     recomputes every class at its recorded geometry: nominal impedance wit
 coupling  solves each [[coupling]] case: two traces on two routing layers between the same pair of
           reference planes (a dual stripline), at a lateral offset; reports each trace's
           impedance with the other present and the near-end (backward) crosstalk coefficient.
+loss      conductor loss of each [[class]] at its recorded geometry (Wheeler's incremental-inductance
+          rule, smooth copper) and dielectric loss for each [loss] tan_delta, per 100 mm.
+conductor sizes each [[conductor]] (supply and return copper) by the IPC-2221B design equation:
+          the width a current needs at its temperature rise, and at the recorded width the rise,
+          resistance and drop over length_mm; fails when the recorded width is narrower.
 explore   enumerates candidate stackups of a zoned board (tools/stackup/explore.py) and ranks them;
           [[variant]] tables run several sets of constraints in one matrix.
 pdn       a lumped PDN model per rail and plane geometry (tools/stackup/pdn.py): |Z(f)| against
@@ -52,11 +59,11 @@ def _fmt(v, nd=1):
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="odw stackup", description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("stack", "design", "check"):
+    for name in ("stack", "design", "check", "loss", "conductor"):
         p = sub.add_parser(name)
         p.add_argument("file")
         p.add_argument("--json", action="store_true")
-        if name != "stack":
+        if name in ("design", "check", "loss"):
             p.add_argument("--only", action="append", default=[])
         if name == "check":
             p.add_argument("--no-corners", action="store_true")
@@ -134,11 +141,41 @@ def main(argv=None):
                     print(f"{r['name']:<13}{r['type']:<11}{r['thickness_um']:>7.1f}"
                           f"{_fmt(r['er'], 2):>6}{r['z_top_um']:>9.1f}  {r['role'] or r['material'][:60]}")
                 print(f"laminate {rep['laminate_mm']:.3f} mm, finished {rep['finished_mm']:.3f} mm")
+                for r in rep["regions"]:
+                    print(f"region {r['name']:<16}{r['thickness_mm']:.3f} mm  ({', '.join(r['layers'])})")
                 for c in rep["checks"]:
                     print(("ok   " if c["ok"] else "FAIL ") + json.dumps({k: v for k, v in c.items() if k != "ok"}))
             return 0 if rep["ok"] else 1
 
+        if args.cmd == "conductor":
+            from lossmodel import conductor
+            out = [conductor(doc, layers, c) for c in doc.get("conductor", [])]
+            ok = all(o["ok"] is not False for o in out)
+            if args.json:
+                print(json.dumps({"schema": "opendap.stackup-conductor/v1", "items": out, "ok": ok}, indent=2))
+            else:
+                for o in out:
+                    print(f"{o['name']:<20}{o['layer']:<6}{o['where']:<9}{o['current_a']:>5} A  dT {o['rise_c']:g} C"
+                          f"  needs {o['required_width_mm']:.2f} mm" + ("" if o.get("width_mm") is None else
+                          f", drawn {o['width_mm']} mm (dT {o['rise_at_width_c']} C)"
+                          + (f", {o['resistance_mohm']} mOhm, {o['drop_mv']} mV" if "drop_mv" in o else "")
+                          + ("" if o["ok"] else "  FAIL")))
+                print("conductor:", "pass" if ok else "FAIL")
+            return 0 if ok else 1
+
         classes = _select(doc, args.only)
+        if args.cmd == "loss":
+            from lossmodel import class_loss
+            out = [class_loss(doc, layers, c) for c in classes]
+            if args.json:
+                print(json.dumps({"schema": "opendap.stackup-loss/v1", "items": out}, indent=2))
+            else:
+                for o in out:
+                    for r in o["rows"]:
+                        diel = ", ".join(f"tan {d['tan_delta']}: {d['db']:.2f}" for d in r["dielectric_db_per_100mm"])
+                        print(f"{o['name']:<20}{r['frequency_ghz']:>6g} GHz  conductor {r['conductor_db_per_100mm']:.2f} dB"
+                              f"/100 mm (R' {r['r_ohm_per_m']:.0f} ohm/m)" + (f"; dielectric {diel}" if diel else ""))
+            return 0
         if args.cmd == "design":
             out = []
             for cls in classes:
