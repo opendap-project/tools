@@ -49,7 +49,7 @@ The probes are `--help`, an unknown flag (`--odw-no-such-flag`) and, for a tool 
 | `exit-status` | no exit status other than 0, 1, 2 in source or in a probe (`opendap*` may also use 3 to 11 and 130) | all |
 | `error-code` | errors carry a stable dotted code and a hint | umbrellas, plugins, device and host binaries |
 | `dry-run` | a command that changes state takes `--dry-run` | umbrellas, plugins, device and host binaries |
-| `generator-check` | a script that writes files takes `--check` | scripts |
+| `generator-check` | a script that writes files takes `--check`; an installer is one (`--check` says what it would install or change, and installs nothing) | scripts |
 | `verbs` | no subcommand named `info`, `show`, `ls`, `rm` or `remove` | umbrellas, plugins, device and host binaries |
 | `tools-toml` | declared in its root's `tools.toml`, or in that of a folder directly below the root (the merged `tools` root) | plugins |
 | `hook-message` | reports on stderr | hooks |

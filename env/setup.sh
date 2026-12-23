@@ -7,11 +7,12 @@ usage() {
   cat <<'USAGE'
 setup.sh: set up an OpenDAP developer host (macOS); safe to run again
 
-usage: public/tools/env/setup.sh [--check]
+usage: public/tools/env/setup.sh [--check [--json]]
 
   (none)    install and update everything: Homebrew packages, Git LFS, the Rust targets and cargo tools,
             KiCad's Interactive HTML BOM, odw and odapkit on ~/.local/bin, the global Git ignore
   --check   install nothing: say what is missing, one line each, and exit 1 if anything is
+  --json    with --check: one opendap.check-result/v1 document on stdout
   -h, --help  show this help
 USAGE
 }
@@ -26,10 +27,18 @@ global_ignore() {
   echo "$ignore"
 }
 
-# What a finished setup has, checked without changing anything.
+json_str() { printf '"%s"' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g')"; }
+
+# What a finished setup has, checked without changing anything; $1 = json for the document.
 check() {
-  missing=0
-  report() { if [ "$1" = ok ]; then echo "ok       $2"; else echo "missing  $2"; missing=1; fi; }
+  missing=0 mode="${1:-text}" results="" n=0
+  report() {
+    n=$((n + 1))
+    if [ "$1" = ok ]; then verdict=pass; else verdict=fail; missing=1; fi
+    if [ "$mode" = json ]; then
+      results="$results${results:+,}{\"id\": \"setup.$n\", \"verdict\": \"$verdict\", \"message\": $(json_str "$2")}"
+    elif [ "$1" = ok ]; then echo "ok       $2"; else echo "missing  $2"; fi
+  }
   if brew bundle check --file="$here/Brewfile" >/dev/null 2>&1; then report ok "Homebrew packages (Brewfile)"; else report no "Homebrew packages (Brewfile): run setup.sh"; fi
   if [ -n "$(git config --global filter.lfs.process || true)" ]; then report ok "Git LFS"; else report no "Git LFS: git lfs install --skip-repo"; fi
   installed="$(rustup target list --installed 2>/dev/null || true)"
@@ -46,12 +55,22 @@ check() {
   for pattern in $ignore_patterns; do
     if [ -f "$ignore" ] && grep -qxF "$pattern" "$ignore"; then report ok "global Git ignore: $pattern"; else report no "global Git ignore: $pattern ($ignore)"; fi
   done
+  if [ "$mode" = json ]; then
+    printf '{"schema": "opendap.check-result/v1", "tool": {"name": "setup.sh"}, "subject": {"repo": "public/tools", "path": "env/setup.sh"}, "generated": "%s", "results": [%s]}\n' \
+      "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$results"
+  fi
   return "$missing"
 }
 
 case "${1:-}" in
   -h|--help) usage; exit 0 ;;
-  --check) [ $# -eq 1 ] || { echo "setup.sh: --check takes no other argument" >&2; exit 2; }; check; exit $? ;;
+  --check)
+    case "${2:-}" in
+      "") check text; exit $? ;;
+      --json) [ $# -eq 2 ] || { echo "setup.sh: --check takes only --json" >&2; exit 2; }; check json; exit $? ;;
+      *) echo "setup.sh: --check takes only --json" >&2; exit 2 ;;
+    esac ;;
+  --json) echo "setup.sh: --json goes with --check (setup.sh --check --json)" >&2; exit 2 ;;
   "") ;;
   *) echo "setup.sh: unknown argument $1 (setup.sh --help)" >&2; exit 2 ;;
 esac

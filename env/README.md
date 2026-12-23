@@ -32,7 +32,7 @@ Every command-line surface, from the `opendap` and `odw` umbrellas and their plu
 
 ## Layout
 
-- `setup.sh` — installs and checks everything; safe to run again; `--check` installs nothing and lists what is missing (exit 1 if anything is)
+- `setup.sh` — installs and checks everything; safe to run again; `--check [--json]` installs nothing and lists what is missing (exit 1 if anything is; `--json`: `opendap.check-result/v1`)
 - `Brewfile` — Homebrew packages
 - `docs/guides/maintainers/development-workflow.md` — how code is built, tested and run (host, build VM, virtual T1)
 - `bin/odw-vmnet` — a LAN address for virtual devices: `odw vmnet install` once, as yourself (it asks for administrator rights only for the socket_vmnet daemon, and only on a terminal); `status [--json]`, `uninstall`; `--dry-run` names the steps
