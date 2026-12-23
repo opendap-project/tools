@@ -150,6 +150,8 @@ def test_a_crate_odw_deploy_installs_is_a_device_binary(tmp_path):
 
 def test_a_rust_method_named_input_is_not_a_prompt():
     assert not cli_inventory.facts([("src/main.rs", "fn main() { form.input(&name, &text); }\n")])["prompt"]
+    assert not cli_inventory.facts([("src/form.rs", "pub fn input(&mut self, name: &str) {}\n")])["prompt"]
+    assert not cli_inventory.facts([("x.py", "def input(self, data):\n    pass\n")])["prompt"]
     assert cli_inventory.facts([("x.py", "name = input('name? ')\n")])["prompt"]
 
 

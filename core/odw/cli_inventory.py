@@ -40,7 +40,7 @@ FACTS = {
     "stderr": re.compile(r">&2|sys\.stderr|eprintln!|file=sys\.stderr"),
 }
 # A bracketed letter keeps a pattern from matching its own source, which the closure of odw cli reads.
-PROMPT = re.compile(r"(?<![.\w])input\(|getpass\.getpass\(|\bread\s+-[a-z]*p\b|<[/]dev/tty|stdin\(\)\s*\.\s*(read_line|lines|lock)"
+PROMPT = re.compile(r"(?<![.\w])(?<!fn )(?<!def )input\(|getpass\.getpass\(|\bread\s+-[a-z]*p\b|<[/]dev/tty|stdin\(\)\s*\.\s*(read_line|lines|lock)"
                     r"|dialogue[r]|inquir[e]::|rpasswor[d]")
 WRITES = {
     "py": re.compile(r"write_text\(|write_bytes\(|open\([^)\n]*[\"'][wax]b?\+?[\"']|shutil\.(copy|move|rmtree)|os\.(remove|unlink"
