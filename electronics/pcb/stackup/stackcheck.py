@@ -38,6 +38,16 @@ def _refine(f, x, target, step=2.0):
     return x1
 
 
+def _bracket(cls, f, lo, hi, what):
+    """Stop when no value of the free dimension between lo and hi reaches the target (the coarse solve at both
+    ends brackets it: impedance is monotonic in width and in gap)."""
+    z_lo, z_hi = f(lo), f(hi)
+    target = cls["target_ohm"]
+    if not min(z_lo, z_hi) <= target <= max(z_lo, z_hi):
+        raise StackupError(f"{cls['name']}: no {what} between {lo:g} and {hi:g} um reaches {target:g} ohm "
+                           f"({z_lo:.1f} to {z_hi:.1f} ohm): change the fixed dimension or the stack")
+
+
 def design(doc, layers, cls):
     """Free dimension for the target, rounded to 0.5 µm (the solver is accurate to about 0.3 %)."""
     solve = cls.get("solve", "width")
@@ -47,14 +57,16 @@ def design(doc, layers, cls):
         if cls["type"] == "diff" and gap is None:
             raise StackupError(f"{cls['name']}: solve = width needs gap_um")
         lo, hi = cls.get("min_width_um", 20.0), cls.get("max_width_um", 1500.0)
-        draft = _search(lambda w: impedance(doc, layers, cls, Geometry(w, gap), True)[0], lo, hi,
-                        target, increasing=False)
+        coarse = lambda w: impedance(doc, layers, cls, Geometry(w, gap), True)[0]  # noqa: E731
+        _bracket(cls, coarse, lo, hi, "width")
+        draft = _search(coarse, lo, hi, target, increasing=False)
         w = _refine(lambda w: impedance(doc, layers, cls, Geometry(w, gap))[0], draft, target)
         return {"width_um": round(w * 2) / 2, "gap_um": gap}
     if solve == "gap":
         w = cls["width_um"]
-        draft = _search(lambda s: impedance(doc, layers, cls, Geometry(w, s), True)[0], 20.0, 2000.0,
-                        target, increasing=True)
+        coarse = lambda s: impedance(doc, layers, cls, Geometry(w, s), True)[0]  # noqa: E731
+        _bracket(cls, coarse, 20.0, 2000.0, "gap")
+        draft = _search(coarse, 20.0, 2000.0, target, increasing=True)
         g = _refine(lambda s: impedance(doc, layers, cls, Geometry(w, s))[0], draft, target)
         return {"width_um": w, "gap_um": round(g * 2) / 2}
     raise StackupError(f"{cls['name']}: solve must be width or gap")

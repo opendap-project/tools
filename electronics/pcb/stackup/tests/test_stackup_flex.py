@@ -41,6 +41,13 @@ class FlexStackup(unittest.TestCase):
         d = self.run_json("check", path, "--no-corners", "--only", cls, rc=rc)
         return d["classes"][0]
 
+    def test_design_reports_a_target_no_gap_reaches(self):
+        wide = self.variant(F4, 'solve = "width"\ngap_um = 100\nwidth_um = 70', 'solve = "gap"\ngap_um = 100\nwidth_um = 120')
+        r = subprocess.run([TOOL, "design", wide, "--only", "D90-L2"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("no gap between", r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+
     def test_stripline_matches_the_reference_solver(self):
         self.assertAlmostEqual(self.z(F4, "D90-L2")["z_ohm"], 89.9, delta=1.0)
 
