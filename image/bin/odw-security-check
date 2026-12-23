@@ -34,9 +34,10 @@ def find_workspace():
     return None
 
 
-# Repositories merged into a root (RFC 0017 §7): name → (root, folder).
+# Repositories merged into a root (RFC 0017 §7): name → (root, folder). The former system repository has no
+# folder of its own any more (HL-85): its crates, docs and tests sit at the blackbird root.
 MERGED = {"blackbird-os": ("blackbird", "os"), "blackbird-ui": ("blackbird", "ui"),
-          "system": ("blackbird", "system"), "virtual-devices": ("blackbird", "emulator")}
+          "system": ("blackbird", ""), "virtual-devices": ("blackbird", "emulator")}
 
 
 def _row(ws, name):
