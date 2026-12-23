@@ -59,6 +59,10 @@ kicad_py="${KICAD_PYTHON:-/Applications/KiCad/KiCad.app/Contents/Frameworks/Pyth
 [ -x "$kicad_cli" ] || kicad_cli="$(command -v kicad-cli)"
 rev="$(git -C "$dir" describe --tags --always --dirty 2>/dev/null || echo untracked)"
 py3="${ODAPKIT_PYTHON3:-python3}"
+# A component that pins libs (component.toml [consumes] libs) reads it through ODAP_LIBS_DIR: the workspace's libs
+# checkout, which must be at the pinned tag (consumes.py prints the error and its fix otherwise).
+libs="$("$py3" -P "$here/pcb/consumes.py" libs-dir "$pcb")" || exit 1
+if [ -n "$libs" ]; then export ODAP_LIBS_DIR="$libs"; fi
 flexfab="$here/pcb/flexfab.py"
 # The process comes from the craft configuration through the TOML parser; a parse error or an unknown
 # process stops the package (fail closed).

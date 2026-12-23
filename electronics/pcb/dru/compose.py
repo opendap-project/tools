@@ -13,7 +13,9 @@ in a manifest next to it, <project>.dru.toml:
 
 Paths are relative to the component's folder, in composition order: the repository root, or in a
 root that merged several components (the t1 root's board/) the nearest folder above the manifest
-from which every source resolves. The output, <project>.kicad_dru
+from which every source resolves. A source that starts with ${ODAP_LIBS_DIR}/ is read from the libs
+release the component pins (component.toml [consumes] libs, D-LIBS-PIN): the workspace's libs
+checkout, which must be at that tag (../consumes.py); the composed file names it by the variable. The output, <project>.kicad_dru
 next to the manifest, is "(version 1)" once, then each source's rules, every block preceded by a
 comment naming the source and its sha256. Two rules with the same name fail the composition.
 
@@ -41,6 +43,7 @@ if sys.version_info < (3, 11):
 import tomllib
 
 MANIFEST_SUFFIX = ".dru.toml"
+LIBS = "${ODAP_LIBS_DIR}/"
 TOOL = "odw dru"
 # The composed files' header keeps the old name until the boards' roots are cut, so a header the hook
 # compares stays current (HL-72).
@@ -226,30 +229,55 @@ def anchor(manifest, root, sources):
     return root
 
 
+def libs_source(manifest, src, cache):
+    """The file a ${ODAP_LIBS_DIR}/ source names, in the libs checkout the component pins."""
+    rest = src[len(LIBS):]
+    if os.path.isabs(rest) or ".." in rest.replace("\\", "/").split("/"):
+        raise DruError(f"{manifest}: source {src} must be a path inside the libs checkout")
+    if "libs" not in cache:
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+        import consumes  # the pin lookup (odw.workspace); only a manifest with a libs source needs it
+        try:
+            cache["libs"] = consumes.libs_dir(manifest)
+        except consumes.clikit.CliError as e:
+            raise DruError(f"{manifest}: {e.code}: {e.message} (fix: {e.fix})")
+        if cache["libs"] is None:
+            raise DruError(f"{manifest}: source {src} needs a libs pin: no component.toml above the manifest "
+                           "has [consumes] libs")
+    libs = os.path.realpath(cache["libs"])
+    path = os.path.join(libs, rest)
+    if os.path.lexists(path) and not inside(path, libs):
+        raise DruError(f"{manifest}: source {src} resolves outside the libs checkout")
+    return path
+
+
 def compose(manifest):
-    """The composed .kicad_dru text for a manifest. Every path it reads or names for writing
-    resolves inside the repository (the kicad-lib submodule is inside it)."""
+    """The composed .kicad_dru text for a manifest. Every path it reads or names for writing resolves inside the
+    repository, except a ${ODAP_LIBS_DIR}/ source, which resolves inside the pinned libs checkout."""
     root = os.path.realpath(repo_root(manifest))
     target = checked_target(manifest, root)
     sources = load_manifest(manifest)
-    base = anchor(manifest, root, [s for s in sources if not os.path.isabs(s)])
+    base = anchor(manifest, root, [s for s in sources if not os.path.isabs(s) and not s.startswith(LIBS)])
     rel_manifest = os.path.relpath(os.path.realpath(manifest), base)
     out = [
         "(version 1)\n",
         f"# Composed by `{HEADER_TOOL}` from {rel_manifest}. Do not edit by hand:\n",
         f"# edit the sources and run `{HEADER_TOOL} compose {rel_manifest}`.\n",
     ]
-    seen = {}
+    seen, cache = {}, {}
     for src in sources:
-        if os.path.isabs(src) or ".." in src.replace("\\", "/").split("/"):
+        if src.startswith(LIBS):
+            path = libs_source(manifest, src, cache)
+        elif os.path.isabs(src) or ".." in src.replace("\\", "/").split("/"):
             raise DruError(f"{manifest}: source {src} must be a path inside the repository, relative to its root")
+        else:
+            path = os.path.join(base, src)
+            if os.path.lexists(path) and not inside(path, root):
+                raise DruError(f"{manifest}: source {src} resolves outside the repository")
         if not src.endswith(".kicad_dru"):
             raise DruError(f"{manifest}: source {src} is not a .kicad_dru file")
-        path = os.path.join(base, src)
         if os.path.realpath(path) == target:
             raise DruError(f"{manifest}: the composed file {src} cannot be one of its own sources")
-        if os.path.lexists(path) and not inside(path, root):
-            raise DruError(f"{manifest}: source {src} resolves outside the repository")
         if not os.path.isfile(path):
             hint = " (is the kicad-lib submodule checked out? git submodule update --init)" if "/lib/" in src else ""
             raise DruError(f"{manifest}: source {src} not found{hint}")

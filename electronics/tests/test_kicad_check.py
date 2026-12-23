@@ -27,6 +27,9 @@ import json, os, sys
 a = sys.argv[1:]
 with open(os.environ["FAKE_LOG"], "a") as f:
     f.write(json.dumps(a) + "\n")
+if os.environ.get("FAKE_ENV_LOG"):
+    with open(os.environ["FAKE_ENV_LOG"], "a") as f:
+        f.write(os.environ.get("ODAP_LIBS_DIR", "-") + "\n")
 if a == ["version"]:
     print("10.0.7"); sys.exit(0)
 out, src = a[a.index("-o") + 1], a[-1]
@@ -159,6 +162,43 @@ class KicadCheck(unittest.TestCase):
             self.assertRegex(r.stderr, r"error input\.invalid: .*\n  hint: .*\n  fix: ")
 
 
+class LibsPin(KicadCheck):
+    """A project in a component that pins libs runs kicad-cli with ODAP_LIBS_DIR at the pinned checkout."""
+
+    def libs(self, tag):
+        libs = os.path.join(self.tmp, "libs")
+        env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+        os.makedirs(libs)
+        open(os.path.join(libs, "a"), "w").close()
+        for args in (("init", "-q"), ("add", "a"), ("commit", "-q", "-m", "a"), ("tag", "v1")):
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args], cwd=libs,
+                           check=True, capture_output=True, env=env, stdin=subprocess.DEVNULL)
+        with open(os.path.join(self.proj, "component.toml"), "w") as f:
+            f.write('[consumes]\nlibs = "%s"\n' % tag)
+        return libs
+
+    def run_env(self, libs, *args):
+        envlog = os.path.join(self.tmp, "envlog")
+        env = {**os.environ, "FAKE_LOG": self.log, "KICAD_CLI": self.cli, "FAKE_ENV_LOG": envlog,
+               "ODAP_LIBS_DIR": libs}
+        r = subprocess.run([sys.executable, TOOL, *args], cwd=self.proj, capture_output=True, text=True, env=env)
+        seen = open(envlog).read().split() if os.path.exists(envlog) else []
+        return r, seen
+
+    def test_kicad_cli_sees_the_pinned_libs(self):
+        libs = self.libs("v1")
+        r, seen = self.run_env(libs, "drc", "good.kicad_pcb")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(seen, [libs])
+
+    def test_a_pin_the_checkout_does_not_have_fails_without_kicad(self):
+        libs = self.libs("v2")
+        r, seen = self.run_env(libs, "erc", "good.kicad_sch")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("libs has no tag v2", r.stderr)
+        self.assertEqual(self.calls(), [])
+
+
 class FabPackageChecks(KicadCheck):
     """pcb/fab-package.sh runs ERC and DRC through hooks/kicad-check.sh; --check only checks and writes nothing."""
 
@@ -176,6 +216,17 @@ class FabPackageChecks(KicadCheck):
         self.assertFalse(os.path.exists(out))
         self.assertFalse(os.path.exists(os.path.join(self.proj, "fab")))
         self.assertEqual([c[0] for c in self.calls()], ["sch", "pcb"])
+
+    def test_a_libs_pin_without_its_checkout_stops_the_package(self):
+        with open(os.path.join(self.proj, "component.toml"), "w") as f:
+            f.write('[consumes]\nlibs = "v1"\n')
+        env = {**os.environ, "FAKE_LOG": self.log, "KICAD_CLI": self.cli,
+               "ODAP_LIBS_DIR": os.path.join(self.tmp, "no-libs")}
+        r = subprocess.run([self.SCRIPT, "good.kicad_pro", "--check"], cwd=self.proj, capture_output=True, text=True,
+                           env=env)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("workspace.repo_not_found", r.stderr)
+        self.assertEqual(self.calls(), [])
 
     def test_board_step_inputs_are_checked(self):
         for args in (("--stackup", "missing.toml"), ("--notes", "missing.toml"), ("--variant",)):

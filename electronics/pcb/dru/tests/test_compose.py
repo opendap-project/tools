@@ -162,6 +162,53 @@ class KicadDru(unittest.TestCase):
             f.write('version = 1\nsources = ["hardware/fablink/design-rules/fab-demo/fab-demo.kicad_dru"]\n')
         self.assertEqual(self.run_tool("compose", MANIFEST).returncode, 0)
 
+    def pinned_libs(self, tag="v1"):
+        """A libs checkout at tag v1 outside the repository, named by ODAP_LIBS_DIR, and the component's pin."""
+        libs = os.path.join(self.tmp, "libs")
+        shutil.copytree(os.path.join(self.repo, "hardware", "lib", "opendap"), libs)
+        env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+        for args in (("init", "-q"), ("add", "-A"), ("commit", "-q", "-m", "libs"), ("tag", "v1")):
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args], cwd=libs,
+                           check=True, capture_output=True, env=env, stdin=subprocess.DEVNULL)
+        with open(self.path("component.toml"), "w") as f:
+            f.write('[consumes]\nlibs = "%s"\n' % tag)
+        with open(self.path(MANIFEST), "w") as f:
+            f.write('version = 1\nsources = ["${ODAP_LIBS_DIR}/design-rules/fab-demo/fab-demo.kicad_dru", "%s"]\n'
+                    % PRODUCT)
+        return libs
+
+    def run_libs(self, libs, *args):
+        env = {**os.environ, "ODAP_LIBS_DIR": libs}
+        return subprocess.run([sys.executable, TOOL, *args], cwd=self.repo, capture_output=True, text=True, env=env)
+
+    def test_libs_source_reads_the_pinned_checkout(self):
+        libs = self.pinned_libs()
+        shutil.rmtree(self.path("hardware/lib"))
+        r = self.run_libs(libs, "compose", MANIFEST)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        text = read(self.path(TARGET))
+        self.assertIn("# Source: ${ODAP_LIBS_DIR}/design-rules/fab-demo/fab-demo.kicad_dru\n", text)
+        self.assertNotIn(libs, text)
+        self.assertEqual(self.run_libs(libs, "check", MANIFEST).returncode, 0)
+
+    def test_libs_source_needs_the_pin_and_the_tag(self):
+        libs = self.pinned_libs("v2")
+        r = self.run_libs(libs, "compose", MANIFEST)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("pin_unknown", r.stderr)
+        os.remove(self.path("component.toml"))
+        r = self.run_libs(libs, "compose", MANIFEST)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("no component.toml above", r.stderr)
+
+    def test_libs_source_stays_inside_the_checkout(self):
+        libs = self.pinned_libs()
+        with open(self.path(MANIFEST), "w") as f:
+            f.write('version = 1\nsources = ["${ODAP_LIBS_DIR}/../x.kicad_dru"]\n')
+        r = self.run_libs(libs, "compose", MANIFEST)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("inside the libs checkout", r.stderr)
+
     def git(self, *args, cwd=None):
         return subprocess.run(["git", "-c", "user.name=test", "-c", "user.email=test@example.invalid",
                                "-c", "commit.gpgsign=false", "-c", "core.hooksPath=",

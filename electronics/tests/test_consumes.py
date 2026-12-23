@@ -1,0 +1,111 @@
+"""Tests for pcb/consumes.py: the libs checkout a component pins (component.toml [consumes], D-LIBS-PIN), found
+through odw.workspace, and the ODAP_LIBS_DIR its KiCad projects read.
+
+Run from electronics/: python3 -m unittest tests.test_consumes
+"""
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+for _k in [k for k in os.environ if k.startswith("GIT_")]:   # tests never inherit a hook's GIT_* (HL-64)
+    del os.environ[_k]
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+TOOL = os.path.join(ROOT, "pcb", "consumes.py")
+sys.path.insert(0, os.path.join(ROOT, "pcb"))
+
+import consumes  # noqa: E402
+
+
+def git(cwd, *args):
+    """git without the user's configuration (signing, an editor for tags)."""
+    env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_EDITOR": "true"}
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args], cwd=cwd, check=True,
+                   capture_output=True, env=env, stdin=subprocess.DEVNULL, timeout=60)
+
+
+class Workspace(unittest.TestCase):
+    """A workspace with a libs checkout tagged v1 and a component that pins it."""
+
+    def setUp(self):
+        self.ws = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.ws)
+        self.env = {k: v for k, v in os.environ.items() if k not in ("ODAP_LIBS_DIR", "ODAP_WORKSPACE_DIR")}
+        self.libs = os.path.join(self.ws, "public", "libs")
+        os.makedirs(self.libs)
+        git(self.libs, "init", "-q")
+        open(os.path.join(self.libs, "a.txt"), "w").close()
+        git(self.libs, "add", "a.txt")
+        git(self.libs, "commit", "-q", "-m", "one")
+        git(self.libs, "tag", "v1")
+        with open(os.path.join(self.ws, "repos.tsv"), "w") as fh:
+            fh.write("path\trepository\npublic/libs\topendap-project/libs\n")
+        self.comp = os.path.join(self.ws, "public", "t1", "faceplate")
+        self.proj = os.path.join(self.comp, "hardware", "flex")
+        os.makedirs(self.proj)
+        self.pin("v1")
+        self.saved = dict(os.environ)
+        os.environ.clear()
+        os.environ.update(self.env)
+        self.addCleanup(lambda: (os.environ.clear(), os.environ.update(self.saved)))
+
+    def pin(self, tag):
+        with open(os.path.join(self.comp, "component.toml"), "w") as fh:
+            fh.write('[consumes]\nlibs = "%s"\n' % tag)
+
+    def run_tool(self, *args, env=None):
+        return subprocess.run([sys.executable, TOOL, *args], capture_output=True, text=True,
+                              env={**self.env, **(env or {})})
+
+    def test_pinned_checkout_is_found_from_a_project_file(self):
+        pcb = os.path.join(self.proj, "flex.kicad_pcb")
+        self.assertEqual(os.path.realpath(consumes.libs_dir(pcb)), os.path.realpath(self.libs))
+        r = self.run_tool("libs-dir", pcb)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(os.path.realpath(r.stdout.strip()), os.path.realpath(self.libs))
+        self.assertEqual(consumes.kicad_env(pcb, {})["ODAP_LIBS_DIR"], str(consumes.libs_dir(pcb)))
+
+    def test_a_component_without_a_libs_pin(self):
+        os.remove(os.path.join(self.comp, "component.toml"))
+        self.assertIsNone(consumes.libs_dir(self.proj))
+        r = self.run_tool("libs-dir", self.proj)
+        self.assertEqual((r.returncode, r.stdout), (0, ""))
+        self.assertNotIn("ODAP_LIBS_DIR", consumes.kicad_env(self.proj, {}))
+
+    def test_checkout_off_the_tag_fails_with_the_fix(self):
+        open(os.path.join(self.libs, "b.txt"), "w").close()
+        git(self.libs, "add", "b.txt")
+        git(self.libs, "commit", "-q", "-m", "two")
+        r = self.run_tool("libs-dir", self.proj)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("error workspace.pin_mismatch", r.stderr)
+        self.assertIn("checkout v1", r.stderr)
+
+    def test_unknown_tag_and_no_checkout(self):
+        self.pin("v9")
+        r = self.run_tool("libs-dir", self.proj)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("workspace.pin_unknown", r.stderr)
+        self.pin("v1")
+        r = self.run_tool("libs-dir", self.proj, env={"ODAP_LIBS_DIR": os.path.join(self.ws, "nowhere")})
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("workspace.repo_not_found", r.stderr)
+
+    def test_odap_libs_dir_names_the_checkout(self):
+        other = os.path.join(self.ws, "elsewhere")
+        git(self.ws, "clone", "-q", self.libs, other)
+        r = self.run_tool("libs-dir", self.proj, env={"ODAP_LIBS_DIR": other})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout.strip(), other)
+
+    def test_usage(self):
+        self.assertEqual(self.run_tool().returncode, 2)
+        self.assertEqual(self.run_tool("--help").returncode, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
