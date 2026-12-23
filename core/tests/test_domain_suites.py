@@ -14,6 +14,8 @@ import tomllib
 import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+# Suites whose engines import the engines dependency group (numpy, scipy, scikit-fem): pyproject.toml.
+ENGINES = {"electronics/pcb/stackup"}
 
 
 def suites(root=ROOT):
@@ -39,9 +41,11 @@ def test_every_domain_suite_is_found():
 
 
 def base_python():
-    """The interpreter the hooks use: the venv's base, without the root's installed `odw`, which would shadow the
-    helper lookup these suites test (a tool finds core/ beside it, $ODAP_TOOLS_DIR or the tools row)."""
-    return getattr(sys, "_base_executable", None) or sys.executable
+    """The interpreter the hooks use: `python3` on PATH without the venv (the hooks run outside it), which has
+    neither the root's installed `odw`, which would shadow the helper lookup these suites test, nor less than
+    what the hooks' suites import; the venv's base interpreter when PATH has none."""
+    import shutil
+    return shutil.which("python3", path=outside_venv()["PATH"]) or getattr(sys, "_base_executable", None) or sys.executable
 
 
 def outside_venv():
@@ -56,6 +60,10 @@ def outside_venv():
 @pytest.mark.suites
 @pytest.mark.parametrize("folder", suites())
 def test_domain_suite(folder):
-    r = subprocess.run([base_python(), "-m", "unittest", "discover", "tests"], cwd=ROOT / folder, env=outside_venv(),
-                       capture_output=True, text=True, timeout=900)
+    if folder in ENGINES:  # their dependencies are the pinned engines group, as their plugins run them
+        argv = ["uv", "run", "--quiet", "--locked", "--group", "engines", "--project", str(ROOT),
+                "python", "-m", "unittest", "discover", "tests"]
+    else:
+        argv = [base_python(), "-m", "unittest", "discover", "tests"]
+    r = subprocess.run(argv, cwd=ROOT / folder, env=outside_venv(), capture_output=True, text=True, timeout=900)
     assert r.returncode == 0, f"{folder}: python3 -m unittest discover tests\n{r.stdout[-4000:]}{r.stderr[-8000:]}"

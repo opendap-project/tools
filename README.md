@@ -19,7 +19,7 @@ Each folder keeps its own `README.md`, `CLAUDE.md` and `REUSE.toml`; the licence
 
 ## Tests
 
-`uv run pytest` at the root runs every test of the repository. Its pytest suites are the `testpaths` of `pyproject.toml`; each other folder with a `tests/` (the unittest suites of `core/render`, `electronics/…`, `image`, `measure`, `parts`, `sim`) is one item of `core/tests/test_domain_suites.py`, which runs `python3 -m unittest discover tests` in that folder, as its hook does. `-m "not suites"` leaves those out (the pre-commit `odw-tests` hook does, since each domain has its own hook); `-m suites` runs only them.
+`uv run pytest` at the root runs every test of the repository. Its pytest suites are the `testpaths` of `pyproject.toml`; each other folder with a `tests/` (the unittest suites of `core/render`, `electronics/…`, `image`, `measure`, `parts`, `sim`) is one item of `core/tests/test_domain_suites.py`, which runs `python3 -m unittest discover tests` in that folder, as its hook does (with the `python3` on PATH, outside the venv; `electronics/pcb/stackup` through the pinned `engines` group, whose scipy its engine imports). `-m "not suites"` leaves those out (the pre-commit `odw-tests` hook does, since each domain has its own hook); `-m suites` runs only them.
 
 ## Tests never inherit a hook's git variables
 
