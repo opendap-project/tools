@@ -66,7 +66,7 @@ def run(argv, cwd, env=None):
                           stdin=subprocess.DEVNULL, timeout=60)
 
 FOLDER = "image"
-FILES = ['lib/odapkit.sh', 'bin/odw-security-check']
+FILES = ['lib/odapkit.sh']
 
 
 def probe_sh(mine, env):
@@ -78,12 +78,6 @@ def probe_sh(mine, env):
     os.chmod(exe, 0o755)
     out = run([exe], mine, env).stdout.strip()
     return out.removeprefix("helpers of ") if out else None
-
-
-def probe_py(mine, env):
-    """The odw.clikit bin/odw-security-check loads; None when it stops with repo.not_found."""
-    p = run([sys.executable, "-c", "import importlib.machinery as m; mod = m.SourceFileLoader('sc', 'bin/odw-security-check').load_module(); print(mod._clikit().MARK)"], mine, env)
-    return p.stdout.strip() if p.returncode == 0 else None
 
 
 class ShellHelpers(unittest.TestCase):
@@ -102,46 +96,6 @@ class ShellHelpers(unittest.TestCase):
                 os.makedirs(os.path.join(tmp, "aroot", "host"))
                 extra["ODAP_" + "_".join(["TOOLKIT", "HOST", "DIR"])] = os.path.join(tmp, "aroot", "host")
             return probe_sh(mine, extra)
-
-    def test_merged_finds_core_beside_it(self):
-        self.assertEqual(self.found("merged"), "host")
-
-    def test_merged_core_beside_it_comes_before_the_tools_root(self):
-        self.assertEqual(self.found("merged", tools=True), "host")
-
-    def test_merged_without_core_takes_the_tools_root(self):
-        self.assertEqual(self.found("merged", host=False, tools=True), "troot")
-
-    def test_merged_without_core_or_variable_finds_none(self):
-        self.assertIsNone(self.found("merged", host=False))
-
-    def test_a_checkout_of_its_own_reads_the_tools_row(self):
-        self.assertEqual(self.found("row"), "host")
-
-    def test_the_tools_root_comes_before_the_tools_row(self):
-        self.assertEqual(self.found("row", tools=True), "troot")
-
-    def test_the_former_folder_variable_is_not_read(self):
-        self.assertIsNone(self.found("merged", host=False, former=True))
-        self.assertEqual(self.found("row", former=True), "host")
-
-
-class SecurityCheck(unittest.TestCase):
-    """bin/odw-security-check: core/ of the same repository first (the merged tools root), then
-    $ODAP_TOOLS_DIR/core, then core/ of the tools row of repos.tsv; the former per-folder variable is never read."""
-
-    def found(self, layout, host=True, tools=False, former=False):
-        with tempfile.TemporaryDirectory() as tmp:
-            mine = build(tmp, layout, FOLDER, FILES, host)
-            extra = {}
-            if tools:  # ODAP_TOOLS_DIR: a tools root elsewhere, whose core/ holds the helpers (HL-71)
-                fake_core(os.path.join(tmp, "troot", "core"), "troot")
-                extra["ODAP_TOOLS_DIR"] = os.path.join(tmp, "troot")
-            if former:  # the per-folder variable removed in HL-71 phase 4: never read
-                fake_core(os.path.join(tmp, "aroot", "core"), "aroot")
-                os.makedirs(os.path.join(tmp, "aroot", "host"))
-                extra["ODAP_" + "_".join(["TOOLKIT", "HOST", "DIR"])] = os.path.join(tmp, "aroot", "host")
-            return probe_py(mine, extra)
 
     def test_merged_finds_core_beside_it(self):
         self.assertEqual(self.found("merged"), "host")

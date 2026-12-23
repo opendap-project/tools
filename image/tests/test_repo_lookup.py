@@ -1,4 +1,4 @@
-"""repo_dir of lib/odapkit.sh and bin/odw-security-check: a repository merged into the blackbird root (RFC 0017)
+"""repo_dir of lib/odapkit.sh: a repository merged into the blackbird root (RFC 0017)
 is only its folder there, under ODAP_BLACKBIRD_DIR or the root's repos.tsv row (HL-84); the old variable and row
 are not read any more (HL-91).
 
@@ -20,10 +20,11 @@ def workspace(tmp, rows, folders):
     """public/tools/image with this checkout's lookups, a fake core/ beside it, and the given rows and folders."""
     ws = os.path.join(tmp, "ws")
     mine = os.path.join(ws, "public", "tools", "image")
-    for rel in ("lib/odapkit.sh", "bin/odw-security-check"):
+    for rel in ("lib/odapkit.sh",):
         os.makedirs(os.path.dirname(os.path.join(mine, rel)), exist_ok=True)
         with open(os.path.join(ROOT, rel)) as src, open(os.path.join(mine, rel), "w") as dst:
             dst.write(src.read())
+    os.makedirs(os.path.join(mine, "bin"), exist_ok=True)
     with open(os.path.join(mine, "bin", "odapkit-probe"), "w") as f:
         f.write(PROBE)
     os.chmod(os.path.join(mine, "bin", "odapkit-probe"), 0o755)
@@ -37,15 +38,13 @@ def workspace(tmp, rows, folders):
 
 
 def found(tmp, rows, folders, name="blackbird-os", env=None):
-    """What each lookup returns: (shell, python); None when it finds nothing."""
+    """What the shell lookup returns, as a one-item list; None when it finds nothing (the Python one is
+    odw.security_check.os_dir, tested in tests/odw/test_security_check.py)."""
     ws, mine = workspace(tmp, rows, folders)
     env = {**ENV, **(env or {})}
     sh = subprocess.run([os.path.join(mine, "bin", "odapkit-probe"), name], capture_output=True, text=True, cwd=mine,
                         env=env, stdin=subprocess.DEVNULL, timeout=60)
-    py = subprocess.run([sys.executable, "-c", "import importlib.machinery as m, sys; mod = m.SourceFileLoader('sc', "
-                         "'bin/odw-security-check').load_module(); print(mod.repo_dir(sys.argv[1]) or '')", name],
-                        capture_output=True, text=True, cwd=mine, env=env, stdin=subprocess.DEVNULL, timeout=60)
-    out = [p.stdout.strip() if p.returncode == 0 and p.stdout.strip().startswith("/") else None for p in (sh, py)]
+    out = [p.stdout.strip() if p.returncode == 0 and p.stdout.strip().startswith("/") else None for p in (sh,)]
     return [os.path.relpath(os.path.realpath(o), os.path.realpath(ws)) if o else None for o in out]
 
 
@@ -53,33 +52,33 @@ class RepoDir(unittest.TestCase):
     def test_a_repository_row(self):
         with tempfile.TemporaryDirectory() as tmp:
             got = found(tmp, [("public/hats", "hats")], ["public/hats"], "hats")
-            self.assertEqual(got, ["public/hats"] * 2)
+            self.assertEqual(got, ["public/hats"])
 
     def test_a_merged_repository_ignores_its_old_row(self):
         with tempfile.TemporaryDirectory() as tmp:
             got = found(tmp, [("public/blackbird-os", "blackbird-os")], ["public/blackbird-os"])
-            self.assertEqual(got, [None, None])
+            self.assertEqual(got, [None])
 
     def test_a_merged_repository_through_its_root_row(self):
         with tempfile.TemporaryDirectory() as tmp:
             got = found(tmp, [("public/blackbird", "blackbird")], ["public/blackbird/os"])
-            self.assertEqual(got, ["public/blackbird/os"] * 2)
+            self.assertEqual(got, ["public/blackbird/os"])
 
     def test_a_merged_repository_through_the_root_variable(self):
         with tempfile.TemporaryDirectory() as tmp:
             got = found(tmp, [], ["other/os"], env={"ODAP_BLACKBIRD_DIR": os.path.join(tmp, "ws", "other")})
-            self.assertEqual(got, ["other/os"] * 2)
+            self.assertEqual(got, ["other/os"])
 
     def test_a_merged_repository_ignores_its_old_variable(self):
         with tempfile.TemporaryDirectory() as tmp:
             got = found(tmp, [("public/blackbird", "blackbird")], ["public/blackbird/os", "mine"],
                         env={"ODAP_BLACKBIRD_OS_DIR": os.path.join(tmp, "ws", "mine")})
-            self.assertEqual(got, ["public/blackbird/os"] * 2)
+            self.assertEqual(got, ["public/blackbird/os"])
 
     def test_an_unknown_repository_is_not_guessed(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(found(tmp, [("public/blackbird", "blackbird")], ["public/blackbird/os"], "nope"),
-                             [None, None])
+                             [None])
 
 
 if __name__ == "__main__":
