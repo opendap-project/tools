@@ -1159,3 +1159,159 @@ value = "—"
 why = "Glasgow keeps its I²C map as a KiCad table [BENCH]"
 source = "[BENCH]; [KICAD-SCH] (tables)"
 enforcement = "CHK"
+
+[[rule]]
+id = "CRAFT-200"
+section = "14"
+level = "Q1"
+rule = "A flex or rigid-flex board says so: `process` in its `<project>.craft.toml`. A board that draws on a flex role layer (§14 table) while its process is `rigid` fails."
+value = "`process`: `rigid` (default), `flex` or `rigid-flex`"
+why = "The flex rules, the fab package's flex outputs and the visual outputs switch on it"
+source = "[RFC-0023] §1"
+enforcement = "CHK"
+[rule.limits]
+processes = ["rigid", "flex", "rigid-flex"]
+
+[[rule]]
+id = "CRAFT-201"
+section = "14"
+level = "Q1"
+rule = "Flex role layers fixed: the stiffeners, bend lines and shield film on the user layers of the §14 table, each named as the table names it in Board Setup."
+value = "User.11=F.Stiffener.PI, User.12=B.Stiffener.PI, User.13=F.Stiffener.FR4, User.14=B.Stiffener.FR4, User.15=F.Stiffener.Steel, User.16=B.Stiffener.Steel, User.17=Bend.Lines, User.18=F.Shield, User.19=B.Shield"
+why = "One table every tool reads; KiCad has no native stiffener, bend or film layer"
+source = "[RFC-0023] §1"
+enforcement = "CHK"
+[rule.limits]
+role_layers = ["User.11=F.Stiffener.PI", "User.12=B.Stiffener.PI", "User.13=F.Stiffener.FR4", "User.14=B.Stiffener.FR4", "User.15=F.Stiffener.Steel", "User.16=B.Stiffener.Steel", "User.17=Bend.Lines", "User.18=F.Shield", "User.19=B.Shield"]
+
+[[rule]]
+id = "CRAFT-202"
+section = "14"
+level = "Q1"
+rule = "Each stiffener is a closed shape on its layer with its thickness as text inside it, `t=<mm>`; a footprint's stiffener reads its `Stiffener_t` field."
+value = "Closed shape; `t=` in mm"
+why = "The fab draws and laminates from the Gerber; the thickness sets the connector's mating thickness"
+source = "[RFC-0023] §1; [HRS-FH35C] p. 5; [HRS-FH12] p. 10"
+enforcement = "CHK"
+
+[[rule]]
+id = "CRAFT-203"
+section = "14"
+level = "Q1"
+rule = "Parts only on stiffened areas: every footprint with pads (an FPC tail excepted) has its courtyard inside a stiffener shape, on either side."
+value = "Courtyard inside a stiffener"
+why = "Solder joints on a bending area crack; a connector on an FPC needs a reinforcing board"
+source = "[HRS-FH35C] p. 12; [JLC-FLEX]"
+enforcement = "CHK"
+
+[[rule]]
+id = "CRAFT-204"
+section = "14"
+level = "Q1"
+rule = "Bend zones are rule areas named `BEND<n>_R<inside radius mm>_A<angle deg>_S` (static) or `..._D` (dynamic); every bend line on `Bend.Lines` lies inside one."
+value = "For example `BEND1_R1.7_A180_S`"
+why = "The radius, angle and type are what the bend drawing and the checks read; KiCad rule areas carry only a name"
+source = "[RFC-0023] §1"
+enforcement = "CHK"
+
+[[rule]]
+id = "CRAFT-205"
+section = "14"
+level = "Q1"
+rule = "Nothing that stiffens or concentrates strain in a bend zone or within the margin around it: no pad, via, courtyard or stiffener; a net's tracks keep one width there."
+value = "Margin 1.0 mm"
+why = "Vias, pads and width changes crack under bending; the margin is the OpenDAP flexes' value (FFX-32, HFC-26), **UNVERIFIED** against IPC-2223"
+source = "[JLC-FLEX] (no vias or pads in the bend); [IPC-2223] 5.2.3 (title only)"
+enforcement = "CHK"
+[rule.limits]
+bend_margin_mm = 1.0
+
+[[rule]]
+id = "CRAFT-206"
+section = "14"
+level = "Q1"
+rule = "Inside bend radius at least the ratio times the flex thickness in the zone (`thickness_mm` in the craft configuration): the stricter of the two published fab figures."
+value = "One copper layer 6 ×; two or more 10 ×; dynamic 15 ×"
+why = "Copper fatigue; 6 × and 10 × are the higher of the prototype fab's and the second fab's minimums, 15 × the upper end of both dynamic figures"
+source = "[RES] (flex: 3–6, 7–10, 10–15 ×); [JLC-FLEX] (≥ 6 ×, ≥ 10 ×, dynamic 10–15 ×)"
+enforcement = "CHK"
+[rule.limits]
+ratio_one_layer = 6
+ratio_multilayer = 10
+ratio_dynamic = 15
+
+[[rule]]
+id = "CRAFT-207"
+section = "14"
+level = "Q2"
+rule = "Tracks cross a bend line at right angles."
+value = "90° ± 5°"
+why = "An oblique track bends over a longer, twisted length; the tolerance is OpenDAP's choice"
+source = "[IPC-2223] Figure 5-8 (title only)"
+enforcement = "CHK"
+[rule.limits]
+crossing_tolerance_deg = 5
+
+[[rule]]
+id = "CRAFT-208"
+section = "14"
+level = "Q1"
+rule = "Coverlay drawn on the solder-mask layers. Board Setup: minimum web at least the fab's coverlay bridge (narrower webs merge into one opening per row) and mask expansion equal to the fab's coverlay expansion, `coverlay_expansion_mm` in the craft configuration."
+value = "Web ≥ 8 mil (0.2032 mm) at the prototype fab (`coverlay_bridge_mm` overrides); expansion from the fab"
+why = "KiCad has no coverlay layer; a web below the fab's bridge is removed at fab, so the design states the merged opening"
+source = "[RES] (coverlay bridge 8 mil); [JLC-FLEX]"
+enforcement = "CHK"
+[rule.limits]
+coverlay_bridge_mm = 0.2032
+
+[[rule]]
+id = "CRAFT-209"
+section = "14"
+level = "Q1"
+rule = "A tail that mates a connector uses the connector's footprint from the libs `fpc-tail` library: fingers, outline, coverlay opening, stiffener and back-copper keep-out from the catalogue."
+value = "`fpc-tail:FPC-Tail_<maker>_<series>`"
+why = "Transcribed tails drift from the catalogue; the generated one cites each dimension"
+source = "[HRS-FH35C] p. 5; [HRS-FH12] p. 10"
+enforcement = "Review"
+
+[[rule]]
+id = "CRAFT-210"
+section = "14"
+level = "Q2"
+rule = "Teardrops on every pad and via junction of a flex."
+value = "KiCad teardrops on"
+why = "Strain concentrates where a track meets a land"
+source = "[IPC-2223] 9.1.9 (title only)"
+enforcement = "Review"
+
+[[rule]]
+id = "CRAFT-211"
+section = "14"
+level = "Q2"
+rule = "No track over another on adjacent layers through a bend (no I-beaming): stagger them."
+value = "—"
+why = "Stacked conductors stiffen the bend and fatigue first"
+source = "[IPC-2223] Figure 5-16 (title only)"
+enforcement = "Review"
+
+[[rule]]
+id = "CRAFT-212"
+section = "14"
+level = "Q1"
+rule = "The fabrication notes of a flex name its base material, adhesive or adhesiveless build, coverlay, each stiffener and the thickness at each connector tail."
+value = "Terms present: polyimide, adhesive, coverlay, stiffener, thickness"
+why = "A flex order cannot be quoted or built without them"
+source = "[RFC-0023] §4"
+enforcement = "CHK"
+[rule.limits]
+notes_terms = ["polyimide", "adhesive", "coverlay", "stiffener", "thickness"]
+
+[[rule]]
+id = "CRAFT-213"
+section = "14"
+level = "Q2"
+rule = "Inside corners of a flex outline radiused; a slit ends in a drilled tear stop."
+value = "Values **UNVERIFIED**"
+why = "Polyimide tears from a sharp inside corner"
+source = "[IPC-2223] 5.2.1, Figures 5-3, 5-5 (titles only)"
+enforcement = "Review"

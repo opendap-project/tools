@@ -1,0 +1,79 @@
+{
+  "schema": "opendap.flex-fab/v1",
+  "board": "flex-bad.kicad_pcb",
+  "process": "flex",
+  "layers": [
+    {
+      "id": "User.11",
+      "name": "F.Stiffener.PI",
+      "role": "F.Stiffener.PI",
+      "items": 1
+    },
+    {
+      "id": "User.12",
+      "name": "Stiffener",
+      "role": "B.Stiffener.PI",
+      "items": 2
+    },
+    {
+      "id": "User.13",
+      "name": "F.Stiffener.FR4",
+      "role": "F.Stiffener.FR4",
+      "items": 1
+    },
+    {
+      "id": "User.14",
+      "name": "B.Stiffener.FR4",
+      "role": "B.Stiffener.FR4",
+      "items": 2
+    },
+    {
+      "id": "User.17",
+      "name": "Bend.Lines",
+      "role": "Bend.Lines",
+      "items": 2
+    }
+  ],
+  "bends": [
+    {
+      "name": "BEND1_R0.5_A180_S",
+      "radius_mm": 0.5,
+      "angle_deg": 180.0,
+      "type": "static"
+    }
+  ],
+  "stiffeners": [
+    {
+      "layer": "F.Stiffener.PI",
+      "thickness_mm": []
+    },
+    {
+      "layer": "B.Stiffener.PI",
+      "thickness_mm": [
+        "0.05"
+      ]
+    },
+    {
+      "layer": "F.Stiffener.FR4",
+      "thickness_mm": []
+    },
+    {
+      "layer": "B.Stiffener.FR4",
+      "thickness_mm": [
+        "0.2"
+      ]
+    }
+  ],
+  "errors": [
+    "User.12 is named 'Stiffener', not 'B.Stiffener.PI' (CRAFT-201)",
+    "rule area 'BEND_X': not BEND<n>_R<mm>_A<deg>_<S|D> (CRAFT-204)",
+    "fabrication notes do not name: coverlay (CRAFT-212)",
+    "no coverlay_expansion_mm in the craft configuration: the fab's coverlay opening is not published; ask the fab and record its answer (CRAFT-208)"
+  ],
+  "empty_roles": [
+    "F.Stiffener.Steel",
+    "B.Stiffener.Steel",
+    "F.Shield",
+    "B.Shield"
+  ]
+}

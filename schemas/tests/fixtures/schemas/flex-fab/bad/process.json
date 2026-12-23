@@ -1,0 +1,45 @@
+{
+  "schema": "opendap.flex-fab/v1",
+  "board": "flex-good.kicad_pcb",
+  "process": "semi-flex",
+  "layers": [
+    {
+      "id": "User.14",
+      "name": "B.Stiffener.FR4",
+      "role": "B.Stiffener.FR4",
+      "items": 2
+    },
+    {
+      "id": "User.17",
+      "name": "Bend.Lines",
+      "role": "Bend.Lines",
+      "items": 1
+    }
+  ],
+  "bends": [
+    {
+      "name": "BEND1_R1.7_A180_S",
+      "radius_mm": 1.7,
+      "angle_deg": 180.0,
+      "type": "static"
+    }
+  ],
+  "stiffeners": [
+    {
+      "layer": "B.Stiffener.FR4",
+      "thickness_mm": [
+        "0.2"
+      ]
+    }
+  ],
+  "errors": [],
+  "empty_roles": [
+    "F.Stiffener.PI",
+    "B.Stiffener.PI",
+    "F.Stiffener.FR4",
+    "F.Stiffener.Steel",
+    "B.Stiffener.Steel",
+    "F.Shield",
+    "B.Shield"
+  ]
+}

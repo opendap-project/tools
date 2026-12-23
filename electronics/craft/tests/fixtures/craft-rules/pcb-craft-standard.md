@@ -6,7 +6,7 @@ The craft standard for OpenDAP boards: layout (§3–§8) and, since 2026-10-24,
 - **Date:** 2026-10-25
 - **Applies to:** every OpenDAP board: main boards, faceplates, HATs and their reference designs, and any later device.
 - **Levels:** each rule carries the lowest quality level at which it is mandatory ([RFC 0010](https://github.com/opendap-project/rfcs/blob/main/text/0010-quality-levels.md)): Q0 bench-safe, Q1 prototype, Q2 pre-compliance, Q3 compliant product, Q4 reference. A build passes every rule at or below its target level; the rest is debt, listed, never dropped.
-- **Enforcement:** **DRC**, the rule set [`design-rules/opendap-craft/`](../../design-rules/opendap-craft/); **CHK**, `odapkit craft check` in [tools/hardware](https://github.com/opendap-project/tools/tree/main/hardware) (`tools/pcb-craft-check.py` for boards, `tools/sch-craft-check.py` for schematics and symbol libraries); **ERC**, the project's KiCad ERC with the severities of CRAFT-158, folded into the same report; **Review**, the design review, by a person, against this document.
+- **Enforcement:** **DRC**, the rule set [`design-rules/opendap-craft/`](../../design-rules/opendap-craft/); **CHK**, `odapkit craft check` in [tools/electronics](https://github.com/opendap-project/tools/tree/main/electronics) (`tools/pcb-craft-check.py` for boards, `tools/sch-craft-check.py` for schematics and symbol libraries); **ERC**, the project's KiCad ERC with the severities of CRAFT-158, folded into the same report; **Review**, the design review, by a person, against this document.
 
 ## Contents
 
@@ -23,6 +23,7 @@ The craft standard for OpenDAP boards: layout (§3–§8) and, since 2026-10-24,
 11. [Enforcement summary](#11-enforcement-summary)
 12. [Open items](#12-open-items)
 13. [Sources](#13-sources)
+14. [Flex circuits](#14-flex-circuits)
 
 ## 1. Why
 
@@ -410,3 +411,51 @@ Pages fetched on 2026-10-24 unless stated.
 | IEEE-315 | IEEE 315-1975 (graphic symbols, including reference designation letters) and ASME Y14.44 (reference designations): not read; summarised at <https://en.wikipedia.org/wiki/Reference_designator> |
 | IEC-60617 | IEC 60617, graphical symbols for diagrams: not read; KLC S4.1 cites it for the 100 mil grid |
 | BENCH | Published KiCad designs measured for this standard, each at a recorded commit: MNT Reform and Pocket Reform, Great Scott Gadgets Cynthion and HackRF, Glasgow, Antmicro, the Compute Module 4 IO board, Olimex, the Framework mainboard, and the KiCad and SparkFun libraries |
+| RFC-0023 | [RFC 0023](https://github.com/opendap-project/rfcs/blob/main/text/0023-flex-circuits-in-the-hardware-harness.md), flex circuits in the hardware harness (accepted 2026-12-22) |
+| JLC-FLEX | Second flex fab's published flex figures, recorded in [`design-rules/jlcpcb-capabilities.md`](../../design-rules/jlcpcb-capabilities.md) (fetched 2026-12-22) |
+| HRS-FH35C | Hirose FH35C Series catalog, edition 2013.11 (Aug. 1, 2019 stamp): p. 5 recommended FPC dimensions, p. 12 reinforcing board: <https://www.hirose.com/en/product/series/FH35C> |
+| HRS-FH12 | Hirose FH12 Series catalog (Jan. 1, 2021 stamp): p. 10 recommended FPC dimensions and stiffener: <https://www.hirose.com/en/product/series/FH12> |
+| IPC-2223 | IPC-2223E (2020), sectional design standard for flexible and rigid-flexible printed boards: only the table of contents was read (clause and figure titles); no value of it is used |
+
+## 14. Flex circuits
+
+A flexible printed circuit or a rigid-flex board follows §3 to §13 and this section ([RFC 0023](https://github.com/opendap-project/rfcs/blob/main/text/0023-flex-circuits-in-the-hardware-harness.md)). It says so in its `<project>.craft.toml` (`process = "flex"` or `"rigid-flex"`), which turns on the flex checks of `odw craft check` and the flex outputs of the fab package.
+
+**Flex role layers.** KiCad has no stiffener, bend or film layer, so each has a fixed user layer and name, set in Board Setup > Board Editor Layers. The coverlay is drawn on the solder-mask layers (F.Mask, B.Mask).
+
+| Layer | Name | Holds |
+|---|---|---|
+| User.11 | `F.Stiffener.PI` | Polyimide stiffeners on the top side: closed shapes, each with its thickness as text inside it (`t=0.05`) |
+| User.12 | `B.Stiffener.PI` | Polyimide stiffeners on the bottom side |
+| User.13 | `F.Stiffener.FR4` | FR-4 stiffeners, top |
+| User.14 | `B.Stiffener.FR4` | FR-4 stiffeners, bottom |
+| User.15 | `F.Stiffener.Steel` | Stainless-steel stiffeners, top |
+| User.16 | `B.Stiffener.Steel` | Stainless-steel stiffeners, bottom |
+| User.17 | `Bend.Lines` | Bend lines, each inside its bend zone |
+| User.18 | `F.Shield` | EMI shielding film, top |
+| User.19 | `B.Shield` | EMI shielding film, bottom |
+
+**Bend zones** are rule areas named `BEND<n>_R<inside radius in mm>_A<angle in degrees>_<S|D>` (`S` static, folded at assembly; `D` dynamic, moving in use), for example `BEND1_R1.7_A180_S`. **FPC tails** come from the libs `fpc-tail` footprint library, generated from the connector catalogues: fingers, outline, coverlay opening, stiffener with its `Stiffener_t` field, and the back-copper keep-out where the catalogue asks for one.
+
+**Craft configuration keys for flex:** `thickness_mm` (the flex in its bend zones, CRAFT-206), `coverlay_expansion_mm` (the fab's coverlay opening per side, CRAFT-208; not published by the prototype fab, so it is asked and recorded), `coverlay_bridge_mm` (overrides the prototype fab's 8 mil).
+
+<!-- >>> odapkit craft rules §14: rendered from toolkit-hardware tools/craft/rules.toml; edit it, not this table -->
+
+| ID | Level | Rule | Value | Why | Source | Enforcement |
+|---|---|---|---|---|---|---|
+| CRAFT-200 | Q1 | A flex or rigid-flex board says so: `process` in its `<project>.craft.toml`. A board that draws on a flex role layer (§14 table) while its process is `rigid` fails. | `process`: `rigid` (default), `flex` or `rigid-flex` | The flex rules, the fab package's flex outputs and the visual outputs switch on it | [RFC-0023] §1 | CHK |
+| CRAFT-201 | Q1 | Flex role layers fixed: the stiffeners, bend lines and shield film on the user layers of the §14 table, each named as the table names it in Board Setup. | User.11=F.Stiffener.PI, User.12=B.Stiffener.PI, User.13=F.Stiffener.FR4, User.14=B.Stiffener.FR4, User.15=F.Stiffener.Steel, User.16=B.Stiffener.Steel, User.17=Bend.Lines, User.18=F.Shield, User.19=B.Shield | One table every tool reads; KiCad has no native stiffener, bend or film layer | [RFC-0023] §1 | CHK |
+| CRAFT-202 | Q1 | Each stiffener is a closed shape on its layer with its thickness as text inside it, `t=<mm>`; a footprint's stiffener reads its `Stiffener_t` field. | Closed shape; `t=` in mm | The fab draws and laminates from the Gerber; the thickness sets the connector's mating thickness | [RFC-0023] §1; [HRS-FH35C] p. 5; [HRS-FH12] p. 10 | CHK |
+| CRAFT-203 | Q1 | Parts only on stiffened areas: every footprint with pads (an FPC tail excepted) has its courtyard inside a stiffener shape, on either side. | Courtyard inside a stiffener | Solder joints on a bending area crack; a connector on an FPC needs a reinforcing board | [HRS-FH35C] p. 12; [JLC-FLEX] | CHK |
+| CRAFT-204 | Q1 | Bend zones are rule areas named `BEND<n>_R<inside radius mm>_A<angle deg>_S` (static) or `..._D` (dynamic); every bend line on `Bend.Lines` lies inside one. | For example `BEND1_R1.7_A180_S` | The radius, angle and type are what the bend drawing and the checks read; KiCad rule areas carry only a name | [RFC-0023] §1 | CHK |
+| CRAFT-205 | Q1 | Nothing that stiffens or concentrates strain in a bend zone or within the margin around it: no pad, via, courtyard or stiffener; a net's tracks keep one width there. | Margin 1.0 mm | Vias, pads and width changes crack under bending; the margin is the OpenDAP flexes' value (FFX-32, HFC-26), **UNVERIFIED** against IPC-2223 | [JLC-FLEX] (no vias or pads in the bend); [IPC-2223] 5.2.3 (title only) | CHK |
+| CRAFT-206 | Q1 | Inside bend radius at least the ratio times the flex thickness in the zone (`thickness_mm` in the craft configuration): the stricter of the two published fab figures. | One copper layer 6 ×; two or more 10 ×; dynamic 15 × | Copper fatigue; 6 × and 10 × are the higher of the prototype fab's and the second fab's minimums, 15 × the upper end of both dynamic figures | [RES] (flex: 3–6, 7–10, 10–15 ×); [JLC-FLEX] (≥ 6 ×, ≥ 10 ×, dynamic 10–15 ×) | CHK |
+| CRAFT-207 | Q2 | Tracks cross a bend line at right angles. | 90° ± 5° | An oblique track bends over a longer, twisted length; the tolerance is OpenDAP's choice | [IPC-2223] Figure 5-8 (title only) | CHK |
+| CRAFT-208 | Q1 | Coverlay drawn on the solder-mask layers. Board Setup: minimum web at least the fab's coverlay bridge (narrower webs merge into one opening per row) and mask expansion equal to the fab's coverlay expansion, `coverlay_expansion_mm` in the craft configuration. | Web ≥ 8 mil (0.2032 mm) at the prototype fab (`coverlay_bridge_mm` overrides); expansion from the fab | KiCad has no coverlay layer; a web below the fab's bridge is removed at fab, so the design states the merged opening | [RES] (coverlay bridge 8 mil); [JLC-FLEX] | CHK |
+| CRAFT-209 | Q1 | A tail that mates a connector uses the connector's footprint from the libs `fpc-tail` library: fingers, outline, coverlay opening, stiffener and back-copper keep-out from the catalogue. | `fpc-tail:FPC-Tail_<maker>_<series>` | Transcribed tails drift from the catalogue; the generated one cites each dimension | [HRS-FH35C] p. 5; [HRS-FH12] p. 10 | Review |
+| CRAFT-210 | Q2 | Teardrops on every pad and via junction of a flex. | KiCad teardrops on | Strain concentrates where a track meets a land | [IPC-2223] 9.1.9 (title only) | Review |
+| CRAFT-211 | Q2 | No track over another on adjacent layers through a bend (no I-beaming): stagger them. | — | Stacked conductors stiffen the bend and fatigue first | [IPC-2223] Figure 5-16 (title only) | Review |
+| CRAFT-212 | Q1 | The fabrication notes of a flex name its base material, adhesive or adhesiveless build, coverlay, each stiffener and the thickness at each connector tail. | Terms present: polyimide, adhesive, coverlay, stiffener, thickness | A flex order cannot be quoted or built without them | [RFC-0023] §4 | CHK |
+| CRAFT-213 | Q2 | Inside corners of a flex outline radiused; a slit ends in a drilled tear stop. | Values **UNVERIFIED** | Polyimide tears from a sharp inside corner | [IPC-2223] 5.2.1, Figures 5-3, 5-5 (titles only) | Review |
+
+<!-- <<< odapkit craft rules -->

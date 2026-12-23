@@ -183,5 +183,35 @@ class FabPackageChecks(KicadCheck):
         self.assertNotIn("nothing written", r.stdout)
 
 
+class FabPackageFlex(FabPackageChecks):
+    """Flex mode: a project whose craft configuration says process = "flex" adds pcb/flexfab.py's fab gate."""
+
+    FIX = os.path.join(ROOT, "pcb", "craft", "tests", "fixtures")
+
+    def flex_project(self, name, fixture):
+        for ext in (".kicad_pcb", ".craft.toml"):
+            shutil.copy(os.path.join(self.FIX, fixture + ext), os.path.join(self.proj, name + ext))
+        for ext in (".kicad_pro", ".kicad_sch"):
+            open(os.path.join(self.proj, name + ext), "w").close()
+
+    def test_flex_gate_passes(self):
+        self.flex_project("flexok", "flex-good")
+        r = self.run_fab("flexok.kicad_pro", "--check")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("Flex fab gate", r.stdout)
+
+    def test_flex_gate_fails_with_the_items(self):
+        self.flex_project("flexno", "flex-bad")
+        r = self.run_fab("flexno.kicad_pro", "--check")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("ask the fab", r.stderr)
+        self.assertIn("CRAFT-201", r.stderr)
+        self.assertNotIn("nothing written", r.stdout)
+
+    def test_rigid_project_has_no_flex_gate(self):
+        r = self.run_fab("good.kicad_pro", "--check")
+        self.assertNotIn("Flex fab gate", r.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

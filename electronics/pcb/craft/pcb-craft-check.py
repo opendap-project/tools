@@ -22,6 +22,7 @@ Configuration, optional, next to the board as <project>.craft.toml (or --config)
     version = 1
     target = "Q1"                 # the level this build targets (default Q1)
     oshwa_uid = "XX000000"        # only once OSHWA has certified the board (CRAFT-23)
+    process = "flex"              # rigid (default), flex or rigid-flex: the flex checks of §14 (flexcheck.py)
 
     [[symmetry]]                  # CRAFT-34, one table per mirrored pair of blocks
     name = "Headphone amplifier L/R"
@@ -48,6 +49,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # this check's m
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "craft"))  # craftrules
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "core", "kicad"))  # core/kicad: the S-expression model (HL-71)
 import craftrules  # noqa: E402  (tools/craft: the rules as data, tools/craft/rules.toml)
+import docscheck  # noqa: E402  (the documentation layers: CRAFT-60 to CRAFT-62, CRAFT-71)
+import flexcheck  # noqa: E402  (the flex checks, §14, when the configuration's process is not rigid)
 import pcbmodel  # noqa: E402  (tools/craft: the board model and its helpers)
 import pcbreport  # noqa: E402  (tools/craft: the DRC fold, the configuration and the report)
 import pin1  # noqa: E402  (tools/craft: the CRAFT-13 geometry, "next to pin 1")
@@ -75,7 +78,7 @@ for _m in (pcbmodel, pcbreport):
     _m.bind(globals())
 from pcbmodel import (Board, Check, Quiet, _groups, _silk_points, angle_ok, bbox_mm, body_box,  # noqa: E402
                       electrical, is_on_bottom, norm_deg, point_box_dist, prefix, seg_point_dist, shown,
-                      silk_layers, stackup_colours, to_mm)
+                      silk_layers, to_mm)
 from pcbreport import fold_drc, load_config, order, render  # noqa: E402
 
 # ---------------------------------------------------------------- checks
@@ -403,35 +406,6 @@ def check_zones(b, out):
     out += [c49, c50]
 
 
-def check_docs(b, out):
-    c60 = Check("CRAFT-60", "Q2", "Fabrication notes on the board's documentation layers")
-    c61 = Check("CRAFT-61", "Q2", "Stackup table on the board's documentation layers")
-    c62 = Check("CRAFT-62", "Q2", "Board dimensions on User.Drawings")
-    c71 = Check("CRAFT-71", "Q2", "Mask and silk colours recorded in the stackup, both sides alike")
-    user = (pcbnew.Cmts_User, pcbnew.Dwgs_User)
-    notes = [d for d in b.board.GetDrawings() if d.GetClass() in ("PCB_TEXT", "PCB_TEXTBOX")
-             and d.GetLayer() in user and re.search(r"fabrication notes|fab notes", shown(d), re.I)]
-    if not notes:
-        c60.fail("no text titled 'Fabrication notes' on User.Comments or User.Drawings")
-    tables = [g for g in b.board.Groups() if "stackup" in g.GetName().lower()]
-    tables += [d for d in b.board.GetDrawings() if d.GetClass() == "PCB_TABLE" and d.GetLayer() in user]
-    if not tables:
-        c61.fail("no stackup table (Place > Add Stackup Table) on a User layer")
-    dims = [d for d in b.board.GetDrawings() if d.GetClass().startswith("PCB_DIM_") and d.GetLayer() == pcbnew.Dwgs_User]
-    if len(dims) < 2:
-        c62.fail(f"{len(dims)} dimension(s) on User.Drawings, need at least 2 (outline width and height)")
-    colours = stackup_colours(b.raw)
-    for pair in (("F.Mask", "B.Mask"), ("F.SilkS", "B.SilkS")):
-        got = [colours.get(layer) for layer in pair]
-        if not all(got):
-            c71.fail(f"no colour recorded for {', '.join(l for l, g in zip(pair, got) if not g)} in the stackup")
-        elif got[0] != got[1]:
-            c71.fail(f"{pair[0]} {got[0]} and {pair[1]} {got[1]} differ")
-    if colours:
-        c71.info.append(", ".join(f"{k} {v}" for k, v in sorted(colours.items())))
-    out += [c60, c61, c62, c71]
-
-
 def main(argv):
     args = list(argv)
     if not args or args[0] in ("-h", "--help"):
@@ -492,7 +466,8 @@ def main(argv):
         check_mounting(b, results)
         check_copper(b, results)
         check_zones(b, results)
-        check_docs(b, results)
+        docscheck.check_docs(b, results)
+        flexcheck.check(b, cfg, results, flexcheck.notes_text(b.board))
     if not no_drc:
         fold_drc(path, results)
 

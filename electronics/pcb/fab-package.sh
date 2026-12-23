@@ -6,6 +6,10 @@
 # --check runs only the checks the package needs (the project's files, ERC and DRC) and writes
 # nothing. --json prints opendap.fab-package/v1 (name, revision, out, files) on stdout and the
 # progress on stderr. ERC and DRC run through ../hooks/kicad-check.sh, the kicad-erc and kicad-drc hooks' engine.
+# Flex mode (RFC 0023 §4): when <project>.craft.toml says process = "flex" or "rigid-flex", the checks add
+# pcb/flexfab.py's fab gate (role layers named, bend areas named, fab notes, the fab's coverlay expansion) and
+# the package adds a Gerber per flex role layer in use (stiffeners, bend lines, shield film), the flex drawing
+# (outline, dimensions, stiffeners and bend lines) and the flex fabrication table (layers, stiffeners, bends).
 # Example: fab-package.sh hardware/board.kicad_pro --check
 # Exit status: 0 package written (or checks pass), 1 a check or an export failed, 2 usage error.
 set -eu
@@ -16,7 +20,7 @@ usage() {
 pro=""; out=""; skip=0; check=0; json=0
 while [ $# -gt 0 ]; do
   case "$1" in
-    -h|--help) sed -n '2,13s/^# \{0,1\}//p' "$0"; exit 0;;
+    -h|--help) sed -n '2,17s/^# \{0,1\}//p' "$0"; exit 0;;
     --out) [ $# -ge 2 ] || usage "--out needs a DIR"; out="$2"; shift 2;;
     --skip-checks) skip=1; shift;;
     --check) check=1; shift;;
@@ -41,12 +45,27 @@ kicad_cli="${KICAD_CLI:-/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli}"
 kicad_py="${KICAD_PYTHON:-/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3}"
 [ -x "$kicad_cli" ] || kicad_cli="$(command -v kicad-cli)"
 rev="$(git -C "$dir" describe --tags --always --dirty 2>/dev/null || echo untracked)"
+py3="${ODAPKIT_PYTHON3:-python3}"
+flexfab="$here/pcb/flexfab.py"
+flex=0
+if [ -f "$dir/$name.craft.toml" ] && grep -Eq '^[[:space:]]*process[[:space:]]*=[[:space:]]*"(flex|rigid-flex)"' "$dir/$name.craft.toml"; then
+  flex=1
+fi
+flex_check() {
+  [ "$flex" = 1 ] || return 0
+  echo "== Flex fab gate (RFC 0023)"
+  "$py3" -P "$flexfab" "$pcb" --table >/dev/null 2>&1 && return 0
+  "$py3" -P "$flexfab" "$pcb" --errors | sed 's/^/  /' >&2
+  echo "fab-package.sh: the flex fab gate failed; see the items above (odw craft check runs the full flex checks)" >&2
+  exit 1
+}
 
 if [ "$check" -eq 1 ]; then
   [ -f "$pcb" ] && [ -f "$sch" ] || { echo "fab-package.sh: $name needs $name.kicad_pcb and $name.kicad_sch" >&2; exit 1; }
   echo "== ERC / DRC"
   "$kicad_check" erc "$sch"
   "$kicad_check" drc "$pcb"
+  flex_check
   echo "== Checks pass: $name ($rev); nothing written"
   exit 0
 fi
@@ -54,6 +73,7 @@ if [ $skip -eq 0 ]; then
   echo "== ERC / DRC"
   "$kicad_check" erc "$sch"
   "$kicad_check" drc "$pcb"
+  flex_check
 else
   rev="$rev-UNCHECKED"
   echo "WARNING: ERC/DRC skipped; the package is marked UNCHECKED." >&2
@@ -65,6 +85,23 @@ log="$out/kicad-cli.log"
 echo "== Gerbers and drill"
 "$kicad_cli" pcb export gerbers --output "$out/gerbers/" "$pcb" >>"$log" 2>&1
 "$kicad_cli" pcb export drill --output "$out/gerbers/" --format excellon --excellon-units mm --generate-map --map-format pdf "$pcb" >>"$log" 2>&1
+if [ "$flex" = 1 ]; then
+  echo "== Flex layers, drawing and table"
+  roles="$("$py3" -P "$flexfab" "$pcb" --layers | paste -sd, -)"
+  if [ -n "$roles" ]; then
+    # One Gerber per role layer, named after the layer (<name>-B_Stiffener_PI.gbr); a separate folder keeps the
+    # main export's job file whole.
+    "$kicad_cli" pcb export gerbers --layers "$roles" --output "$out/flex-layers/" "$pcb" >>"$log" 2>&1
+    mv "$out/flex-layers/"*.gbr "$out/gerbers/" && rm -rf "$out/flex-layers"
+    roles=",$roles"
+  fi
+  # An enabled role layer with nothing on it would reach the fab as an empty Gerber: leave it out.
+  for empty in $("$py3" -P "$flexfab" "$pcb" --empty-roles | tr . _); do
+    rm -f "$out/gerbers/$name-$empty.gbr"
+  done
+  "$kicad_cli" pcb export pdf --layers "Edge.Cuts,User.Drawings$roles" --include-border-title --scale 0 --mode-single --output "$out/$name-flex-drawing.pdf" "$pcb" >>"$log" 2>&1
+  "$py3" -P "$flexfab" "$pcb" --table > "$out/$name-flex-table.txt" || true
+fi
 (cd "$out/gerbers" && zip -q -r "../$name-gerbers.zip" .)
 echo "== Pick and place"
 "$kicad_cli" pcb export pos --format csv --units mm --side both --exclude-dnp --output "$out/$name-pos.csv" "$pcb" >>"$log" 2>&1

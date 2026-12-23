@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/opendap-project/tools/blob/main/schemas/flex-fab.schema.json",
+  "title": "opendap.flex-fab/v1: what a flex board's fab package carries (RFC 0023 §4)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "board", "process", "layers", "empty_roles", "bends", "stiffeners", "errors"],
+  "properties": {
+    "schema": {"const": "opendap.flex-fab/v1"},
+    "board": {"type": "string", "pattern": "\\.kicad_pcb$"},
+    "process": {"enum": ["rigid", "flex", "rigid-flex"]},
+    "layers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "role", "items"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^User\\.[0-9]+$"},
+          "name": {"type": "string", "minLength": 1},
+          "role": {"type": "string", "minLength": 1},
+          "items": {"type": "integer", "minimum": 1}
+        }
+      }
+    },
+    "empty_roles": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "bends": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "radius_mm", "angle_deg", "type"],
+        "properties": {
+          "name": {"type": "string", "pattern": "^BEND[0-9]+_R[0-9.]+_A[0-9.]+_[SD]$"},
+          "radius_mm": {"type": "number", "exclusiveMinimum": 0},
+          "angle_deg": {"type": "number", "exclusiveMinimum": 0},
+          "type": {"enum": ["static", "dynamic"]}
+        }
+      }
+    },
+    "stiffeners": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["layer", "thickness_mm"],
+        "properties": {
+          "layer": {"type": "string", "pattern": "^[FB]\\.Stiffener\\.[A-Za-z0-9]+$"},
+          "thickness_mm": {"type": "array", "items": {"type": "string", "pattern": "^[0-9.]+$"}}
+        }
+      }
+    },
+    "errors": {"type": "array", "items": {"type": "string", "minLength": 1}}
+  }
+}

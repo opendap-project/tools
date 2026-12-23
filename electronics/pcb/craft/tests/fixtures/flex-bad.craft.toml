@@ -1,0 +1,4 @@
+version = 1
+target = "Q2"
+process = "flex"
+thickness_mm = 0.168

@@ -31,8 +31,8 @@ SCRIPTS = {"pcb-craft-check": os.path.join(ROOT, "pcb", "craft", "pcb-craft-chec
            "sch-craft-check": os.path.join(ROOT, "schematic", "craft", "sch-craft-check.py")}
 SPEC = os.path.join(HERE, "fixtures", "craft-rules", "pcb-craft-standard.md")
 TOOL = os.path.join(ROOT, "bin", "odw-craft")
-# sha256 of kicad/docs/specs/pcb-craft-standard.md at libs v0.3.5 (d578961)
-SPEC_SHA256 = "cacec20514c4b46e8e159b2d52490d580cf8f1f3e9eab0737d5d7d6c7ea8ec48"
+# sha256 of kicad/docs/specs/pcb-craft-standard.md at libs v0.3.10
+SPEC_SHA256 = "36d926a90493ee2ff07dcbfcc7854cfa0f5038b638247e20c5744516c0541305"
 
 sys.path.insert(0, os.path.join(ROOT, "craft"))
 sys.path.insert(0, os.path.join(ROOT, "pcb", "craft"))
@@ -93,9 +93,9 @@ class Golden(unittest.TestCase):
         self.assertEqual(digest, SPEC_SHA256)
 
     def test_every_table_is_rendered(self):
-        self.assertEqual(self.rules.sections(), ["3", "4", "5", "6", "7", "8", "9.1", "9.2", "9.3", "9.4", "9.5", "9.6"])
-        self.assertEqual(len(self.rules.rules), 111)
-        self.assertEqual(self.text.count(craftrules.END), 12)
+        self.assertEqual(self.rules.sections(), ["3", "4", "5", "6", "7", "8", "9.1", "9.2", "9.3", "9.4", "9.5", "9.6", "14"])
+        self.assertEqual(len(self.rules.rules), 125)
+        self.assertEqual(self.text.count(craftrules.END), 13)
 
     def test_edited_table_is_caught(self):
         stale = self.text.replace("| CRAFT-08 | Q2 |", "| CRAFT-08 | Q3 |", 1)
