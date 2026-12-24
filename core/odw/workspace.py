@@ -6,7 +6,11 @@ chooses which files a tool reads or writes.
 """
 import os
 import pathlib
+import re
 import subprocess
+
+# A tag or repository name as a consumer may write it: one path component, no traversal, no revision syntax.
+_PLAIN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]*")
 
 
 def _owned(path):
@@ -78,13 +82,17 @@ def pinned_checkout(name, tag, start=None):
     <workspace>/.state/pins/<name>@<tag>, made on first use. A checkout named by ODAP_<NAME>_DIR is the
     caller's choice and must be at the tag itself. Raises clikit.CliError with the command that fixes it."""
     from odw import clikit
+    if not (_PLAIN.fullmatch(name) and _PLAIN.fullmatch(tag)) or ".." in tag:
+        raise clikit.CliError("workspace.pin_invalid", f"{name} {tag!r} is not a plain repository and tag name",
+                              "a pin names a repository and a release tag (letters, digits, . _ + -)",
+                              "write the pin as the tag itself, e.g. libs = \"v0.3.13\"", status=2)
     var = "ODAP_" + name.upper().replace("-", "_") + "_DIR"
     repo = repo_dir(name, start)
     if not repo or not (repo / ".git").exists():
         raise clikit.CliError("workspace.repo_not_found", f"no {name} checkout",
                               f"set {var}, or add {name} to the workspace (its repos.tsv row)",
                               "scripts/bootstrap.sh (workspace root)", status=2)
-    want = _git(repo, "rev-parse", "--verify", "-q", f"refs/tags/{tag}^{{commit}}")
+    want = _git(repo, "rev-parse", "--verify", "-q", "--end-of-options", f"refs/tags/{tag}^{{commit}}")
     if not want:
         raise clikit.CliError("workspace.pin_unknown", f"{name} has no tag {tag}",
                               f"the consumer pins {name} {tag}; this checkout does not know it yet",
@@ -106,9 +114,14 @@ def _pin_worktree(repo, name, tag, want, start):
     state = state_dir(start)
     if not state or (state.exists() and (state.is_symlink() or not _owned(state))):
         return None
-    path = state / "pins" / f"{name}@{tag}"
+    pins = state / "pins"
+    path = pins / f"{name}@{tag}"
+    if pins.is_symlink() or path.parent != pins:
+        return None
     if not path.exists():
-        path.parent.mkdir(parents=True, exist_ok=True)
+        pins.mkdir(parents=True, exist_ok=True)
+        if pins.resolve() != state.resolve() / "pins":
+            return None
         _git(repo, "worktree", "prune")
         _git(repo, "worktree", "add", "--detach", str(path), want)
     if path.is_symlink() or not (path / ".git").exists():

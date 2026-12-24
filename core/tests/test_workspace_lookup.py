@@ -110,3 +110,13 @@ def test_no_pinned_worktree_through_a_linked_state_folder(tmp_path):
     assert e.value.code == "workspace.pin_mismatch"
     assert not any((tmp_path / "elsewhere").iterdir())
 
+
+
+@pytest.mark.parametrize("tag", ["../../x", "v1/../../x", "-x", "v1..v2", "v1^", ""])
+def test_a_pin_that_is_not_a_plain_tag_is_refused(tmp_path, tag):
+    ws = ws_with(tmp_path, [("public/libs", "libs")])
+    _repo_at_tags(ws / "public/libs", "v1", "v2")
+    with pytest.raises(clikit.CliError) as e:
+        workspace.pinned_checkout("libs", tag, ws)
+    assert e.value.code == "workspace.pin_invalid"
+    assert not (ws / ".state").exists()
