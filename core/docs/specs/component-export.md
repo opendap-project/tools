@@ -56,6 +56,21 @@ files:
     domain: electronics
 ```
 
+## `component.toml`: what a component consumes
+
+A component pins the releases it consumes in `component.toml` at its root (the folder that holds its `export/`; in a repository that merged several components, each component's folder). Its `[consumes]` table holds one key per consumed repository, named as in the workspace's `repos.tsv`, and the tag that component reads (rule 2):
+
+```toml
+[consumes]
+libs = "v0.3.13"
+```
+
+- **Read** with `odw.workspace.consumed(component_toml)`, which returns `{repository: tag}` (empty without the file or the table).
+- **Enforced** with `odw.workspace.pinned_checkout(repository, tag)`: the workspace's one checkout of that repository (`ODAP_<REPOSITORY>_DIR`, else its `repos.tsv` row inside the workspace) must be at the tag; otherwise the tool stops with `workspace.repo_not_found`, `workspace.pin_unknown` or `workspace.pin_mismatch` and the command that fixes it. No copy and no submodule of the consumed repository is kept in the component.
+- **libs** (the KiCad libraries and rule sets) is reached from KiCad through the path variable `${ODAP_LIBS_DIR}` (library tables, 3D models, `${ODAP_LIBS_DIR}/...` rule sources of `odw dru`). The electronics tools set it from the pin before KiCad runs (`electronics/pcb/consumes.py`: `odw dru`, the `kicad-erc` and `kicad-drc` hooks, the fab package).
+
+`component.toml` is the consumer's record; `component.yaml` stays the producer's description of its export.
+
 ### Open points
 
 The contract is silent on the following, so the schema leaves them out or open:
@@ -63,7 +78,6 @@ The contract is silent on the following, so the schema leaves them out or open:
 - **Units and frame of the mass properties.** The schema uses grams and millimetres (`mechanical/freecad_export.py` reports millimetres) and the coordinate frame of the exported STEP. To confirm, together with where the frame's origin is defined.
 - **Body and envelope.** Mechanics exports a single-body STEP plus a simplified envelope; nothing in a file entry tells them apart yet (likewise the Blender collection and the glTF, or the per-channel Touchstone files).
 - **Formats of `name`, `version` and interface identifiers.** Whether `name` is the repository name, the tag format (for example `v0.1.0`), and how an interface is named (by the repository that defines it, for example `hat-standard`) and versioned.
-- **What a component consumes.** Rule 2 pins every consumed export to a tag, but the contract does not say whether `component.yaml` lists the exports it consumes.
 - **Integrity.** No checksums of exported files: rule 4 commits them with the tag, so git already pins their content.
 - **Schema version.** `component.yaml` carries no schema version; one is needed before the first incompatible change.
 - **Firmware and software** exports (binaries, crates, packages, overlays) may live outside `export/` (registries, package archives); how they are referenced is not defined.
