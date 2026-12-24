@@ -70,11 +70,43 @@ def test_a_pinned_checkout_must_be_at_its_tag(tmp_path):
     _repo_at_tags(ws / "public/libs", "v0.3.12", "v0.3.13")
     assert workspace.pinned_checkout("libs", "v0.3.13", ws) == ws / "public/libs"
     with pytest.raises(clikit.CliError) as e:
-        workspace.pinned_checkout("libs", "v0.3.12", ws)
-    assert e.value.code == "workspace.pin_mismatch" and "checkout v0.3.12" in e.value.fix
-    with pytest.raises(clikit.CliError) as e:
         workspace.pinned_checkout("libs", "v9.9.9", ws)
     assert e.value.code == "workspace.pin_unknown" and "fetch --tags" in e.value.fix
     with pytest.raises(clikit.CliError) as e:
         workspace.pinned_checkout("hats", "v1", ws)
     assert e.value.code == "workspace.repo_not_found"
+
+
+def test_a_checkout_past_the_tag_is_read_through_a_pinned_worktree(tmp_path):
+    ws = ws_with(tmp_path, [("public/libs", "libs")])
+    _repo_at_tags(ws / "public/libs", "v0.3.12", "v0.3.13")
+    got = workspace.pinned_checkout("libs", "v0.3.12", ws)
+    assert got == ws / ".state/pins/libs@v0.3.12"
+    head = lambda p: subprocess.run(["git", "-C", str(p), "rev-parse", "HEAD"], capture_output=True, text=True).stdout
+    tag = subprocess.run(["git", "-C", str(ws / "public/libs"), "rev-parse", "v0.3.12^{commit}"],
+                         capture_output=True, text=True).stdout
+    assert head(got) == tag and head(ws / "public/libs") != tag   # the working copy is left where it was
+    assert workspace.pinned_checkout("libs", "v0.3.12", ws) == got  # made once, then reused
+
+
+def test_a_checkout_the_caller_names_must_be_at_the_tag(tmp_path, monkeypatch):
+    ws = ws_with(tmp_path, [])
+    _repo_at_tags(tmp_path / "libs", "v0.3.12", "v0.3.13")
+    monkeypatch.setenv("ODAP_LIBS_DIR", str(tmp_path / "libs"))
+    with pytest.raises(clikit.CliError) as e:
+        workspace.pinned_checkout("libs", "v0.3.12", ws)
+    assert e.value.code == "workspace.pin_mismatch" and "checkout v0.3.12" in e.value.fix
+    assert not (ws / ".state").exists()
+
+
+def test_no_pinned_worktree_through_a_linked_state_folder(tmp_path):
+    (tmp_path / "ws").mkdir()
+    ws = ws_with(tmp_path / "ws", [("public/libs", "libs")])
+    _repo_at_tags(ws / "public/libs", "v0.3.12", "v0.3.13")
+    (tmp_path / "elsewhere").mkdir()
+    (ws / ".state").symlink_to(tmp_path / "elsewhere")
+    with pytest.raises(clikit.CliError) as e:
+        workspace.pinned_checkout("libs", "v0.3.12", ws)
+    assert e.value.code == "workspace.pin_mismatch"
+    assert not any((tmp_path / "elsewhere").iterdir())
+

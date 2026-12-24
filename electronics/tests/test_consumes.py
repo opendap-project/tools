@@ -76,11 +76,22 @@ class Workspace(unittest.TestCase):
         self.assertEqual((r.returncode, r.stdout), (0, ""))
         self.assertNotIn("ODAP_LIBS_DIR", consumes.kicad_env(self.proj, {}))
 
-    def test_checkout_off_the_tag_fails_with_the_fix(self):
+    def test_a_checkout_past_the_tag_reads_the_tag_from_a_pinned_worktree(self):
         open(os.path.join(self.libs, "b.txt"), "w").close()
         git(self.libs, "add", "b.txt")
         git(self.libs, "commit", "-q", "-m", "two")
         r = self.run_tool("libs-dir", self.proj)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        pinned = r.stdout.strip()
+        self.assertEqual(os.path.realpath(pinned), os.path.realpath(os.path.join(self.ws, ".state", "pins", "libs@v1")))
+        self.assertFalse(os.path.exists(os.path.join(pinned, "b.txt")))
+        self.assertTrue(os.path.exists(os.path.join(self.libs, "b.txt")))
+
+    def test_a_named_checkout_off_the_tag_fails_with_the_fix(self):
+        open(os.path.join(self.libs, "b.txt"), "w").close()
+        git(self.libs, "add", "b.txt")
+        git(self.libs, "commit", "-q", "-m", "two")
+        r = self.run_tool("libs-dir", self.proj, env={"ODAP_LIBS_DIR": self.libs})
         self.assertEqual(r.returncode, 1)
         self.assertIn("error workspace.pin_mismatch", r.stderr)
         self.assertIn("checkout v1", r.stderr)

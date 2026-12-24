@@ -8,8 +8,8 @@ A component (a folder with a component.toml) pins the libs release it consumes:
 
 Its KiCad projects reach libs through the path variable ${ODAP_LIBS_DIR} (library tables, 3D models) and its
 rule manifests through `${ODAP_LIBS_DIR}/...` sources (odw dru compose). The workspace's one libs checkout is that
-directory: ODAP_LIBS_DIR when set, else the libs row of repos.tsv, and it must be at the pinned tag
-(odw.workspace.pinned_checkout). The electronics wrappers (odw dru, the kicad-erc and kicad-drc hooks,
+directory (odw.workspace.pinned_checkout): ODAP_LIBS_DIR when set, which must be at the pinned tag; else the libs
+row of repos.tsv, read at the tag through <workspace>/.state/pins/libs@<tag> when that working copy has moved on. The electronics wrappers (odw dru, the kicad-erc and kicad-drc hooks,
 fab-package.sh) set ODAP_LIBS_DIR from here before KiCad runs.
 
 Usage:

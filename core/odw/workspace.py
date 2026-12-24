@@ -71,11 +71,15 @@ def _git(repo, *args):
 
 
 def pinned_checkout(name, tag, start=None):
-    """Repository `name`'s checkout (repo_dir), required to be at `tag`: the one copy in the workspace a
-    consumer reads (D-LIBS-PIN). Raises clikit.CliError with the command that fixes it."""
+    """Repository `name` at `tag`: the one copy of it in the workspace that a consumer reads (D-LIBS-PIN).
+
+    The repository's checkout (repo_dir) when it is at the tag. A checkout from repos.tsv that has moved on (the
+    maintainers' working copy, usually on main) is not changed: the tag is read from a detached worktree of it,
+    <workspace>/.state/pins/<name>@<tag>, made on first use. A checkout named by ODAP_<NAME>_DIR is the
+    caller's choice and must be at the tag itself. Raises clikit.CliError with the command that fixes it."""
     from odw import clikit
-    repo = repo_dir(name, start)
     var = "ODAP_" + name.upper().replace("-", "_") + "_DIR"
+    repo = repo_dir(name, start)
     if not repo or not (repo / ".git").exists():
         raise clikit.CliError("workspace.repo_not_found", f"no {name} checkout",
                               f"set {var}, or add {name} to the workspace (its repos.tsv row)",
@@ -85,10 +89,28 @@ def pinned_checkout(name, tag, start=None):
         raise clikit.CliError("workspace.pin_unknown", f"{name} has no tag {tag}",
                               f"the consumer pins {name} {tag}; this checkout does not know it yet",
                               f"git -C {repo} fetch --tags", status=2)
-    have = _git(repo, "rev-parse", "HEAD")
-    if have != want:
-        at = _git(repo, "describe", "--tags", "--always", "HEAD") or have
-        raise clikit.CliError("workspace.pin_mismatch", f"{name} is at {at}, the consumer pins {tag}",
-                              f"the consumer reads {name} at the tag it records",
-                              f"git -C {repo} checkout {tag}", status=1)
-    return repo
+    if _git(repo, "rev-parse", "HEAD") == want:
+        return repo
+    pin = None if os.environ.get(var) else _pin_worktree(repo, name, tag, want, start)
+    if pin:
+        return pin
+    at = _git(repo, "describe", "--tags", "--always", "HEAD")
+    raise clikit.CliError("workspace.pin_mismatch", f"{name} is at {at}, the consumer pins {tag}",
+                          f"the consumer reads {name} at the tag it records; {var} names a checkout to use as is",
+                          f"git -C {repo} checkout {tag}", status=1)
+
+
+def _pin_worktree(repo, name, tag, want, start):
+    """<workspace>/.state/pins/<name>@<tag>, a detached worktree of `repo` at `want`, made when missing; None when
+    it cannot be made or is not at `want`. .state must be a folder this user owns, not a link."""
+    state = state_dir(start)
+    if not state or (state.exists() and (state.is_symlink() or not _owned(state))):
+        return None
+    path = state / "pins" / f"{name}@{tag}"
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        _git(repo, "worktree", "prune")
+        _git(repo, "worktree", "add", "--detach", str(path), want)
+    if path.is_symlink() or not (path / ".git").exists():
+        return None
+    return path if _git(path, "rev-parse", "HEAD") == want else None
