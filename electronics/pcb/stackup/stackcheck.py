@@ -6,7 +6,7 @@ from __future__ import annotations
 import fnmatch
 import math
 
-from stackmodel import Geometry, StackupError, _er_of_cut, analytic, copper, fs, impedance
+from stackmodel import Geometry, StackupError, _er_of_cut, analytic, build, copper, fs, impedance
 
 
 # ---------------------------------------------------------------- design and check
@@ -197,8 +197,11 @@ def validate():
 # ---------------------------------------------------------------- CLI
 
 def coupling(doc, layers, case):
-    """Broadside coupling of two traces on two layers between the same two planes."""
+    """Coupling of two traces: on one layer, in the class cross-section of that layer (any reference, a
+    microstrip under its mask or coverlay included); on two layers, broadside between the same two planes."""
     la, lb = case["layers"]
+    if la == lb:
+        return _edge_coupling(doc, layers, case)
     i_a, A = copper(layers, la)
     i_b, B = copper(layers, lb)
     i_hi, _ = copper(layers, case["reference"][0])
@@ -227,13 +230,29 @@ def coupling(doc, layers, case):
     for j, x0 in ((i_a, -off / 2), (i_b, off / 2)):
         y0, y1 = pos[j]
         cs.signals.append(fs.Box(x0 - w / 2, x0 + w / 2, y0, y1))
+    return _coupling_result(case, cs, [la, lb], off)
+
+
+def _edge_coupling(doc, layers, case):
+    """Two traces on one layer, `offset_um` centre to centre: the cross-section of a pair of that layer
+    (stackmodel.build: etch, fill, mask or coverlay, references), each trace driven on its own."""
+    off = case.get("offset_um", 0.0)
+    w = case["width_um"]
+    if off <= w:
+        raise StackupError(f"{case['name']}: offset_um must exceed width_um on one layer")
+    cls = {"name": case["name"], "type": "diff", "layer": case["layers"][0], "reference": case["reference"]}
+    cs, _ = build(doc, layers, cls, Geometry(width=w, gap=off - w))
+    return _coupling_result(case, cs, case["layers"], off)
+
+
+def _coupling_result(case, cs, pair, off):
     C, _ = fs.capacitance_matrix(cs, vacuum=False, fine=0.25, coarse=5.0)
     Cv, _ = fs.capacitance_matrix(cs, vacuum=True, fine=0.25, coarse=5.0)
     import numpy as np
     Lm = np.linalg.inv(Cv) / fs.C0 ** 2
     kc = -C[0, 1] / math.sqrt(C[0, 0] * C[1, 1])
     kl = Lm[0, 1] / math.sqrt(Lm[0, 0] * Lm[1, 1])
-    return {"name": case["name"], "layers": [la, lb], "reference": case["reference"],
+    return {"name": case["name"], "layers": pair, "reference": case["reference"],
             "width_um": case["width_um"], "offset_um": off,
             "z_a_ohm": round(math.sqrt(Lm[0, 0] / C[0, 0]), 2), "z_b_ohm": round(math.sqrt(Lm[1, 1] / C[1, 1]), 2),
             "kb_pct": round(100 * (kc + kl) / 4, 2), "kc": round(kc, 4), "kl": round(kl, 4),

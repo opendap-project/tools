@@ -126,7 +126,7 @@ The enumeration is exhaustive within the palette and bounded: per layer count an
 
 A `[[coupling]]` case in a stackup file names two routing layers between the same two reference planes, a trace width and a lateral offset. The solver builds the cross-section with both traces and returns each trace's impedance with the other present and the near-end coefficient Kb = (C<sub>m</sub>/C + L<sub>m</sub>/L) / 4 from the Maxwell capacitance and inductance matrices. A dual stripline is acceptable for a class when Kb at the offset the routing can hold is inside the class's crosstalk budget; full overlap gives the worst case of a parallel run.
 
-The same command checks edge coupling on one layer: `layers = ["L4", "L4"]` puts both traces on L4 at `offset_um` centre to centre (trace width plus spacing), between the references above and below.
+The same command checks edge coupling on one layer: `layers = ["L4", "L4"]` puts both traces on L4 at `offset_um` centre to centre (trace width plus spacing), in the cross-section a pair of that layer gets (§2): the etch, the dielectric pressed around the traces, the mask or pressed coverlay of an outer layer, and one or two references (`reference = ["L2"]` for a microstrip). Each trace is driven on its own, so `z_a_ohm` is the single-ended impedance of a trace beside a quiet neighbour.
 
 ## 7. Plane pairing and the PDN (`odw stackup pdn`)
 

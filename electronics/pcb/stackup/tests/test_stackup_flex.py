@@ -98,6 +98,19 @@ class FlexStackup(unittest.TestCase):
         self.assertFalse(by["GND outer"]["ok"])
         self.assertFalse(d["ok"])
 
+    def test_edge_coupling_of_a_microstrip_under_a_pressed_coverlay(self):
+        """Same-layer coupling with one reference plane (an outer layer): the cross-section is the class's own,
+        coverlay and air included, so each trace reads the single-ended Z of the line and Kb falls with spacing."""
+        cases = "".join(
+            f'\n[[coupling]]\nname = "{n}"\nlayers = ["L1", "L1"]\nreference = ["L2"]\nwidth_um = 85\n'
+            f'offset_um = {o}\n' for n, o in (("near", 385), ("far", 685)))
+        path = self.variant(F2, "[[class]]", cases + "\n[[class]]")
+        out = {o["name"]: o for o in self.run_json("coupling", path)["items"]}
+        self.assertGreater(out["near"]["kb_pct"], out["far"]["kb_pct"])
+        self.assertGreater(out["far"]["kb_pct"], 0)
+        self.assertAlmostEqual(out["near"]["z_a_ohm"], out["near"]["z_b_ohm"], delta=0.2)
+        self.assertTrue(40 < out["far"]["z_a_ohm"] < 80, out["far"])
+
     def test_regions_and_region_only_layers(self):
         d = self.run_json("stack", F4)
         self.assertNotIn("Stiffener", [r["name"] for r in d["layers"]])
