@@ -98,9 +98,10 @@ def args(ws, *extra):
 
 
 def digest(path):
+    """The working trees' files. Not .git/: git rewrites its index when it refreshes file times (racy git)."""
     h = hashlib.sha256()
     for p in sorted(pathlib.Path(path).rglob("*")):
-        if p.is_file():
+        if p.is_file() and ".git" not in p.relative_to(path).parts:
             h.update(str(p).encode() + p.read_bytes())
     return h.hexdigest()
 

@@ -181,16 +181,17 @@ odw rename links --map rename-map.tsv --apply                # rewrite what land
 odw rename links --map rename-map.tsv --apply --find-in engineering --keep 'data/*.result.json'
 ```
 
-It reads the tracked files of the workspace and of every repository `repos.tsv` names, and of those the `repos.tsv` of any overlay cloned two folders down names, and fails two kinds of URL:
+It reads the tracked files of the workspace and of every repository `repos.tsv` names, and of those the `repos.tsv` of any overlay cloned two folders down names, and fails three kinds of URL:
 
 | Result | URL |
 | --- | --- |
 | `rename.old-url:<path>:<line>` | Names a source repository of a cut root (above, Which roots are cut) bare or at `main`, `master` or `HEAD`. The message gives the URL the rename's rule makes of it and, when that path does not exist, says so |
 | `rename.broken-url:<path>:<line>` | At `main`, into a repository of the workspace, at a path that repository does not track (file or folder) |
+| `rename.old-ref:<path>:<line>` | At a tag or commit of an archived source repository (a cut root's source that is not the root itself), or a pre-commit or Cargo pin of one. Archived repositories are deleted at the end of the restructure, so these stop resolving; they are reported, never rewritten |
 
-A tag or commit of an archived repository keeps serving and is never reported, and neither are a pre-commit or Cargo pin (above). History stays as it is: files under `history/`, `archive/`, `plans/`, `journal/` or `runs/` at any depth, and `tests/` (test input); `--keep GLOB` adds more (a repository path, matched at any depth). URLs into repositories that are not in the workspace are not judged.
+History stays as it is: files under `history/`, `archive/`, `plans/`, `journal/` or `runs/` at any depth, and `tests/` (test input); `--keep GLOB` adds more (a repository path, matched at any depth). URLs into repositories that are not in the workspace are not judged.
 
-`--apply` rewrites an old URL only when its new path exists, and writes the files without committing (each repository is committed by its owner). `--find-in REPO` points a URL whose path is gone, in a file of a private repository (`private/…`), to the one tracked file of the same name in REPO, not counting the frozen copies under `history/` and `archive/` or test input (a file moved out of a public repository keeps its name: `<public>/blob/main/a/x.md` → `<private>/blob/main/b/x.md`); with no such file, or more than one, the URL is left. A public file never gets a link into a private repository. The last result, `rename.links`, counts what is left. Exit status: 0 nothing left; 1 old or broken URLs left; 2 on usage (`rename.no-map`).
+`--apply` rewrites an old URL only when its new path exists, and writes the files without committing (each repository is committed by its owner). `--find-in REPO` points a URL whose path is gone, in a file of a private repository (`private/…`), to the one tracked file of the same name in REPO, not counting the frozen copies under `history/` and `archive/` or test input (a file moved out of a public repository keeps its name: `<public>/blob/main/a/x.md` → `<private>/blob/main/b/x.md`); with no such file, or more than one, the URL is left. A public file never gets a link into a private repository. The last result, `rename.links`, counts what is left. Exit status: 0 nothing left; 1 old, broken or old-ref URLs left; 2 on usage (`rename.no-map`).
 
 ## Output
 

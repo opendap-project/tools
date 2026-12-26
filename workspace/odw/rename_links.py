@@ -5,8 +5,9 @@ Usage: odw rename links [--workspace DIR] [--map TSV] [--apply] [--find-in REPO 
 
 Reads the tracked files of every repository of the workspace (the workspace itself, repos.tsv and the repos.tsv of any
 overlay cloned two folders down) and reports, as opendap.check-result/v1, every GitHub URL that still names
-the source repository of a cut root at a movable ref (`rename.old-url`) and every URL at main into a repository of
-the workspace whose path is not tracked there (`rename.broken-url`). --apply rewrites the old URLs whose new
+the source repository of a cut root at a movable ref (`rename.old-url`), every URL or pin at a tag or commit of
+such an archived source (`rename.old-ref`: it stops resolving once the archive is deleted; never rewritten), and
+every URL at main into a repository of the workspace whose path is not tracked there (`rename.broken-url`). --apply rewrites the old URLs whose new
 target exists, with the rename's URL rule, and leaves the rest for a hand; with --find-in, a dead URL of a private
 file goes to the one file of its name in that repository (never in a public file). History stays as it is: files under
 history/, archive/, plans/, journal/ and runs/ (and --keep globs), and tests/ (test input). Exit status: 0 nothing
@@ -93,6 +94,14 @@ def _old(url, sources):
     return True
 
 
+def _archived(url, sources):
+    """The source repository a URL names when that repository is archived (a cut root's source that is not the
+    root itself), else None. Its tags, commits and pins stop resolving once it is deleted (WS-36)."""
+    m = rw.URL.match(url)
+    s = sources.get(m.group(1).removesuffix(".git")) if m else None
+    return s.name if s is not None and s.name != s.root else None
+
+
 def _landings(sources, root):
     return {s.landing for s in sources.values() if s.root == root and s.landing}
 
@@ -132,13 +141,21 @@ def _pinned(line, path):
 
 def _line(line, path, private, c):
     """(new line, problems as (kind, message), URLs rewritten) for one line of a file."""
-    if _pinned(line, path):
-        return line, [], 0
+    if _pinned(line, path):  # it moves with its rev, by hand; an archived repository's pin dies with it
+        return line, [("old-ref", f"{u.group(0)}: a pin of the archived repository {_archived(u.group(0), c.sources)}, "
+                       "which stops resolving when it is deleted: pin the repository it moved into")
+                      for u in rw.URL.finditer(line) if _archived(u.group(0), c.sources)], 0
     olds = [u.group(0) for u in rw.URL.finditer(line)]
     news = [u.group(0) for u in rw.URL.finditer(rw.urls(line, c.sources, None, c.paths_of, path)[0])]
     tos = dict(zip(olds, news)) if len(olds) == len(news) else {}
     problems, done = [], 0
     for url in olds:
+        m = rw.URL.match(url)
+        if m.group(2) and m.group(3) not in rw.MOVABLE_REFS and _archived(url, c.sources):
+            problems.append(("old-ref", f"{url}: pinned to {m.group(3)} of the archived repository "
+                             f"{_archived(url, c.sources)}, which stops resolving when it is deleted: link the "
+                             "file where it lives now, at main"))
+            continue
         if _old(url, c.sources):
             to = tos.get(url, url)
             gone = c.targets.missing(to) or (to == url and "unmapped")
@@ -166,7 +183,7 @@ def scan(ws, m, keep=KEEP, apply=False, find_in=()):
     sources, paths_of = _sources(m, ws, cut)
     targets = Targets(repos)
     c = Context(sources, paths_of, targets, Namesakes(targets, find_in), apply)
-    results, written, counts = [], {}, {"files": 0, "old-url": 0, "broken-url": 0}
+    results, written, counts = [], {}, {"files": 0, "old-url": 0, "broken-url": 0, "old-ref": 0}
     for name, (rel, checkout) in sorted(repos.items(), key=lambda x: x[1][0]):
         for f in sorted(targets.files[name]):
             text = None if kept(f, keep) else rename._read_text(checkout / f)
@@ -184,9 +201,10 @@ def scan(ws, m, keep=KEEP, apply=False, find_in=()):
             if done:
                 (checkout / f).write_text("\n".join(lines))
                 written[where] = done
-    left = counts["old-url"] + counts["broken-url"]
+    left = counts["old-url"] + counts["broken-url"] + counts["old-ref"]
     results.append({"id": "rename.links", "verdict": "fail" if left else "pass", "value": left,
-                    "message": f"{counts['old-url']} old and {counts['broken-url']} broken repository URLs left in "
+                    "message": f"{counts['old-url']} old, {counts['broken-url']} broken and {counts['old-ref']} pinned-archive "
+                               "repository URLs left in "
                                f"{len(repos)} repositories ({counts['files']} files with URLs read; cut: "
                                f"{', '.join(cut)}); {sum(written.values())} URLs rewritten"})
     return results, written

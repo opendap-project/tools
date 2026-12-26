@@ -77,6 +77,10 @@ def run(capsys, ws, *extra):
     return code, (json.loads(out) if out.strip() else None), err
 
 
+def summary(doc):
+    return doc["results"][-1]["message"]
+
+
 def fails(doc, kind):
     return sorted((r["location"]["path"], r["location"]["line"]) for r in doc["results"]
                   if r["verdict"] == "fail" and r["id"].startswith(f"rename.{kind}:"))
@@ -92,17 +96,34 @@ def test_check_reports_old_and_broken_urls_in_live_files(ws, capsys):
     assert fails(doc, "broken-url") == [("private/notebook/README.md", 5)]
 
 
-def test_history_tests_and_pinned_refs_are_never_reported(ws, capsys):
-    _, doc, _ = run(capsys, ws, "--keep", "notes/**")
+def test_history_and_tests_are_never_reported(ws, capsys):
+    _, doc, _ = run(capsys, ws, "--keep", "notes/**", "--keep", ".pre-commit-config.yaml")
     where = {r["location"]["path"] for r in doc["results"] if "location" in r}
-    assert where == {"private/notebook/README.md"}  # plans/, journal/, tests/ and the --keep glob stay
-    lines = {r["location"]["line"] for r in doc["results"] if "location" in r}
-    assert 2 not in lines  # tags and commits of an archived repository keep serving
+    assert where == {"private/notebook/README.md"}  # plans/, journal/, tests/ and the --keep globs stay
+
+
+def test_tags_commits_and_pins_of_an_archived_repository_are_old_refs(ws, capsys):
+    code, doc, _ = run(capsys, ws)
+    assert code == 1
+    assert fails(doc, "old-ref") == [("private/notebook/.pre-commit-config.yaml", 2),
+                                     ("private/notebook/README.md", 2), ("private/notebook/README.md", 2)]
+    msgs = [r["message"] for r in doc["results"] if r["id"].startswith("rename.old-ref:")]
+    assert any("pinned to v1.0 of the archived repository kicad-lib" in m for m in msgs)
+    assert any("pinned to 0123abc of the archived repository parts-lib" in m for m in msgs)
+    assert summary(doc).startswith("5 old, 1 broken and 3 pinned-archive")
+
+
+def test_a_tag_of_a_root_that_reuses_its_source_name_is_no_old_ref(ws, capsys):
+    (ws / "private/notebook/notes/tagged.md").write_text(f"{ORG}/t1/blob/v1/product/README.md\n")
+    git(ws / "private/notebook", "add", "notes/tagged.md")
+    git(ws / "private/notebook", "commit", "-qm", "tagged")
+    _, doc, _ = run(capsys, ws)
+    assert ("private/notebook/notes/tagged.md", 1) not in fails(doc, "old-ref")
 
 
 def test_apply_rewrites_what_lands_and_leaves_the_rest(ws, capsys):
     code, doc, err = run(capsys, ws, "--apply")
-    assert code == 1, err  # the sheet gone from libs and the broken render are left for a hand
+    assert code == 1, err  # the sheet gone from libs, the broken render and the old refs are left for a hand
     text = (ws / "private/notebook/README.md").read_text()
     assert f"[readme]({ORG}/libs/blob/main/kicad/README.md)" in text
     assert f"[pinout]({ORG}/t1/blob/main/board/docs/specs/pinout.md)" in text
@@ -123,6 +144,7 @@ def test_clean_workspace_passes(ws, capsys):
     (ws / "private/notebook/README.md").write_text(f"[readme]({ORG}/libs/blob/main/kicad/README.md)\n")
     (ws / "private/notebook/notes/kept.md").write_text("Nothing old.\n")
     (ws / "private/notebook/notes/plan-link.md").write_text("Nothing old.\n")
+    (ws / "private/notebook/.pre-commit-config.yaml").write_text(f"repos:\n  - repo: {ORG}/libs\n    rev: v1\n")
     code, doc, err = run(capsys, ws)
     assert code == 0, err
     assert [r for r in doc["results"] if r["verdict"] == "fail"] == []
@@ -148,9 +170,9 @@ def test_find_in_never_gives_a_public_file_a_private_link(ws, capsys):
     assert "notebook" not in (ws / "public/libs/kicad/README.md").read_text()
 
 
-def test_pre_commit_pins_stay(ws, capsys):
-    _, doc, _ = run(capsys, ws)
-    assert not any(r["location"]["path"].endswith(".pre-commit-config.yaml") for r in doc["results"] if "location" in r)
+def test_pre_commit_pins_are_reported_never_rewritten(ws, capsys):
+    run(capsys, ws, "--apply")
+    assert (ws / "private/notebook/.pre-commit-config.yaml").read_text() == NOTES[".pre-commit-config.yaml"]
 
 
 def test_no_map_is_a_usage_error(ws, capsys):
