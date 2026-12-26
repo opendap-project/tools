@@ -82,8 +82,8 @@ repos:
         files: ^(?:core/kicad/|electronics/(craft/|pcb/craft/|schematic/craft/|schemas/craft-rules\.schema\.json$))
       # Every tool's command-line contract, without KiCad, ngspice or the network.
       - id: cli-contract-electronics
-        name: electronics command-line contract and the helper lookup (tests/test_cli_contract.py, tests/test_host_lookup.py)
-        entry: sh -c 'cd electronics && python3 -m unittest tests.test_cli_contract tests.test_host_lookup'
+        name: electronics command-line contract, the helper lookup and the consumed-repository lookup (tests/test_cli_contract.py, tests/test_host_lookup.py, tests/test_consumes.py)
+        entry: sh -c 'cd electronics && python3 -m unittest tests.test_cli_contract tests.test_host_lookup tests.test_consumes'
         language: system
         pass_filenames: false
         files: ^(?:core/clihost\.py$|core/lib/cli\.sh$|electronics/(?:(bin|lib|craft|pcb|schematic|variant|tests)/|tools\.toml$))
@@ -96,11 +96,11 @@ repos:
         files: ^electronics/(?:hooks/|pcb/dru/|pcb/fab-package\.sh$|bin/odw-dru$|tests/test_kicad_check\.py$|tools\.toml$)
       # The engines no other hook tests (the root run collects every suite: core/tests/test_domain_suites.py).
       - id: electronics-engine-tests
-        name: electronics PCB craft, fab, floorplan, stackup, schematic craft and variant engines (their tests/)
-        entry: sh -c 'cd electronics && for d in pcb/craft pcb/fab pcb/floorplan schematic/craft variant; do (cd "$d" && python3 -m unittest discover -q tests) || exit 1; done && cd pcb/stackup && uv run --quiet --locked --group engines --project ../../.. python -m unittest discover -q tests'
+        name: core/kicad S-expressions and the electronics PCB craft, fab, floorplan, stackup, schematic craft, schematic generator and variant engines (their tests/)
+        entry: sh -c '(cd core/kicad && python3 -m unittest discover -q tests) || exit 1; cd electronics && for d in pcb/craft pcb/fab pcb/floorplan schematic/craft schematic/gen variant; do (cd "$d" && python3 -m unittest discover -q tests) || exit 1; done && cd pcb/stackup && uv run --quiet --locked --group engines --project ../../.. python -m unittest discover -q tests'
         language: system
         pass_filenames: false
-        files: ^(?:core/kicad/|electronics/(?:pcb/craft|pcb/fab|pcb/floorplan|pcb/stackup|schematic/craft|variant|lib|bin)/)
+        files: ^(?:core/kicad/|electronics/(?:pcb/craft|pcb/fab|pcb/floorplan|pcb/stackup|schematic/craft|schematic/gen|variant|lib|bin)/)
   # The root's requirements and Python project, and workspace/ (odw itself)
   - repo: local
     hooks:
