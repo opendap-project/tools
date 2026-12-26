@@ -65,6 +65,19 @@ def test_working_notes_warn_outside_open_items(repo):
     assert len(found) == 1 and found[0].severity == "warning" and found[0].line == 8
 
 
+def test_a_private_plan_holds_working_notes(repo):
+    (repo / "devices/plans").mkdir(parents=True)
+    plan = repo / "devices/plans/plan.md"
+    plan.write_text("# Plan\n\n| E1 | wire the charger | todo |\n")
+    notes = lambda **kw: [f for f in docs.check_file(plan, repo_root=repo, **kw) if f.rule == "working-note"]
+    assert notes(repo_is_private=True) == []
+    assert len(notes(repo_is_private=False)) == 1   # a public repository keeps no plans
+    (repo / "docs").mkdir(exist_ok=True)
+    spec = repo / "docs/spec.md"
+    spec.write_text("# Spec\n\nThe charger: todo.\n")
+    assert [f.rule for f in docs.check_file(spec, repo_root=repo, repo_is_private=True)] == ["working-note"]
+
+
 # Lines taken from published docs where "next step" is UI wording, not a working note.
 NEXT_STEP_AS_UI_WORDING = [
     'Failures have "a reason and next step" (devices-and-sync spec §6), never colour alone.',

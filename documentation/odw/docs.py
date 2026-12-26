@@ -9,8 +9,8 @@ Usage:
 
 Errors: broken relative links, relative links that leave the repository (links between repositories are GitHub
 URLs), links from a public repository to a private one (names from the private overlay's repos.tsv), lower-case project terms outside
-code. Warnings (errors with --strict): working-note phrases outside an `## Open items` section, a status outside
-the vocabulary (draft, accepted, confirmed, superseded, withdrawn, implemented). The header is the bullet list of
+code. Warnings (errors with --strict): working-note phrases outside an `## Open items` section (a private repository's `plans/` folders hold
+them freely), a status outside the vocabulary (draft, accepted, confirmed, superseded, withdrawn, implemented). The header is the bullet list of
 `**Key:**` items right after the title. check --json prints opendap.check-result/v1 (an error fails, a warning
 warns); rfc-status --json prints opendap.rfc-status/v1; --dry-run names the file it would write. Exit status: 0 clean, 1 findings that fail, 2 usage. rfc-status
 (odw.rfcstatus) fails when an accepted or implemented RFC has an affected repository that has not recorded it.
@@ -99,6 +99,8 @@ def check_file(path, repo_root=None, private_repos=frozenset(), repo_is_private=
     text = path.read_text(errors="replace")
     rel = str(path)
     out, in_code, open_items = [], False, False
+    # A private plan is where working notes belong (the finding's own advice): no working-note there.
+    in_plan = repo_is_private and "plans" in pathlib.Path(os.path.relpath(path.resolve(), repo_root.resolve())).parts[:-1]
     for n, raw in enumerate(text.splitlines(), 1):
         if raw.startswith("```"):
             in_code = not in_code
@@ -122,7 +124,7 @@ def check_file(path, repo_root=None, private_repos=frozenset(), repo_is_private=
         for rx, right in TERMS.items():
             for m in rx.finditer(GITHUB_REPO.sub("", line)):
                 out.append(Finding(rel, n, "term", "error", f"'{m.group(0)}' is written '{right}'"))
-        note = None if open_items else _working_note(line)
+        note = None if open_items or in_plan else _working_note(line)
         if note:
             out.append(Finding(rel, n, "working-note", "warning",
                                f"working note '{note}': move it to ## Open items or a private plan"))
