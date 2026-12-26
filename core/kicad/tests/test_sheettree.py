@@ -43,6 +43,25 @@ class Files(unittest.TestCase):
         self.write("outside.kicad_sch")
         self.assertEqual(sheettree.files(os.path.join(self.tmp, "p", "top.kicad_sch")), ["top.kicad_sch"])
 
+    def test_a_sheet_reached_through_a_link_is_refused(self):
+        # a link could point a project's sheet anywhere: the tree is read only from the project's own files
+        self.write("top.kicad_sch", "io/io.kicad_sch")
+        self.write("elsewhere/io.kicad_sch")
+        os.makedirs(os.path.join(self.tmp, "io"))
+        os.symlink(os.path.join(self.tmp, "elsewhere", "io.kicad_sch"), os.path.join(self.tmp, "io", "io.kicad_sch"))
+        with self.assertRaisesRegex(ValueError, "io/io.kicad_sch.*link"):
+            sheettree.files(os.path.join(self.tmp, "top.kicad_sch"))
+
+    def test_a_folder_reached_through_a_link_is_refused(self):
+        self.write("top.kicad_sch", "io/io.kicad_sch")
+        self.write("elsewhere/io.kicad_sch")
+        os.symlink(os.path.join(self.tmp, "elsewhere"), os.path.join(self.tmp, "io"))
+        with self.assertRaisesRegex(ValueError, "link"):
+            sheettree.files(os.path.join(self.tmp, "top.kicad_sch"))
+        os.remove(os.path.join(self.tmp, "elsewhere", "io.kicad_sch"))   # a link to nowhere is refused too
+        with self.assertRaisesRegex(ValueError, "link"):
+            sheettree.files(os.path.join(self.tmp, "top.kicad_sch"))
+
 
 if __name__ == "__main__":
     unittest.main()
