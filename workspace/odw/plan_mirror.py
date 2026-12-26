@@ -26,7 +26,7 @@ import re
 import subprocess
 import urllib.parse
 
-from odw import clikit, rfcstatus, schemas
+from odw import clikit, rfcstatus, schemas, workspace
 
 TOOL = "odw plan mirror"
 SCHEMA = "opendap.plan-mirror/v1"
@@ -56,11 +56,8 @@ def load_config(root):
 
 
 def _rows(ws):
-    for f in [ws / "repos.tsv", *sorted(ws.glob("*/*/repos.tsv"))]:
-        if f.is_file():
-            for line in f.read_text().splitlines()[1:]:
-                if "\t" in line:
-                    yield line.split("\t")[:2]
+    for r in workspace.rows(ws):
+        yield [r.path, r.repository]
 
 
 def accepted_rfcs(ws, repos):

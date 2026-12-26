@@ -33,6 +33,41 @@ def root(start=None):
     return None
 
 
+class Row(tuple):
+    """One repository row of a workspace list: its workspace path, its GitHub repository (owner/name) and the
+    list it comes from."""
+    __slots__ = ()
+
+    def __new__(cls, path, repository, source):
+        return tuple.__new__(cls, (path, repository, source))
+
+    path = property(lambda self: self[0])
+    repository = property(lambda self: self[1])
+    source = property(lambda self: self[2])
+    name = property(lambda self: self[1].rsplit("/", 1)[-1])
+
+
+def lists(ws):
+    """The workspace's repository lists: its own repos.tsv, then each overlay's (a repos.tsv two folders down,
+    such as private/overlay/repos.tsv), the ones that exist."""
+    ws = pathlib.Path(ws)
+    return [f for f in [ws / "repos.tsv", *sorted(ws.glob("*/*/repos.tsv"))] if f.is_file()]
+
+
+def rows(ws, overlays_only=False):
+    """Every Row of the workspace's lists, in list order (the public list first). The rows only name
+    repositories: use repo_dir to reach one, which checks where the row points."""
+    out = []
+    for f in lists(ws):
+        if overlays_only and f.parent == pathlib.Path(ws):
+            continue
+        for line in f.read_text().splitlines()[1:]:
+            cols = [c.strip() for c in line.split("\t")]
+            if len(cols) >= 2 and cols[0] and cols[1]:
+                out.append(Row(cols[0], cols[1], f))
+    return out
+
+
 def state_dir(start=None):
     """<workspace>/.state, where runtime coordination (claims) lives outside git; None outside a workspace."""
     r = root(start)

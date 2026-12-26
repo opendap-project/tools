@@ -31,13 +31,9 @@ KEEP = ("history/**", "archive/**", "plans/**", "journal/**", "runs/**")
 def repositories(ws):
     """name -> (workspace path, checkout) for the workspace and every repository its lists name that is cloned."""
     out = {"workspace": (".", ws)} if (ws / ".git").exists() else {}
-    # An overlay is any cloned repository two folders down with its own list, as rename_map reads them.
-    lists = [ws / "repos.tsv", *sorted(ws.glob("*/*/repos.tsv"))]
-    for tsv in (p for p in lists if p.is_file()):
-        for line in tsv.read_text().splitlines()[1:]:
-            cols = line.split("\t")
-            if len(cols) >= 2 and (ws / cols[0] / ".git").exists():
-                out[cols[1].strip().rsplit("/", 1)[-1]] = (cols[0].strip(), ws / cols[0].strip())
+    for r in workspace.rows(ws):
+        if (ws / r.path / ".git").exists():
+            out[r.name] = (r.path, ws / r.path)
     return out
 
 

@@ -46,15 +46,7 @@ TEXT = {".rs", ".py", ".sh", ".toml", ".md", ".slint", ".yaml", ".yml", ".json",
 
 
 def repositories(ws):
-    lists = [ws / "repos.tsv", *sorted(ws.glob("*/*/repos.tsv"))]
-    seen = []
-    for f in lists:
-        for line in f.read_text().splitlines()[1:]:
-            if line.strip():
-                path = line.split("\t")[0]
-                if path not in seen:
-                    seen.append(path)
-    return seen
+    return list(dict.fromkeys(r.path for r in workspace.rows(ws)))
 
 
 def git_env():

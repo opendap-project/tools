@@ -10,7 +10,7 @@ import pathlib
 import re
 import subprocess
 
-from odw import audit
+from odw import audit, workspace
 from odw.rename_merge_git import LANDING
 
 ORDER = ["libs", "tools", "hats", "host", "t1", "blackbird"]
@@ -141,16 +141,7 @@ def former_paths(ws):
 
 def repositories(ws):
     """Every repos.tsv entry: workspace path → GitHub name (the public list and any overlay two levels below)."""
-    ws = pathlib.Path(ws)
-    out = {}
-    for f in [ws / "repos.tsv", *sorted(ws.glob("*/*/repos.tsv"))]:
-        if not f.is_file():
-            continue
-        for _, c in read_tsv(f)[1]:
-            path, repo = c.get("path", ""), c.get("repository", "")
-            if path and repo:
-                out[path] = repo.split("/")[-1]
-    return out
+    return {r.path: r.name for r in workspace.rows(ws)}
 
 
 def _landing(text, root, notes):

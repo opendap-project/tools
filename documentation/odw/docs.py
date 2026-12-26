@@ -79,23 +79,11 @@ def _working_note(line):
 
 
 def private_repo_names(ws):
-    names = set()
-    if ws:
-        for f in sorted(pathlib.Path(ws).glob("*/*/repos.tsv")):
-            for row in f.read_text().splitlines()[1:]:
-                if "\t" in row:
-                    names.add(row.split("\t")[1].split("/")[-1])
-    return names
+    return {r.name for r in workspace.rows(ws, overlays_only=True)} if ws else set()
 
 
 def private_repo_paths(ws):
-    paths = set()
-    if ws:
-        for f in sorted(pathlib.Path(ws).glob("*/*/repos.tsv")):
-            for row in f.read_text().splitlines()[1:]:
-                if "\t" in row:
-                    paths.add(row.split("\t")[0])
-    return paths
+    return {r.path for r in workspace.rows(ws, overlays_only=True)} if ws else set()
 
 
 def _repo_root(path):

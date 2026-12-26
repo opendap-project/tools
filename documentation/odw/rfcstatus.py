@@ -14,6 +14,8 @@ import json
 import pathlib
 import re
 
+from odw import workspace
+
 FIELD = re.compile(r"^- \*\*Affected repositories:\*\* ?(.*)$")
 CONTINUATION = re.compile(r"^\s+(?:- )?(\S.*)$")
 RENAME = re.compile(r"^(formerly|from|becomes)\s+`?([A-Za-z0-9._-]+)`?")
@@ -102,14 +104,7 @@ def parse_affected(text):
 
 def _repos(ws):
     """{repository name: workspace-relative path} from every repos.tsv, plus `workspace` for the root."""
-    out = {"workspace": "."}
-    for f in [ws / "repos.tsv", *sorted(ws.glob("*/*/repos.tsv"))]:
-        if f.is_file():
-            for row in f.read_text().splitlines()[1:]:
-                if "\t" in row:
-                    path, repo = row.split("\t")[:2]
-                    out[repo.split("/")[-1]] = path
-    return out
+    return {"workspace": ".", **{r.name: r.path for r in workspace.rows(ws)}}
 
 
 def _rfc_dir(ws, repos):

@@ -120,3 +120,17 @@ def test_a_pin_that_is_not_a_plain_tag_is_refused(tmp_path, tag):
         workspace.pinned_checkout("libs", tag, ws)
     assert e.value.code == "workspace.pin_invalid"
     assert not (ws / ".state").exists()
+
+
+def test_rows_read_the_public_list_then_each_overlay(tmp_path):
+    ws = ws_with(tmp_path, [("public/libs", "libs"), ("public/tools", "tools")])
+    (tmp_path / "private/overlay").mkdir(parents=True)
+    (tmp_path / "private/overlay/repos.tsv").write_text(
+        "path\trepository\nprivate/notes\topendap-project/notes\n\nbroken-row\n")
+    rows = workspace.rows(ws)
+    assert [(r.path, r.repository, r.name) for r in rows] == [
+        ("public/libs", "opendap-project/libs", "libs"), ("public/tools", "opendap-project/tools", "tools"),
+        ("private/notes", "opendap-project/notes", "notes")]
+    assert rows[2].source == tmp_path / "private/overlay/repos.tsv"
+    assert [r.name for r in workspace.rows(ws, overlays_only=True)] == ["notes"]
+    assert workspace.lists(tmp_path / "nowhere") == []
