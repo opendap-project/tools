@@ -1,5 +1,5 @@
 # The OpenDAP PCB craft rules, one entry per rule, in the order of the standard.
-# The tables of the craft standard (kicad-lib docs/specs/pcb-craft-standard.md) are rendered from
+# The tables of the craft standard (libs kicad/docs/specs/pcb-craft-standard.md) are rendered from
 # this file with `odapkit craft rules render`, and the craft checks read their limits from it.
 # Every field is the standard's own text; `limits` holds the values a check or a generator reads,
 # each one stated in the rule's row. Schema: schemas/craft-rules.schema.json.

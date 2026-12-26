@@ -11,7 +11,7 @@
 # schematic/craft/sch-craft-check.py with python3 and kicad-cli, with the project's ERC folded in (unless
 # --no-erc). Results are grouped by level (RFC 0010) with the level reached. Configuration:
 # <project>.craft.toml next to the file; see each script's help for the format. Standard:
-# kicad-lib docs/specs/pcb-craft-standard.md. KiCad is found through $KICAD_PYTHON, then KiCad.app
+# libs kicad/docs/specs/pcb-craft-standard.md. KiCad is found through $KICAD_PYTHON, then KiCad.app
 # ($KICAD_APP, default /Applications/KiCad/KiCad.app).
 # The rules, their levels and the limits the checks read are data: craft/rules.toml
 # (schemas/craft-rules.schema.json). `rules render` writes the standard's rule tables from it

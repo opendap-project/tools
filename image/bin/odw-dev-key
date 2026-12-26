@@ -43,9 +43,9 @@ create() {
   fi
   if [ ! -f "$key" ]; then
     mkdir -p "$dir"
-    # A key made by an earlier layout (blackbird-os build/dev-ssh) is moved here, so images built
+    # A key made by an earlier layout (build/dev-ssh in the os folder) is moved here, so images built
     # with it keep working.
-    old="$(repo_dir blackbird-os 2>/dev/null)/build/dev-ssh/id_ed25519" || true
+    old="$(blackbird_dir os 2>/dev/null)/build/dev-ssh/id_ed25519" || true
     if [ -f "$old" ]; then cp "$old" "$old.pub" "$dir/"; else ssh-keygen -q -t ed25519 -N "" -C "opendap development" -f "$key"; fi
   fi
   mkdir -p "$dir/tree/root/.ssh"

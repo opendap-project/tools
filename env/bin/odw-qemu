@@ -1,5 +1,5 @@
 #!/bin/sh
-# QEMU for virtual OpenDAP devices, with the patches OpenDAP carries (virtual-devices ADR 0003).
+# QEMU for virtual OpenDAP devices, with the patches OpenDAP carries (blackbird emulator ADR 0003).
 #
 # Usage: odw qemu [install|status] [--dry-run] [--json]   (default: status)
 #

@@ -119,7 +119,7 @@ for b in $bins; do cp "target/aarch64-unknown-linux-gnu/$profile/$b" "$stage/usr
 # ID=_any: a development extension applies to whichever Blackbird OS image the device runs.
 printf 'ID=_any\nARCHITECTURE=arm64\n' > "$stage/usr/lib/extension-release.d/extension-release.$name"
 
-if [ -n "${ODAP_DEVICE_SSH:-}" ]; then remote="$ODAP_DEVICE_SSH"; else remote="$(repo_dir virtual-devices)/bin/odap-vdev ssh --"; fi
+if [ -n "${ODAP_DEVICE_SSH:-}" ]; then remote="$ODAP_DEVICE_SSH"; else remote="$(blackbird_dir emulator)/bin/odap-vdev ssh --"; fi
 # No macOS metadata in the archive; the device keeps its own clock for file times.
 # shellcheck disable=SC2086
 COPYFILE_DISABLE=1 tar --no-mac-metadata --no-xattrs -C "$stage" -cf - usr | $remote "set -e

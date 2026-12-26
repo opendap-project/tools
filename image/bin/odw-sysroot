@@ -1,6 +1,6 @@
 #!/bin/sh
 # The cross-compilation sysroot of Blackbird OS images, installed on the host for odw cross.
-# It holds the image's own Debian packages plus their -dev packages (blackbird-os profile `sysroot`).
+# It holds the image's own Debian packages plus their -dev packages (blackbird os/image profile `sysroot`).
 # Usage: odw sysroot install [--no-build] [--dry-run] | path [--json]
 #   install  build the profile (odw image build sysroot) and unpack it; --no-build unpacks the
 #            last build; --dry-run names the build, the archive and the folder and changes nothing

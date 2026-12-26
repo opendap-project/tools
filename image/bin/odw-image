@@ -1,18 +1,18 @@
 #!/bin/sh
-# Build Blackbird OS images (blackbird-os image/) with mkosi in the image build VM.
+# Build Blackbird OS images (blackbird os/image/) with mkosi in the image build VM.
 # Usage: odw image build [PROFILE] | path [PROFILE] | vm start|stop|status|shell|idle-stop
 #        [--dry-run] [--json]
 #   build   build PROFILE (default: qemu); prints the output's path. While it builds, the output
 #           has a <output>.building marker next to it
-#   path    the output of PROFILE (blackbird-os image/mkosi.output/)
+#   path    the output of PROFILE (blackbird os/image/mkosi.output/)
 #   vm      the build VM (Lima, created on first use from env/build-vm.yaml). It holds all its CPUs
 #           and memory while it runs, so it stops itself after ODAP_BUILD_VM_IDLE minutes (default
 #           10, 0: never) with no build and no shell open; idle-stop is that watcher, which build,
 #           start and shell launch in the background
 # A profile's inputs from other repositories are passed here, never written into the definition:
 #   qemu    the development key tree (odw dev-key tree) and the virtual board's support package
-#           (virtual-devices export/bsp, a mkosi config directory: its file tree, drivers and trimming)
-#   every image with a UI (not sysroot): Blackbird UI's fonts (blackbird-ui export/fonts) at
+#           (blackbird emulator/export/bsp, a mkosi config directory: its file tree, drivers and trimming)
+#   every image with a UI (not sysroot): Blackbird UI's fonts (blackbird ui/export/fonts) at
 #           /usr/share/fonts/blackbird, where the session's SLINT_FONT_PATH finds the script
 #           companions (they are Git LFS objects: a checkout without them is refused)
 # --dry-run: build, vm start and vm stop check their inputs, name what they would run and change
@@ -87,7 +87,7 @@ idle_stop() {
 }
 
 output() {
-  os="$(repo_dir blackbird-os)"
+  os="$(blackbird_dir os)"
   case "$1" in
     qemu) echo "$os/image/mkosi.output/blackbird-os-qemu.raw";;
     sysroot) echo "$os/image/mkosi.output/blackbird-os-sysroot.tar.zst";;
@@ -109,7 +109,7 @@ done
 case "$cmd" in
   build)
     profile="${arg:-qemu}"
-    os="$(repo_dir blackbird-os)"
+    os="$(blackbird_dir os)"
     [ -d "$os/image/mkosi.profiles/$profile" ] || cli_fail "image.no_profile" "no profile $profile in $os/image/mkosi.profiles" \
       "a profile is a folder of mkosi.profiles" "ls $os/image/mkosi.profiles" 2
     set --
@@ -118,13 +118,13 @@ case "$cmd" in
         if [ "$DRY_RUN" = 1 ]; then
           "$here/odw-dev-key" tree --dry-run >/dev/null; tree="$(odap_data)/dev-ssh/tree"
         else tree="$("$here/odw-dev-key" tree)"; fi
-        set -- "$@" --extra-tree="$tree" --include="$(repo_dir virtual-devices)/export/bsp";;
+        set -- "$@" --extra-tree="$tree" --include="$(blackbird_dir emulator)/export/bsp";;
     esac
     if [ "$profile" != sysroot ]; then
-      fonts="$(repo_dir blackbird-ui)/export/fonts"
+      fonts="$(blackbird_dir ui)/export/fonts"
       for f in "$fonts"/*.otf; do
         [ "$(head -c 4 "$f" 2>/dev/null)" = OTTO ] || cli_fail "fonts.not_fonts" "$f is not a font" \
-          "the fonts are Git LFS objects; a checkout without them has pointers" "git -C $(repo_dir blackbird-ui) lfs pull"
+          "the fonts are Git LFS objects; a checkout without them has pointers" "git -C $(blackbird_dir ui) lfs pull"
       done
       set -- "$@" --extra-tree="$fonts:/usr/share/fonts/blackbird"
     fi

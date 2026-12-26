@@ -27,7 +27,7 @@ version = 1
 [[model]]                         # a vendor file a check needs
 id = "tps62136"
 manufacturer = "Texas Instruments"
-mpn = "TPS62136"                  # its entry in parts-lib manifest.toml
+mpn = "TPS62136"                  # its entry in libs parts/manifest.toml
 file = "SLVMC09.zip"              # the file parts-sync puts in the parts cache
 member = "TPS62136_PSPICE_TRANS/TPS62136_TRANS.lib"   # inside the archive (optional)
 dest = "models/TPS62136_TRANS.lib"                    # relative to the study

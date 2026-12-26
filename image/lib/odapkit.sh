@@ -97,7 +97,15 @@ esac
 odap_data() { echo "${XDG_DATA_HOME:-$HOME/.local/share}/opendap"; }
 odap_cache() { echo "${XDG_CACHE_HOME:-$HOME/.cache}/opendap"; }
 
-# A repository merged into a root (RFC 0017 §7): prints "<root> <folder>", or nothing.
+# A folder of blackbird (os, ui, emulator): ODAP_BLACKBIRD_DIR, else blackbird's repos.tsv row, and the folder must exist.
+blackbird_dir() {
+  d="$(repo_dir blackbird)" || exit "$?"
+  [ -d "$d/$1" ] || cli_fail "repo.not_found" "$d has no $1/ folder" "point ODAP_BLACKBIRD_DIR at a blackbird checkout" \
+    "unset ODAP_BLACKBIRD_DIR" 2
+  echo "$d/$1"
+}
+
+# A repository merged into a root (RFC 0017 §7), for callers that still name it: prints "<root> <folder>", or nothing.
 _merged() {
   case "$1" in
     blackbird-os) echo "blackbird os" ;; blackbird-ui) echo "blackbird ui" ;;

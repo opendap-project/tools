@@ -1,5 +1,5 @@
 #!/bin/sh
-# Give virtual OpenDAP devices a NIC on this Mac's network (virtual-devices VD-003).
+# Give virtual OpenDAP devices a NIC on this Mac's network (VD-003).
 #
 # Usage: odw vmnet [install|uninstall|status] [--dry-run] [--json]   (default: status)
 #

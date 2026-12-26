@@ -25,14 +25,14 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 The OpenDAP Project"
 SPDX-License-Identifier = "MPL-2.0"
 
-# The craft rules: the craft standard's rule tables as data (kicad-lib docs, CC-BY-SA-4.0).
+# The craft rules: the craft standard's rule tables as data (libs kicad/docs, CC-BY-SA-4.0).
 [[annotations]]
 path = "craft/rules.toml"
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 The OpenDAP Project"
 SPDX-License-Identifier = "CC-BY-SA-4.0"
 
-# Schematic craft-check fixtures: copied from kicad-lib's examples/load-switch and its drawing
+# Schematic craft-check fixtures: copied from libs' kicad/examples/load-switch and its drawing
 # sheet (CERN-OHL-W-2.0), and derived from them by make_fixture.py.
 [[annotations]]
 path = ["schematic/craft/tests/fixtures/good/**", "schematic/craft/tests/fixtures/bad/**", "schematic/craft/tests/fixtures/drawing-sheets/**", "schematic/craft/tests/fixtures/bad.kicad_sym"]

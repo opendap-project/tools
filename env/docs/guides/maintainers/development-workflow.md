@@ -21,7 +21,7 @@
 |---|---|---|
 | **Host** (macOS, or Linux) | Edit, `cargo check`, `cargo test`, `cargo clippy`; run the product UI natively; cross-build for aarch64 (`odw cross`); deploy (`odw deploy`); run and drive virtual devices (`odap-vdev`); every repository check (pre-commit, REUSE) | Hold anything another machine needs in order to build |
 | **Build VM** (Lima, `env/build-vm.yaml`, the workspace and `~/.local/share/opendap` mounted) | `mkosi` builds: images (`qemu`, `oci`, later device profiles) and the `sysroot` profile | Compile OpenDAP software; hold a Rust toolchain; keep state that is not in the image definition |
-| **Virtual devices** (QEMU, [virtual-devices](https://github.com/opendap-project/blackbird/tree/main/emulator) `odap-vdev`) | Run Blackbird OS on a virtual model: display, touch, buttons, audio, battery, USB, microSD, LAN (VD-001) | Build anything |
+| **Virtual devices** (QEMU, [blackbird emulator/](https://github.com/opendap-project/blackbird/tree/main/emulator) `odap-vdev`) | Run Blackbird OS on a virtual model: display, touch, buttons, audio, battery, USB, microSD, LAN (VD-001) | Build anything |
 | **T1** | Run Blackbird OS on the hardware | Build anything |
 
 On a Linux host the build VM is optional: mkosi can run on the host itself. Only macOS is tested (TK-011).
@@ -63,9 +63,9 @@ On a Linux host the build VM is optional: mkosi can run on the host itself. Only
 | Content | Repository | Reaches the device as |
 |---|---|---|
 | Services, the composer, the boot UI, the product host, the SDK | `system` | Development: an extension. Release: `.deb` packages in the OpenDAP repositories (L2), built with cargo-deb (**not built yet**) |
-| Tokens, fonts, icons, brand files | `blackbird-ui` `export/` and `brand/svg/` | Compiled in at build time, found through `repos.tsv` |
-| Image definition: packages, units, session, boot | `blackbird-os/image/` | The image (L1); its outputs in `image/mkosi.output/` |
-| Virtual hardware: layers, models, the virtual board's support package | `virtual-devices` | QEMU's devices; the support package passed into `qemu` images by `odw image`; the description through fw_cfg |
+| Tokens, fonts, icons, brand files | blackbird `ui/export/` and `ui/brand/svg/` | Compiled in at build time, found through `repos.tsv` |
+| Image definition: packages, units, session, boot | blackbird `os/image/` | The image (L1); its outputs in `image/mkosi.output/` |
+| Virtual hardware: layers, models, the virtual board's support package | blackbird `emulator/` | QEMU's devices; the support package passed into `qemu` images by `odw image`; the description through fw_cfg |
 | Maintainer tools: image, sysroot, cross-build, deploy, development key, security check | `toolkit-image` | Host only |
 | Test instrumentation (`blackbird-testing-inject`) | `blackbird` (`testing/inject`) | A development extension only (`odw deploy --extension testing`) |
 

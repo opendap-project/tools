@@ -15,7 +15,7 @@ run    runs every check, prints a pass/fail table and writes a JSON report (defa
        --fetch first fetches missing vendor models. A check whose model is missing is "blocked",
        which fails the run unless --allow-missing-models.
 list   prints the checks without running them (--json: opendap.sim-checks/v1, its items).
-fetch  fetches the vendor models the checks declare: parts-sync (parts-lib manifest.toml) into
+fetch  fetches the vendor models the checks declare: parts-sync (libs parts/manifest.toml) into
        the parts cache, then each model file is extracted into the study, verified by sha256 and
        required to be ignored by git (vendor models are never committed).
 
@@ -26,7 +26,7 @@ checks.toml (one per study, next to its netlists):
     [[model]]                        # optional: a vendor file a check needs
     id = "tps62136"
     manufacturer = "Texas Instruments"
-    mpn = "TPS62136"                 # its entry in parts-lib manifest.toml
+    mpn = "TPS62136"                 # its entry in libs parts/manifest.toml
     file = "SLVMC09.zip"             # the file in the parts cache
     member = "TPS62136_PSPICE_TRANS/TPS62136_TRANS.lib"   # inside the archive (optional)
     dest = "models/TPS62136_TRANS.lib"                    # relative to the study, git-ignored
@@ -212,7 +212,7 @@ def fetch_model(study_dir, m, log):
         r = subprocess.run([sys.executable, PARTS_SYNC, "--mpn", m["mpn"]], capture_output=True, text=True)
         log(r.stdout.rstrip())
         if not os.path.isfile(src):
-            return f"{m['file']} is not in the parts cache: add it to parts-lib manifest.toml (mpn {m['mpn']}) or place it at {src}"
+            return f"{m['file']} is not in the parts cache: add it to libs parts/manifest.toml (mpn {m['mpn']}) or place it at {src}"
     dest = os.path.join(study_dir, m["dest"])
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     root = os.path.realpath(study_dir)

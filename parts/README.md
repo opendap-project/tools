@@ -1,13 +1,13 @@
 # Toolkit parts
 
-Part data for OpenDAP: the sourcing evaluation matrix and the sync of the files parts-lib lists.
+Part data for OpenDAP: the sourcing evaluation matrix and the sync of the files libs parts/manifest.toml lists.
 
 ## Layout
 
 - `bin/odw-parts` — `odw parts matrix CANDIDATES.toml` — a sourcing evaluation matrix: stock, price breaks at the chosen quantities, lifecycle status and fetch date per part and channel (Digi-Key and LCSC without keys; Mouser, Newark, Arrow and TTI through their APIs when `MOUSER_API_KEY`, `ELEMENT14_API_KEY`, `ARROW_API_KEY` with `ARROW_LOGIN`, or `TTI_API_KEY` are set, and through the FindChips aggregator otherwise), scored availability first, then lifecycle, then price, with the reason each candidate passes or fails; writes Markdown, CSV and JSON to the `--out` folder, which is required and belongs in a private location: sourcing data is not committed to public repositories ([method and file format](docs/specs/sourcing-matrix.md)). `odw parts rk-ddr-list` reads Rockchip's DDR SDRAM Support List (PDF, through poppler's `pdftotext`) into rows or candidate stubs; `odw parts channels` shows which keys this host has. Standard library only.
 - `sourcing/` — the engine of `odw parts`: the channel adapters, the matrix and its scoring, the command line (`partscli.py`)
 - `selection/rkddr.py` — the Rockchip DDR SDRAM Support List reader behind `odw parts rk-ddr-list`
-- `parts-sync.py` — fetches the files listed in parts-lib's `manifest.toml` into `~/.cache/opendap/parts/` (`--mpn` for one part; `--check` verifies the cache and downloads nothing); `odw sim fetch` uses it for models
+- `parts-sync.py` — fetches the files listed in libs parts/manifest.toml into `~/.cache/opendap/parts/` (`--mpn` for one part; `--check` verifies the cache and downloads nothing); `odw sim fetch` uses it for models
 - `tools.toml` — the tools this folder declares to the maintainers' umbrella command
 - `sourcing/tests/` — the engine on synthetic fixtures, offline; `tests/` — the command-line contract of `odw parts` and `parts-sync.py`; both run by pre-commit
 - `docs/specs/sourcing-matrix.md` — the method and the file format

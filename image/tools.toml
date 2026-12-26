@@ -28,7 +28,7 @@ stability = "preview"
 
 [[tool]]
 name = "image"
-summary = "Build Blackbird OS images (blackbird-os image/) with mkosi in the image build VM"
+summary = "Build Blackbird OS images (blackbird os/image/) with mkosi in the image build VM"
 entry = "bin/odw-image"
 replaces = "odapkit-image"
 audience = "maintainer"
