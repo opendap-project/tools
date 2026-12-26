@@ -12,6 +12,9 @@ directory (odw.workspace.pinned_checkout): ODAP_LIBS_DIR when set, which must be
 row of repos.tsv, read at the tag through <workspace>/.state/pins/libs@<tag> when that working copy has moved on. The electronics wrappers (odw dru, the kicad-erc and kicad-drc hooks,
 fab-package.sh) set ODAP_LIBS_DIR from here before KiCad runs.
 
+In Python, expand() resolves ${KIPRJMOD} and ${ODAP_LIBS_DIR} in a KiCad path the same way for every tool that
+reads one (renders, craft checks, variant copies).
+
 Usage:
     consumes.py libs-dir PATH    print the pinned libs checkout for the component that holds PATH; print
                                  nothing when no component.toml above PATH pins libs
@@ -21,6 +24,7 @@ or an unknown tag.
 """
 import os
 import pathlib
+import re
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "core"))  # odw core
@@ -28,6 +32,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from odw import clikit, workspace  # noqa: E402
 
 VAR = "ODAP_LIBS_DIR"
+_VARIABLE = re.compile(r"\$\{([A-Za-z0-9_]+)\}")
 
 
 def component_toml(path):
@@ -56,6 +61,32 @@ def kicad_env(path, env=None):
     if d:
         out[VAR] = str(d)
     return out
+
+
+def libs_root(path, env=None):
+    """The libs checkout a path variable ${ODAP_LIBS_DIR} under PATH names: the component's pinned checkout
+    (libs_dir), else ODAP_LIBS_DIR from ENV (default os.environ) for a project outside any pinning component;
+    None when neither names one."""
+    d = libs_dir(path)
+    if d:
+        return str(d)
+    return (os.environ if env is None else env).get(VAR) or None
+
+
+def expand(text, project, names=None, env=None):
+    """TEXT (a KiCad path: library URI, 3D model, drawing sheet, theme) with ${KIPRJMOD} as PROJECT (a project
+    folder), ${ODAP_LIBS_DIR} as libs_root(PROJECT) and every other ${NAME} from NAMES (e.g. the project's text
+    variables), repeated while variables name variables. Unknown variables stay as written; the libs lookup runs
+    only when ${ODAP_LIBS_DIR} appears, and raises clikit.CliError as libs_dir does."""
+    known = dict(names or {}, KIPRJMOD=str(project))
+    for _ in range(5):
+        if VAR in _VARIABLE.findall(text) and VAR not in known:
+            known[VAR] = libs_root(project, env) or "${%s}" % VAR
+        new = _VARIABLE.sub(lambda m: known.get(m.group(1), m.group(0)), text)
+        if new == text:
+            break
+        text = new
+    return text
 
 
 def main(argv):

@@ -564,6 +564,23 @@ class Normalize(unittest.TestCase):
             self.assertEqual(os.path.getsize(os.path.join(tmp, "p0.pdf")), len(b"%PDF-1.5\n/CreationDate (D:2026:10:27:07:17:42)\n"))
 
 
+class ProjectPaths(unittest.TestCase):
+    def test_the_copy_names_the_project_folder_and_the_libs_release(self):
+        """D-LIBS-PIN: the copied tables and project resolve ${ODAP_LIBS_DIR} (here ODAP_LIBS_DIR alone, no pin)."""
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        saved = os.environ.get("ODAP_LIBS_DIR")
+        self.addCleanup(lambda: os.environ.__setitem__("ODAP_LIBS_DIR", saved) if saved is not None
+                        else os.environ.pop("ODAP_LIBS_DIR", None))
+        os.environ["ODAP_LIBS_DIR"] = "/libs"
+        table = '(lib (name "a")(type "KiCad")(uri "${ODAP_LIBS_DIR}/kicad/symbols/a.kicad_sym"))\n' \
+                '(lib (name "b")(type "KiCad")(uri "${KIPRJMOD}/../lib/b.kicad_sym"))\n'
+        got = kicad.project_paths("sym-lib-table", table, tmp)
+        self.assertIn('"/libs/kicad/symbols/a.kicad_sym"', got)
+        self.assertIn('"%s/../lib/b.kicad_sym"' % tmp, got)
+        self.assertEqual(kicad.project_paths("x.kicad_sch", table, tmp), table)
+
+
 def tree_hash(folder):
     h = hashlib.sha256()
     for d, _, files in sorted(os.walk(folder)):

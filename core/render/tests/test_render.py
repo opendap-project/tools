@@ -243,6 +243,57 @@ class Stamps(unittest.TestCase):
                     core.load(self.comp)
                 self.assertEqual(e.exception.code, "outputs.invalid")
 
+    def test_a_kicad_theme_may_name_the_libs_release(self):
+        """D-LIBS-PIN: "${ODAP_LIBS_DIR}/..." is a theme in the libs checkout (here ODAP_LIBS_DIR alone, no pin)."""
+        libs = os.path.join(self.tmp, "libs")
+        os.makedirs(os.path.join(libs, "kicad", "colour-themes"))
+        with open(os.path.join(libs, "kicad", "colour-themes", "opendap.json"), "w") as fh:
+            fh.write("{}")
+        self.write("src/board.kicad_sch", "")
+        ok = 'schema = "opendap.outputs/v1"\n[[source]]\ntype = "kicad-sch"\npath = "src/board.kicad_sch"\n'
+        theme = "${ODAP_LIBS_DIR}/kicad/colour-themes/opendap.json"
+        self.write("outputs.toml", ok + 'kicad_theme = "%s"\n' % theme)
+        saved = os.environ.get("ODAP_LIBS_DIR")
+        self.addCleanup(lambda: os.environ.__setitem__("ODAP_LIBS_DIR", saved) if saved is not None
+                        else os.environ.pop("ODAP_LIBS_DIR", None))
+        os.environ["ODAP_LIBS_DIR"] = libs
+        src = core.load(self.comp)[0]
+        self.assertEqual(src["kicad_theme"], theme)
+        self.assertEqual(kicad.Sch().inputs(self.comp, src)[theme],
+                         os.path.join(libs, "kicad", "colour-themes", "opendap.json"))
+        for bad in ("${ODAP_LIBS_DIR}/../theme.json", "${ODAP_LIBS_DIR}/kicad/missing.json", "${OTHER}/theme.json"):
+            with self.subTest(theme=bad):
+                self.write("outputs.toml", ok + 'kicad_theme = "%s"\n' % bad)
+                with self.assertRaises(core.Problem) as e:
+                    core.load(self.comp)
+                self.assertEqual(e.exception.code, "outputs.invalid")
+        del os.environ["ODAP_LIBS_DIR"]
+        self.write("outputs.toml", ok + 'kicad_theme = "%s"\n' % theme)
+        with self.assertRaises(core.Problem):
+            core.load(self.comp)
+
+    def test_drawing_sheet_and_models_resolve_the_libs_variable(self):
+        """The drawing sheet and the 3D models may name ${ODAP_LIBS_DIR}, directly or through a text variable;
+        the stamp keys keep the variable form, so they name no machine path."""
+        libs = os.path.join(self.tmp, "libs")
+        saved = os.environ.get("ODAP_LIBS_DIR")
+        self.addCleanup(lambda: os.environ.__setitem__("ODAP_LIBS_DIR", saved) if saved is not None
+                        else os.environ.pop("ODAP_LIBS_DIR", None))
+        os.environ["ODAP_LIBS_DIR"] = libs
+        wks = "${ODAP_LIBS_DIR}/kicad/drawing-sheets/opendap.kicad_wks"
+        self.write("src/board.kicad_pro", json.dumps({
+            "schematic": {"page_layout_descr_file": wks},
+            "text_variables": {"OPENDAP_KICAD_3DMODELS": "${ODAP_LIBS_DIR}/kicad/3dmodels"}}))
+        self.write("src/board.kicad_sch", "")
+        self.write("src/board.kicad_pcb", '(footprint (model "${OPENDAP_KICAD_3DMODELS}/a.3dshapes/a.step"))\n')
+        path = os.path.join(self.comp, "src", "board.kicad_sch")
+        self.assertEqual(kicad.drawing_sheet(path), os.path.join(libs, "kicad", "drawing-sheets", "opendap.kicad_wks"))
+        inputs = kicad.Sch().inputs(self.comp, {"path": "src/board.kicad_sch", "kicad_theme": ""})
+        self.assertEqual(inputs[wks], kicad.drawing_sheet(path))
+        models = kicad.board_models(os.path.join(self.comp, "src", "board.kicad_pcb"), None)
+        self.assertEqual(models, {"${OPENDAP_KICAD_3DMODELS}/a.3dshapes/a.step":
+                                  os.path.join(libs, "kicad", "3dmodels", "a.3dshapes", "a.step")})
+
     def test_links_in_outputs_are_refused_and_nothing_outside_changes(self):
         victim = os.path.join(self.tmp, "victim")
         os.makedirs(victim)

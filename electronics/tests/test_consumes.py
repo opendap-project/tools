@@ -113,6 +113,34 @@ class Workspace(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(r.stdout.strip(), other)
 
+    def test_expand_resolves_the_pin_and_the_project_folder(self):
+        libs = os.path.realpath(str(consumes.libs_dir(self.proj)))
+        got = consumes.expand("${M}/a.step", self.proj, {"M": "${ODAP_LIBS_DIR}/kicad/3dmodels"})
+        self.assertEqual(os.path.realpath(os.path.dirname(got)), os.path.join(libs, "kicad", "3dmodels"))
+        self.assertEqual(consumes.expand("${KIPRJMOD}/../lib/x", self.proj), self.proj + "/../lib/x")
+        self.assertEqual(consumes.expand("${OTHER}/x", self.proj), "${OTHER}/x")
+
+    def test_expand_without_a_pin_uses_odap_libs_dir_or_leaves_the_variable(self):
+        os.remove(os.path.join(self.comp, "component.toml"))
+        self.assertEqual(consumes.expand("${ODAP_LIBS_DIR}/k", self.proj, env={}), "${ODAP_LIBS_DIR}/k")
+        self.assertEqual(consumes.expand("${ODAP_LIBS_DIR}/k", self.proj, env={"ODAP_LIBS_DIR": "/l"}), "/l/k")
+
+    def test_expand_reports_a_pin_the_workspace_cannot_serve(self):
+        self.pin("v9")
+        with self.assertRaises(consumes.clikit.CliError) as e:
+            consumes.expand("${ODAP_LIBS_DIR}/k", self.proj)
+        self.assertEqual(e.exception.code, "workspace.pin_unknown")
+        self.assertEqual(consumes.expand("${KIPRJMOD}/k", self.proj), self.proj + "/k")  # no lookup without the variable
+
+    def test_render_runs_kicad_cli_with_the_pin(self):
+        sys.path.insert(0, os.path.join(ROOT, "render"))
+        sys.path.insert(0, os.path.join(ROOT, "..", "core", "render"))  # normalize
+        import kicad_render
+        pcb = os.path.join(self.proj, "flex.kicad_pcb")
+        env = kicad_render._env(tempfile.mkdtemp(dir=self.ws), "", pcb)
+        self.assertEqual(env["ODAP_LIBS_DIR"], str(consumes.libs_dir(pcb)))
+        self.assertFalse([k for k in env if k.startswith("GIT_")])
+
     def test_usage(self):
         self.assertEqual(self.run_tool().returncode, 2)
         self.assertEqual(self.run_tool("--help").returncode, 0)

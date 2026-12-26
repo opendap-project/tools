@@ -12,6 +12,7 @@ import json
 import os
 import shutil
 import subprocess
+import tempfile
 import unittest
 
 # Tests never inherit a hook's GIT_* variables (HL-64): under pre-commit, git exports GIT_DIR, GIT_INDEX_FILE and
@@ -98,6 +99,30 @@ class SchematicCraft(unittest.TestCase):
             self.assertEqual(got[cid]["status"], "fail", cid)
         self.assertEqual(report["reached"], "Q0")
         self.assertEqual(code, 1)
+
+    def test_drawing_sheet_from_the_libs_release(self):
+        """CRAFT-100 resolves "${ODAP_LIBS_DIR}/..." (the libs release the component pins; here ODAP_LIBS_DIR alone)
+        and fails when nothing names that checkout."""
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        proj = os.path.join(tmp, "good")
+        shutil.copytree(os.path.join(FIX, "good"), proj)
+        sheets = os.path.join(tmp, "libs", "kicad", "drawing-sheets")
+        shutil.copytree(os.path.join(FIX, "drawing-sheets"), sheets)
+        pro = os.path.join(proj, "load-switch.kicad_pro")
+        with open(pro) as fh:
+            data = json.load(fh)
+        data["schematic"]["page_layout_descr_file"] = "${ODAP_LIBS_DIR}/kicad/drawing-sheets/opendap.kicad_wks"
+        with open(pro, "w") as fh:
+            json.dump(data, fh, indent=2)
+        sch = os.path.join(proj, "load-switch.kicad_sch")
+        env = {k: v for k, v in os.environ.items() if k != "ODAP_LIBS_DIR"}
+        for libs, want in ((os.path.join(tmp, "libs"), "pass"), (None, "fail")):
+            with self.subTest(libs=libs):
+                r = subprocess.run([TOOL, "check", "--json", "--no-erc", sch], capture_output=True, text=True,
+                                   env=dict(env, **({"ODAP_LIBS_DIR": libs} if libs else {})))
+                got = results(json.loads(r.stdout))["CRAFT-100"]
+                self.assertEqual(got["status"], want, got["findings"])
 
     def test_target_and_debt(self):
         _, report = self.check(BAD, "--no-erc", "--target", "Q0")

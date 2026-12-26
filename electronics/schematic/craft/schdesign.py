@@ -9,6 +9,19 @@ from schmodel import (CONSTRAINT, URL, VALUE_UNIT, check_symbol, interface_of, n
                       rail_like, rails_of, ref_prefix, value_problem)
 from sexpr import flag, fmt, font_of, hidden, kid, kids, load_toml, on_grid, prop_text, props, text_size, val, xy
 
+def _expand(path, design):
+    """(path, why): a project path with ${KIPRJMOD}, ${ODAP_LIBS_DIR} (the component's libs pin) and the text
+    variables resolved by pcb/consumes.py, imported here so the module still loads where the pin lookup cannot run;
+    why is the pin error, if any."""
+    import sys
+    sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "pcb"))
+    import consumes
+    try:
+        return consumes.expand(path, design.dir, project_vars(design)), ""
+    except consumes.clikit.CliError as e:
+        return path, " (%s: %s)" % (e.code, e.message)
+
+
 # Bound from the check script (bind):
 DRAWING_SHEETS = ERC_ERRORS = GROUND = HOLDER = LICENCES = REQUIRED_FIELDS = ROLES = SHOWN_FIELDS = \
     TEXT_SIZES = TEXT_VARS = None
@@ -33,12 +46,12 @@ def run(design, cfg, cfg_dir, c, aliases):
     elif os.path.basename(wks) not in DRAWING_SHEETS:
         c["CRAFT-100"].fail(f"drawing sheet {wks!r} is not one of {', '.join(DRAWING_SHEETS)} from kicad-lib")
     else:
-        resolved = wks.replace("${KIPRJMOD}", design.dir)
+        resolved, why = _expand(wks, design)
         if not os.path.isabs(resolved):
             resolved = os.path.join(design.dir, resolved)
         if "${" in resolved or not os.path.exists(resolved):
             # kicad-cli then plots KiCad's default sheet without a word (KiCad 10.0.7)
-            c["CRAFT-100"].fail(f"drawing sheet {wks!r} not found (KiCad would fall back to its default silently)")
+            c["CRAFT-100"].fail(f"drawing sheet {wks!r} not found{why} (KiCad would fall back to its default silently)")
         c["CRAFT-100"].info.append(wks)
     tv = project_vars(design)
     for v in TEXT_VARS:

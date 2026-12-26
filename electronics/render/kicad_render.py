@@ -2,7 +2,9 @@
 
 kicad-cli runs with a fresh KICAD_CONFIG_HOME that holds only the source's declared colour theme, so a
 maintainer's own KiCad settings never reach an output (§5.1). kicad-cli is $KICAD_CLI, else KiCad.app's
-($KICAD_APP, default /Applications/KiCad/KiCad.app), else the first on PATH.
+($KICAD_APP, default /Applications/KiCad/KiCad.app), else the first on PATH. A source in a component that pins libs
+(component.toml [consumes] libs) runs with ODAP_LIBS_DIR set to the pinned checkout, and its theme, drawing sheet
+and 3D models may name "${ODAP_LIBS_DIR}/..." (pcb/consumes.py).
 """
 import json
 import os
@@ -12,6 +14,8 @@ import subprocess
 import sys
 
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "core", "kicad"))
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "pcb"))
+import consumes  # noqa: E402  the libs pin: ODAP_LIBS_DIR and the paths that use it (D-LIBS-PIN)
 import kicadcli  # noqa: E402  the one kicad-cli locator (HL-11)
 import normalize  # noqa: E402
 from normalize import read_bytes
@@ -56,13 +60,15 @@ def _run(cmd, env):
         raise RuntimeError("%s failed (exit %d): %s" % (" ".join(cmd[:4]), r.returncode, (r.stderr or r.stdout).strip()[-400:]))
 
 
-def _env(work, theme):
+def _env(work, theme, path):
+    """kicad-cli's environment for the source at PATH: no GIT_*, ODAP_LIBS_DIR from its component's pin, and a fresh
+    configuration that holds only THEME."""
     cfg = os.path.join(work, "kicad-config")
     colors = os.path.join(cfg, "10.0", "colors")
     os.makedirs(colors, exist_ok=True)
     if theme:
         shutil.copyfile(theme, os.path.join(colors, os.path.basename(theme)))
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env = {k: v for k, v in consumes.kicad_env(path).items() if not k.startswith("GIT_")}
     env["KICAD_CONFIG_HOME"] = cfg
     return env
 
@@ -73,6 +79,13 @@ def _theme_args(theme):
 
 def _project(path):
     return os.path.splitext(path)[0] + ".kicad_pro"
+
+
+def theme_path(comp, theme):
+    """A source's kicad_theme, resolved: relative to the component folder COMP, or "${ODAP_LIBS_DIR}/..." in the
+    libs release the component pins."""
+    t = consumes.expand(theme, comp)
+    return os.path.normpath(t if os.path.isabs(t) else os.path.join(comp, t))
 
 
 def sheet_files(root):
@@ -96,18 +109,22 @@ def _text_vars(pro):
         return {}
 
 
+def _page_layout(path):
+    """The project's `page_layout_descr_file` as written (variables unexpanded); "" for KiCad's default."""
+    try:
+        with open(_project(path), encoding="utf-8") as fh:
+            return (json.load(fh).get("schematic", {}) or {}).get("page_layout_descr_file", "") or ""
+    except (OSError, ValueError):
+        return ""
+
+
 def drawing_sheet(path):
     """The project's drawing sheet (`page_layout_descr_file`), resolved; None for KiCad's default."""
-    pro = _project(path)
-    try:
-        with open(pro, encoding="utf-8") as fh:
-            f = (json.load(fh).get("schematic", {}) or {}).get("page_layout_descr_file", "")
-    except (OSError, ValueError):
-        return None
+    f = _page_layout(path)
     if not f:
         return None
     folder = os.path.dirname(os.path.abspath(path))
-    f = f.replace("${KIPRJMOD}", folder)
+    f = consumes.expand(f, folder, _text_vars(_project(path)))
     return os.path.normpath(f if os.path.isabs(f) else os.path.join(folder, f))
 
 
@@ -116,12 +133,10 @@ def board_models(pcb, cli):
     with open(pcb, encoding="utf-8") as fh:
         refs = sorted(set(re.findall(r'\(model "([^"]+)"', fh.read())))
     folder = os.path.dirname(os.path.abspath(pcb))
-    names = dict(_text_vars(_project(pcb)), KIPRJMOD=folder, KICAD10_3DMODEL_DIR=model_dir(cli) if cli else "")
+    names = dict(_text_vars(_project(pcb)), KICAD10_3DMODEL_DIR=model_dir(cli) if cli else "")
     out = {}
     for ref in refs:
-        p = ref
-        for _ in range(4):  # variables may name variables (OPENDAP_KICAD_3DMODELS uses KIPRJMOD)
-            p = re.sub(r"\$\{([A-Za-z0-9_]+)\}", lambda m: names.get(m.group(1), m.group(0)), p)
+        p = consumes.expand(ref, folder, names)  # variables may name variables (OPENDAP_KICAD_3DMODELS)
         out[ref] = os.path.normpath(p if os.path.isabs(p) else os.path.join(folder, p))
     return out
 
@@ -142,21 +157,23 @@ class Sch:
         path = os.path.join(comp, src["path"])
         folder = os.path.dirname(src["path"])
         files = [os.path.join(folder, f) for f in sheet_files(path)] + [_project(src["path"])]
-        if src["kicad_theme"]:
-            files.append(src["kicad_theme"])
         out = {f: os.path.join(comp, f) for f in files}
+        if src["kicad_theme"]:
+            out[src["kicad_theme"]] = theme_path(comp, src["kicad_theme"])
         wks = drawing_sheet(path)
         if wks:
             rel = os.path.relpath(wks, comp)
-            out[rel if not rel.startswith("..") else wks] = wks
+            # outside the component (libs): keyed as the project writes it, so the stamp names no machine path
+            out[rel if not rel.startswith("..") else _page_layout(path)] = wks
         return out
 
     def generate(self, comp, src, work):
         cli = kicad_cli()
         if not cli:
             raise Unavailable("kicad-cli not found (install KiCad 10 or set KICAD_CLI)")
-        theme = os.path.join(comp, src["kicad_theme"]) if src["kicad_theme"] else ""
-        env, path = _env(work, theme), os.path.join(comp, src["path"])
+        theme = theme_path(comp, src["kicad_theme"]) if src["kicad_theme"] else ""
+        path = os.path.join(comp, src["path"])
+        env = _env(work, theme, path)
         out = {}
         pdf = os.path.join(work, "schematic.pdf")
         _run([cli, "sch", "export", "pdf", *_theme_args(theme), "-o", pdf, path], env)
@@ -180,8 +197,9 @@ class Pcb:
         return ("kicad", version()) if kicad_cli() else None
 
     def inputs(self, comp, src):
-        files = [src["path"], _project(src["path"])] + ([src["kicad_theme"]] if src["kicad_theme"] else [])
-        out = {f: os.path.join(comp, f) for f in files}
+        out = {f: os.path.join(comp, f) for f in (src["path"], _project(src["path"]))}
+        if src["kicad_theme"]:
+            out[src["kicad_theme"]] = theme_path(comp, src["kicad_theme"])
         out.update(board_models(os.path.join(comp, src["path"]), kicad_cli()))
         return out
 
@@ -197,8 +215,9 @@ class Pcb:
         cli = kicad_cli()
         if not cli:
             raise Unavailable("kicad-cli not found (install KiCad 10 or set KICAD_CLI)")
-        theme = os.path.join(comp, src["kicad_theme"]) if src["kicad_theme"] else ""
-        env, path = _env(work, theme), os.path.join(comp, src["path"])
+        theme = theme_path(comp, src["kicad_theme"]) if src["kicad_theme"] else ""
+        path = os.path.join(comp, src["path"])
+        env = _env(work, theme, path)
         stem, out = os.path.splitext(os.path.basename(path))[0], {}
         svgdir = os.path.join(work, "pcb")
         _run([cli, "pcb", "export", "svg", "--mode-multi", "--layers", ",".join(self.layers(path, src)),

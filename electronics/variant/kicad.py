@@ -9,6 +9,8 @@
 - `nets(xml)` reads the same export's nets: name and nodes (reference, pin, pin type);
   `interface_tables(text)` reads a sheet's interface tables (a `Net` column and an `Absent state…` column).
 - `drop_symbols()` removes the symbols of a set of references from a sheet (the variant's ERC copy).
+- `project_paths()` resolves ${KIPRJMOD} and ${ODAP_LIBS_DIR} in a copied project file or library table
+  (pcb/consumes.py `expand()`).
 
 Edits are made on the text, by span, so everything else in the file stays byte-identical.
 """
@@ -20,6 +22,8 @@ import sys
 import xml.etree.ElementTree as ET
 
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "core", "kicad"))
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "pcb"))
+import consumes  # noqa: E402  the libs pin: ${ODAP_LIBS_DIR} (D-LIBS-PIN)
 import kicadcli  # noqa: E402  the one kicad-cli locator (HL-11)
 
 NOISE = re.compile(r"^(Fontconfig warning|.*assert .* failed in Get\(\)).*$\n?", re.M)
@@ -34,6 +38,14 @@ def run(kcli, args, cwd=None, timeout=1800):
                        stdin=subprocess.DEVNULL)
     r.stdout, r.stderr = NOISE.sub("", r.stdout), NOISE.sub("", r.stderr)
     return r
+
+
+def project_paths(fn, text, project_dir):
+    """A copied project file or library table with ${KIPRJMOD} and ${ODAP_LIBS_DIR} resolved, since the copy lives
+    away from the project and its component's libs pin; any other file as it is."""
+    if fn.endswith((".kicad_pro", "-lib-table")):
+        return consumes.expand(text, project_dir)
+    return text
 
 
 def version(kcli):

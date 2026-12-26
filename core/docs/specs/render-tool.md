@@ -14,7 +14,7 @@ A component is a folder with an `outputs.toml` (`opendap.outputs/v1`, RFC 0021 ย
 | `update [PATH...]` | sources, `outputs/` | Regenerates each component's outputs; writes a file only when its bytes change; `--dry-run` names what it would write |
 | `check [PATH...]` | stamp, sources, `outputs/` | Every component current (RFC 0021 ยง4.3), by hashing only; `--regenerate` updates first and fails when `outputs/` then differs from git's index |
 
-A source's `path` is a file inside the component (a link out of it is refused) with its adapter's extension (`.kicad_sch`, `.kicad_pcb`, `.FCStd`, `.blend`; freecadcmd would run a `.py` it is given, so it gets only the export script, and the paths by environment; Blender runs with `--disable-autoexec`), a `kicad_theme` is a `.json` file inside the component, and its `name`, the folder under `outputs/`, is one plain segment (letters, digits, `.`, `_`, `-`; `outputs.invalid` otherwise). `update` refuses an `outputs/` that is a link, lies outside the component or holds a link (`outputs.unsafe`), so writing and removing never reach a file outside it.
+A source's `path` is a file inside the component (a link out of it is refused) with its adapter's extension (`.kicad_sch`, `.kicad_pcb`, `.FCStd`, `.blend`; freecadcmd would run a `.py` it is given, so it gets only the export script, and the paths by environment; Blender runs with `--disable-autoexec`), a `kicad_theme` is a `.json` file inside the component or `${ODAP_LIBS_DIR}/<path>.json` in the libs release the component pins (`component.toml` `[consumes] libs`), and its `name`, the folder under `outputs/`, is one plain segment (letters, digits, `.`, `_`, `-`; `outputs.invalid` otherwise). `update` refuses an `outputs/` that is a link, lies outside the component or holds a link (`outputs.unsafe`), so writing and removing never reach a file outside it.
 
 PATH is a component, a folder holding components, or a file inside one; the default is the current folder. Exit status: 0 current or written, 1 stale, failed or a program missing (`render.unavailable`), 2 usage error. Errors carry a stable code, a hint and a fix ([command standard](../../../core/docs/specs/command-standard.md)).
 
@@ -27,7 +27,7 @@ PATH is a component, a folder holding components, or a file inside one; the defa
 | `freecad` | `freecadcmd` (`ODAP_FREECADCMD`) | `<name>.glb` |
 | `blender` | `blender --background --factory-startup` (`ODAP_BLENDER`) | `render/<view>.png`, `<name>.glb` |
 
-KiCad runs with a fresh `KICAD_CONFIG_HOME` that holds only the declared `kicad_theme`; KiCad's stock 3D models come from `KICAD10_3DMODEL_DIR`, else from beside the app's `kicad-cli`.
+KiCad runs with a fresh `KICAD_CONFIG_HOME` that holds only the declared `kicad_theme`, and with `ODAP_LIBS_DIR` set to the pinned libs checkout when the component pins one (its drawing sheet and 3D models may name it; stamp keys keep the variable form); KiCad's stock 3D models come from `KICAD10_3DMODEL_DIR`, else from beside the app's `kicad-cli`.
 
 ## 3. Determinism
 

@@ -25,7 +25,8 @@ outputs.toml (opendap.outputs/v1), at the component's root, beside export/:
     type = "kicad-sch"               # kicad-sch | kicad-pcb | freecad | blender
     path = "hardware/demo/demo.kicad_sch"   # relative to this folder
     # name = "demo"                  # the folder under outputs/, one plain name (default: the file's stem)
-    # kicad_theme = "lib/colour-themes/opendap.json"   # KiCad sources: a colour theme file in the component
+    # kicad_theme = "lib/colour-themes/opendap.json"   # KiCad sources: a colour theme file in the component,
+    #                                                  # or "${ODAP_LIBS_DIR}/kicad/colour-themes/opendap.json"
 
     [[source]]
     type = "kicad-pcb"

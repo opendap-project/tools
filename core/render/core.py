@@ -3,6 +3,7 @@
 A component is a folder with an `outputs.toml` (`opendap.outputs/v1`); its outputs live in `outputs/` beside it,
 with `outputs/stamp.json` (`opendap.outputs-stamp/v1`) and a generated `outputs/README.md`.
 """
+import contextlib
 import hashlib
 import json
 import os
@@ -127,6 +128,27 @@ def _inside(top, p, extensions):
             and p.lower().endswith(extensions) and full.lower().endswith(extensions))
 
 
+def _libs_theme(top, theme):
+    """True when THEME is "${ODAP_LIBS_DIR}/<path>.json" and names a file in the libs checkout the component at TOP
+    pins (component.toml [consumes] libs, D-LIBS-PIN)."""
+    prefix = "${ODAP_LIBS_DIR}/"
+    rel = theme[len(prefix):]
+    if not theme.startswith(prefix) or os.path.isabs(rel) or ".." in rel.split("/") or not rel.lower().endswith(".json"):
+        return False
+    with _pin_problems():
+        full = kicad.theme_path(top, theme)
+    return "${" not in full and os.path.isfile(full)
+
+
+@contextlib.contextmanager
+def _pin_problems():
+    """A libs pin the workspace cannot serve (no checkout, unknown tag, off the tag) as this tool's Problem."""
+    try:
+        yield
+    except kicad.consumes.clikit.CliError as e:
+        raise Problem(e.code, e.message, e.hint, e.fix, e.status) from None
+
+
 def _source(path, i, s):
     where = "%s: source %d" % (path, i + 1)
     a = ADAPTERS.get(s.get("type"))
@@ -144,10 +166,10 @@ def _source(path, i, s):
                       "path is relative to the folder of outputs.toml, inside it, with the adapter's extension",
                       "odw render --help", 2)
     theme = s.get("kicad_theme")
-    if theme and not (isinstance(theme, str) and _inside(top, theme, (".json",))):
+    if theme and not (isinstance(theme, str) and (_inside(top, theme, (".json",)) or _libs_theme(top, theme))):
         raise Problem("outputs.invalid", "%s: no theme file %s in the component" % (where, theme),
-                      "kicad_theme is a .json file relative to the folder of outputs.toml, inside it",
-                      "odw render --help", 2)
+                      "kicad_theme is a .json file relative to the folder of outputs.toml, inside it, or "
+                      "\"${ODAP_LIBS_DIR}/...\" in the libs release the component pins", "odw render --help", 2)
     src = dict(a.defaults, **s)
     src.setdefault("name", os.path.splitext(os.path.basename(p))[0])
     if not isinstance(src["name"], str) or not NAME.fullmatch(src["name"]):
@@ -166,7 +188,8 @@ def options_hash(src):
 
 
 def inputs_of(comp, src):
-    return {k: sha_file(v) for k, v in sorted(ADAPTERS[src["type"]].inputs(comp, src).items())}
+    with _pin_problems():
+        return {k: sha_file(v) for k, v in sorted(ADAPTERS[src["type"]].inputs(comp, src).items())}
 
 
 # ---------------------------------------------------------------- update
@@ -180,7 +203,8 @@ def generate(comp, sources, log):
         log("%s: %s %s" % (os.path.basename(comp), src["type"], src["path"]))
         with tempfile.TemporaryDirectory(prefix="odw-render-") as work:
             try:
-                out = a.generate(comp, src, work)
+                with _pin_problems():
+                    out = a.generate(comp, src, work)
             except kicad.Unavailable as e:
                 raise Problem("render.unavailable", "%s: %s" % (src["path"], e), "odw render list shows each adapter",
                               "odw render list --json") from None

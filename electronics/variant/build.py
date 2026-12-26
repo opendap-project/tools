@@ -271,8 +271,7 @@ def apply(variant, catalog, pro, out, kcli, checks=True, log=lambda s: None, sou
     for fn in files:
         with open(os.path.join(src, fn), encoding="utf-8") as fh:
             text = fh.read()
-        if fn.endswith(".kicad_pro") or fn in DESIGN_FILES:
-            text = text.replace("${KIPRJMOD}", project_dir)
+        text = kicad.project_paths(fn, text, project_dir)
         if fn.endswith(".kicad_pro"):
             pro_data = json.loads(text)
             pro_data.setdefault("text_variables", {})["VARIANT"] = variant.name

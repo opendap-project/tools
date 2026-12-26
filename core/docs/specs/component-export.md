@@ -67,7 +67,7 @@ libs = "v0.3.13"
 
 - **Read** with `odw.workspace.consumed(component_toml)`, which returns `{repository: tag}` (empty without the file or the table).
 - **Enforced** with `odw.workspace.pinned_checkout(repository, tag)`: the workspace's one checkout of that repository (`ODAP_<REPOSITORY>_DIR`, else its `repos.tsv` row inside the workspace) must be at the tag; otherwise the tool stops with `workspace.repo_not_found`, `workspace.pin_unknown` or `workspace.pin_mismatch` and the command that fixes it. No copy and no submodule of the consumed repository is kept in the component.
-- **libs** (the KiCad libraries and rule sets) is reached from KiCad through the path variable `${ODAP_LIBS_DIR}` (library tables, 3D models, `${ODAP_LIBS_DIR}/...` rule sources of `odw dru`). The electronics tools set it from the pin before KiCad runs (`electronics/pcb/consumes.py`: `odw dru`, the `kicad-erc` and `kicad-drc` hooks, the fab package).
+- **libs** (the KiCad libraries and rule sets) is reached from KiCad through the path variable `${ODAP_LIBS_DIR}` (library tables, 3D models, drawing sheet, `${ODAP_LIBS_DIR}/...` rule sources of `odw dru`, and an `odw render` `kicad_theme`). The electronics tools set it from the pin before KiCad runs, and resolve it in the paths they read themselves through one helper, `expand()` (`electronics/pcb/consumes.py`: `odw dru`, `odw render`, the craft check, `odw variant`, the `kicad-erc` and `kicad-drc` hooks, the fab package).
 
 `component.toml` is the consumer's record; `component.yaml` stays the producer's description of its export.
 
