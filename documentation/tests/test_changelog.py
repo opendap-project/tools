@@ -100,3 +100,10 @@ def test_a_linked_adr_is_not_read(repo, tmp_path_factory):
     outside.write_text(ADR.format(n=9, title="Outside", status="Accepted"))
     (repo / "board/docs/adr/0009-outside.md").symlink_to(outside)
     assert "Outside" not in changelog.render(repo / "board")
+
+
+def test_a_folder_without_docs_is_refused_not_reported_stale(repo, capsys):
+    assert docs.main(["changelog", str(repo / "nowhere"), "--check"]) == 2
+    assert docs.main(["changelog", str(repo / "board" / "docs" / "specs" / "pinout.md")]) == 2
+    assert "input.invalid" in capsys.readouterr().err
+    assert not (repo / "nowhere").exists()

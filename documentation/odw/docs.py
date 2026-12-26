@@ -267,6 +267,10 @@ def _main(argv):
 def _changelog(args):
     stale = 0
     for c in map(pathlib.Path, args.components):
+        if not (c / "docs").is_dir():
+            raise clikit.CliError("input.invalid", f"{c} is not a component folder (no docs/ in it)",
+                                  "COMPONENT is a folder with docs/: a repository root or a monorepo component",
+                                  "odw docs changelog --help", status=2)
         path = c / "CHANGELOG.md"
         current = changelog.is_current(c)
         if args.check:
