@@ -4,6 +4,7 @@ hooks/kicad-check.sh, the former entry point, which runs it. The hook definition
 
 Run from electronics/: python3 -m unittest tests.test_kicad_check
 """
+import importlib.util
 import json
 import os
 import shutil
@@ -271,6 +272,47 @@ class FabPackageChecks(KicadCheck):
         r = self.run_fab("bad.kicad_pro", "--check")
         self.assertEqual(r.returncode, 1)
         self.assertNotIn("nothing written", r.stdout)
+
+
+class FabPackageEngine(unittest.TestCase):
+    """HL-125: pcb/fab-package.sh only runs the Python engine, pcb/fab.py, which keeps its usage, messages and
+    JSON document."""
+
+    WRAPPER = os.path.join(ROOT, "pcb", "fab-package.sh")
+    ENGINE = os.path.join(ROOT, "pcb", "fab.py")
+
+    def engine(self):
+        spec = importlib.util.spec_from_file_location("fab", self.ENGINE)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    def test_the_script_only_runs_the_engine(self):
+        with open(self.WRAPPER, encoding="utf-8") as f:
+            lines = [x for x in f.read().splitlines() if x.strip() and not x.startswith("#")]
+        self.assertLessEqual(len(lines), 3)
+        self.assertIn("fab.py", lines[-1])
+        self.assertTrue(lines[-1].startswith("exec "))
+
+    def test_help_is_the_usage(self):
+        r = subprocess.run([self.WRAPPER, "--help"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0)
+        self.assertTrue(r.stdout.startswith("Build a fab + assembly package for one KiCad project, locally.\n"))
+        self.assertIn("Exit status: 0 package written", r.stdout)
+
+    def test_json_strings_escape_as_the_script_did(self):
+        jstr = self.engine().jstr
+        self.assertEqual(jstr(["a\"b\\c\td\x01\re"]), '"a\\"b\\\\c\\tde"')
+        self.assertEqual(jstr(["x", "y z"]), '"x", "y z"')
+        self.assertEqual(jstr([]), "")
+
+    def test_usage_errors(self):
+        for args, text in ((["--out"], "--out needs a DIR"), (["--frob"], "unknown flag --frob"),
+                           ([], "no project file given (PROJECT.kicad_pro)")):
+            r = subprocess.run([self.WRAPPER, *args], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 2, args)
+            self.assertEqual(r.stderr, f"fab-package.sh: error input.invalid: {text}\n  hint: the usage is in "
+                                       "fab-package.sh --help\n  fix: fab-package.sh --help\n")
 
 
 class FabPackageFlex(FabPackageChecks):
