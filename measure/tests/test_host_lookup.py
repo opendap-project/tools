@@ -66,7 +66,7 @@ def run(argv, cwd, env=None):
                           stdin=subprocess.DEVNULL, timeout=60)
 
 FOLDER = "measure"
-FILES = ['motion/motioncli.py']
+FILES = ['motion/motioncli.py', 'motion/capture.py', 'motion/analysis.py']
 
 
 def probe_py(mine, env):
