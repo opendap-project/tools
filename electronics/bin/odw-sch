@@ -1,0 +1,42 @@
+#!/bin/sh
+# Generate a board's KiCad schematic from its plugin or check it; find colliding text on its plots.
+#
+# Usage: odw sch generate CONFIG [--check] [--json]
+#        odw sch overlaps ROOT.kicad_sch [SVG_DIR]
+#
+# generate reads CONFIG, a schematic.toml (opendap.schematic/v1; docs/specs/schematic-generator.md), loads the
+# board plugin it names (plugin API 1, checked: inside CONFIG's repository, no links, this user's files) and
+# writes the project the plugin draws through the engine (schematic/gen); every sheet is read back for its
+# zones (CRAFT-170, -174). --check writes into a scratch folder and fails on any output that differs, is
+# missing or should be gone; it writes nothing. libs kicad/ comes from the release the component pins
+# (ODAP_LIBS_DIR, set here from component.toml when unset). overlaps plots every sheet with kicad-cli and
+# reports text that collides with text or lines (CRAFT-175), clearances, and zones (schematic/craft/overlaps.py).
+#
+# Examples:
+#   odw sch generate board/hardware/t1-main-board/schematic.toml --check
+#   odw sch overlaps board/hardware/t1-main-board/t1-main-board.kicad_sch
+#
+# Exit status: 0 written or current, 1 a collision or a difference, 2 usage, configuration, plugin or libs error.
+set -eu
+self="$(readlink -f "$0" 2>/dev/null || echo "$0")"
+here="$(cd "$(dirname "$self")/.." && pwd)"
+CLI_TOOL="odw sch"
+. "$here/lib/cli.sh"
+case "${1:-}" in
+  -h|--help|help) cli_header "$self" 19; exit 0 ;;
+  "") cli_header "$self" 19; exit 2 ;;
+  generate|overlaps) cmd="$1" ;;
+  -*) cli_usage "unknown flag $1" ;;
+  *) cli_usage "unknown command $1 (generate, overlaps)" ;;
+esac
+target=""
+for a in "$@"; do case "$a" in *.toml|*.kicad_sch) target="$a" ;; esac; done
+if [ -z "${ODAP_LIBS_DIR:-}" ] && [ -n "$target" ] && [ -f "$target" ]; then
+  libs="$(python3 "$here/pcb/consumes.py" libs-dir "$(dirname "$target")")" || exit 2
+  [ -n "$libs" ] && export ODAP_LIBS_DIR="$libs"
+fi
+if [ "$cmd" = overlaps ]; then
+  shift
+  exec python3 "$here/schematic/craft/overlaps.py" "$@"
+fi
+exec python3 "$here/schematic/gen/generate.py" "$@"

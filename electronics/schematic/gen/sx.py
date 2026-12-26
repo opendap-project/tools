@@ -1,52 +1,27 @@
-"""Minimal S-expression reader and number/string formatting for the KiCad files the generator writes.
-
-The engine's only S-expression import: every module takes parse, kids, kid, val, balanced, q and n from here,
-so the reader can be swapped for core/kicad/sexpr.py in one place."""
+"""The engine's one S-expression import: core/kicad/sexpr.py reads (parse, kids, kid, val) and
+core/kicad/sexpr_write.py formats (q, n). Both are loaded from their files under private names, never through
+sys.path, so a board plugin's own modules of the same name (sexpr, kicadcli) are neither shadowed nor shadow
+them. balanced() finds one form's end in a library file's text, which the reader has no call for."""
 
 from __future__ import annotations
 
-import re
+import importlib.util
+import os
 
-_TOKEN = re.compile(r'\s*(?:(\()|(\))|"((?:[^"\\]|\\.)*)"|([^\s()"]+))', re.S)
-
-
-def parse(text):
-    """Parse one S-expression into nested lists of strings (quoted strings unescaped)."""
-    stack, cur, pos = [], [], 0
-    while True:
-        m = _TOKEN.match(text, pos)
-        if not m:
-            if text[pos:].strip():
-                raise ValueError(f"unreadable S-expression at offset {pos}")
-            break
-        pos = m.end()
-        if m.group(1):
-            stack.append(cur)
-            cur = []
-        elif m.group(2):
-            done, cur = cur, stack.pop()
-            cur.append(done)
-        elif m.group(3) is not None:
-            cur.append(m.group(3).replace('\\"', '"').replace("\\\\", "\\"))
-        else:
-            cur.append(m.group(4))
-    return cur[0]
+CORE_KICAD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "core", "kicad")
 
 
-def kids(node, name):
-    return [k for k in node[1:] if isinstance(k, list) and k and k[0] == name]
+def _load(name):
+    spec = importlib.util.spec_from_file_location(f"_odw_core_kicad_{name}", os.path.join(CORE_KICAD, name + ".py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
 
-def kid(node, name):
-    for k in node[1:]:
-        if isinstance(k, list) and k and k[0] == name:
-            return k
-    return None
-
-
-def val(node, name, default=None):
-    k = kid(node, name)
-    return k[1] if k is not None and len(k) > 1 else default
+_reader = _load("sexpr")
+_writer = _load("sexpr_write")
+parse, kids, kid, val = _reader.parse, _reader.kids, _reader.kid, _reader.val
+q, n = _writer.q, _writer.n
 
 
 def balanced(text, start):
@@ -69,14 +44,3 @@ def balanced(text, start):
                 return i + 1
         i += 1
     raise ValueError("unbalanced S-expression")
-
-
-def q(s):
-    return '"' + str(s).replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n") + '"'
-
-
-def n(v):
-    v = round(float(v), 4)
-    if v == 0:
-        return "0"
-    return f"{v:g}" if v != int(v) else str(int(v))

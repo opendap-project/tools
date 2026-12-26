@@ -1,70 +1,81 @@
-"""The schematic engine on the fixture board (fixtures/board/board.py): the files it writes equal the goldens
-byte for byte, a second run writes the same bytes, and the configuration is the only board input.
+"""The schematic engine on the fixture board (fixtures/board: board.py, the plugin, and hardware/fixture-board/,
+its schematic.toml and committed outputs): `generate --check` finds every output current, a run writes the same
+bytes as committed, a nested sheet carries the bus alias, and the configuration is the only board input.
 
-Regenerate the goldens after a deliberate change, and review their diff:
-    UPDATE_GOLDEN=1 python3 -m unittest discover tests
+Regenerate the fixture's outputs after a deliberate change, and review their diff:
+    python3 generate.py generate tests/fixtures/board/hardware/fixture-board/schematic.toml
 """
 
+import contextlib
+import io
+import json
 import os
-import shutil
 import sys
-import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))       # electronics/schematic: the gen package
-sys.path.insert(0, os.path.join(HERE, "fixtures", "board"))
+GEN = os.path.dirname(HERE)
+sys.path.insert(0, os.path.dirname(GEN))       # electronics/schematic: the gen package
+sys.path.insert(0, GEN)
+for _k in [k for k in os.environ if k.startswith("GIT_")]:   # tests never inherit a hook's GIT_* (HL-64)
+    del os.environ[_k]
 
-import board  # noqa: E402
+import generate  # noqa: E402
 from gen import config, files, library, sx  # noqa: E402
 
-GOLDEN = os.path.join(HERE, "golden")
+BOARD = os.path.join(HERE, "fixtures", "board")
+CONFIG = os.path.join(BOARD, "hardware", "fixture-board", "schematic.toml")
+OUTPUTS = ["../lib/symbols/Fixture_Local.kicad_sym", "fixture-board.kicad_sch", "power.kicad_sch", "io.kicad_sch",
+           "io-pull.kicad_sch", "fixture-board.kicad_pro", "sym-lib-table", "fp-lib-table"]
 
 
-def build():
-    out = tempfile.mkdtemp()
-    names = board.build(out)
-    return out, names
+def run(*args):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+        status = generate.main(list(args))
+    return status, out.getvalue()
+
+
+def setup_fixture():
+    """The fixture's configuration loaded, as a generate run leaves it (for the unit tests below)."""
+    status, out = run("generate", CONFIG, "--check", "--json")
+    assert status == 0, out
 
 
 class Golden(unittest.TestCase):
-    def test_files_equal_the_goldens(self):
-        out, names = build()
-        try:
-            if os.environ.get("UPDATE_GOLDEN"):
-                shutil.rmtree(GOLDEN, ignore_errors=True)
-                shutil.copytree(out, GOLDEN)
-            self.assertEqual(sorted(names), sorted(os.listdir(GOLDEN)))
-            for name in names:
-                with open(os.path.join(out, name), "rb") as a, open(os.path.join(GOLDEN, name), "rb") as b:
-                    self.assertEqual(a.read(), b.read(), name)
-        finally:
-            shutil.rmtree(out)
+    def test_check_finds_every_output_current(self):
+        status, out = run("generate", CONFIG, "--check", "--json")
+        res = json.loads(out)
+        self.assertEqual(status, 0, res)
+        self.assertEqual(res["written"], OUTPUTS)
+        self.assertEqual((res["zones"], res["differs"]), ([], []))
 
-    def test_a_second_run_writes_the_same_bytes(self):
-        out1, names = build()
-        out2, _ = build()
+    def test_a_run_writes_the_committed_bytes(self):
+        before = {}
+        folder = os.path.dirname(CONFIG)
+        for rel in OUTPUTS:
+            with open(os.path.join(folder, rel), "rb") as fh:
+                before[rel] = fh.read()
         try:
-            for name in names:
-                with open(os.path.join(out1, name), "rb") as a, open(os.path.join(out2, name), "rb") as b:
-                    self.assertEqual(a.read(), b.read(), name)
+            self.assertEqual(run("generate", CONFIG)[0], 0)
+            for rel in OUTPUTS:
+                with open(os.path.join(folder, rel), "rb") as fh:
+                    self.assertEqual(fh.read(), before[rel], rel)
         finally:
-            shutil.rmtree(out1)
-            shutil.rmtree(out2)
+            for rel, data in before.items():
+                with open(os.path.join(folder, rel), "wb") as fh:
+                    fh.write(data)
 
     def test_nested_sheet_carries_the_bus_alias(self):
-        out, _ = build()
-        try:
-            with open(os.path.join(out, "io.kicad_sch"), encoding="utf-8") as fh:
-                io = fh.read()
-            with open(os.path.join(out, "io-pull.kicad_sch"), encoding="utf-8") as fh:
-                pull = fh.read()
-            self.assertIn('(property "Sheetfile" "io-pull.kicad_sch"', io)
-            self.assertIn('(pin "{CTRL}" bidirectional', io)
-            self.assertIn('(hierarchical_label "{CTRL}"', pull)
-            self.assertIn('"Value" "100 nF"', pull)           # the catalog's compaction
-        finally:
-            shutil.rmtree(out)
+        folder = os.path.dirname(CONFIG)
+        with open(os.path.join(folder, "io.kicad_sch"), encoding="utf-8") as fh:
+            io_ = fh.read()
+        with open(os.path.join(folder, "io-pull.kicad_sch"), encoding="utf-8") as fh:
+            pull = fh.read()
+        self.assertIn('(property "Sheetfile" "io-pull.kicad_sch"', io_)
+        self.assertIn('(pin "{CTRL}" bidirectional', io_)
+        self.assertIn('(hierarchical_label "{CTRL}"', pull)
+        self.assertIn('"Value" "100 nF"', pull)           # the catalog's compaction
 
 
 class Configuration(unittest.TestCase):
@@ -78,12 +89,12 @@ class Configuration(unittest.TestCase):
             config._current = saved
 
     def test_libraries_in_table_order(self):
-        board.setup()
+        setup_fixture()
         self.assertEqual(list(library.LIBS), ["opendap-fixture", "Fixture_Local", "Device", "power"])
         self.assertEqual([k for _, k in library.LIBS.values()], ["opendap", "local", "stock", "stock"])
 
     def test_project_file_keeps_the_text_variables_order(self):
-        board.setup()
+        setup_fixture()
         pro = files.project_file([], [], "wks", None, {"B": "2", "A": "1"}, {"unconnected_items": "warning"})
         self.assertLess(pro.index('"B": "2"'), pro.index('"A": "1"'))
         self.assertIn('"filename": "fixture-board.kicad_pro"', pro)
@@ -91,7 +102,7 @@ class Configuration(unittest.TestCase):
 
     def test_unknown_netclass_pattern_refused(self):
         with self.assertRaises(SystemExit):
-            files.netclasses(os.path.join(HERE, "fixtures", "board", "hardware", "netclasses.toml"), {"Nope": ["X"]})
+            files.netclasses(os.path.join(BOARD, "hardware", "netclasses.toml"), {"Nope": ["X"]})
 
 
 class Formatting(unittest.TestCase):

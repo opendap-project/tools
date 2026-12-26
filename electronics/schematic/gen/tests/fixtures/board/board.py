@@ -1,20 +1,27 @@
-"""A fixture board for the schematic engine: three blocks, one nested two levels deep, a bus alias, rails,
-catalog parts, a project-local symbol, a second source and a board swap. build(out) writes its project."""
+"""A fixture board plugin for the schematic engine (plugin API 1): three blocks, one nested two levels deep,
+a bus alias, rails, catalog parts, a project-local symbol it writes itself, a second source and a board swap.
+Run by `odw sch generate hardware/fixture-board/schematic.toml`."""
 
 from __future__ import annotations
 
-import os
 import types
-import uuid
 
-from gen import config, files, library
-from gen import drawparts as dp
-from gen import drawtables as dt
-from gen import layout as lo
-from gen.hierarchy import Project
-
-HERE = os.path.dirname(os.path.abspath(__file__))
+API = 1
 PROJECT = "fixture-board"
+LOCAL_LIB = "../lib/symbols/Fixture_Local.kicad_sym"
+E = "(effects (font (size 1.27 1.27)))"
+LOCAL_SYMBOLS = f"""(kicad_symbol_lib (version 20241209) (generator "fixture")
+  (symbol "LOCAL1" (pin_names (offset 1.016)) (exclude_from_sim no) (in_bom yes) (on_board yes)
+    (property "Reference" "U" (at 0 5.08 0) {E})
+    (property "Value" "LOCAL1" (at 0 -5.08 0) {E})
+    (property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
+    (property "Datasheet" "~" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
+    (symbol "LOCAL1_0_1" (rectangle (start -5.08 2.54) (end 5.08 -2.54) (stroke (width 0.254) (type default)) (fill (type background))))
+    (symbol "LOCAL1_1_1"
+      (pin input line (at -7.62 0 0) (length 2.54) (name "A" {E}) (number "1" {E}))
+      (pin input line (at 7.62 0 180) (length 2.54) (name "B" {E}) (number "2" {E}))))
+)
+"""
 
 PARTS = {
     "C_100n": {"kind": "C", "value": "100 nF", "spec": "16 V X7R", "Footprint": "Capacitor_SMD:C_0402_1005Metric",
@@ -48,19 +55,15 @@ def on_place(block, ref, f, value):
     return f
 
 
-def setup():
-    return config.configure(config.Config(
-        project=PROJECT, namespace=uuid.UUID("6b1d3c4e-0a7f-4e5b-9c2d-1f0e8a7b6c5d"),
-        date="2026-12-26", rev="A", holder="The OpenDAP Project", rails=["GND", "V3V3", "VBUS"],
-        libraries=config.Libraries(
-            kicad_dir=os.path.join(HERE, "libs", "kicad"), stock_dir=os.path.join(HERE, "stock"),
-            stock=["Device", "power"], local="Fixture_Local",
-            local_symbols=os.path.join(HERE, "hardware", "lib", "symbols", "Fixture_Local.kicad_sym"),
-            fp_stock=["Capacitor_SMD", "Resistor_SMD"], second_sources={"FX1": "Fixture Parts FX1-B"}),
-        catalog=types.SimpleNamespace(parts=PARTS, fields=fields, compact=compact), on_place=on_place))
+def setup(api):
+    api.configure(rails=["GND", "V3V3", "VBUS"], second_sources={"FX1": "Fixture Parts FX1-B"},
+                  catalog=types.SimpleNamespace(parts=PARTS, fields=fields, compact=compact), on_place=on_place)
+    api.write(LOCAL_LIB, LOCAL_SYMBOLS)        # the project-local library, written before it is read
+    api.library.reset_local()
 
 
-def draw_power(s):
+def draw_power(s, api):
+    dp, dt, lo = api.drawparts, api.drawtables, api.layout
     fl = lo.Flow(s)
     m = s.mark()
     g = lo.Group(s, "Regulator")
@@ -84,7 +87,8 @@ def draw_power(s):
     dt.corner_notes(s, ["1. A fixture block: the regulator, its decoupling and its feedback."])
 
 
-def draw_io(s):
+def draw_io(s, api):
+    dp, lo = api.drawparts, api.layout
     fl = lo.Flow(s)
     m = s.mark()
     g = lo.Group(s, "Control")
@@ -103,7 +107,8 @@ def draw_io(s):
     s.iface_rows = [["CTRL_B", "out", "high"]]
 
 
-def draw_pull(s):
+def draw_pull(s, api):
+    lo = api.layout
     fl = lo.Flow(s)
     m = s.mark()
     g = lo.Group(s, "Pull-up")
@@ -112,10 +117,10 @@ def draw_pull(s):
     s.rail_rows = [["V3V3", "C_100n", "the compacted part"]]
 
 
-def build(out):
-    """Draw the fixture board and write its project into `out`; returns the file names written."""
-    setup()
-    proj = Project()
+def build(proj, api):
+    """Draw the fixture board and write its project through api (plugin API 1)."""
+    setup(api)
+    dp, dt, lo, files, library = api.drawparts, api.drawtables, api.layout, api.files, api.library
     proj.aliases = {"CTRL": ["CTRL_A", "CTRL_B"]}
     root = proj.sheet(PROJECT + ".kicad_sch", "root", "Block diagram", "The fixture's blocks", "A3")
     power = proj.sheet("power.kicad_sch", "blk.power", "Power", "Regulator and decoupling")
@@ -125,9 +130,9 @@ def build(out):
     proj.number([root, power, io, pull])
     for s in proj.sheets:
         s.base = int(s.page) * 100
-    draw_power(power)
-    draw_io(io)
-    draw_pull(pull)
+    draw_power(power, api)
+    draw_io(io, api)
+    draw_pull(pull, api)
     for s in (power, io, pull):
         dt.finalize_tables(s)
         dp.local_flags(s)
@@ -142,23 +147,15 @@ def build(out):
     lo.layout_column(io, start=27.94, x=25.4, y_max=160.0)
     proj.assign_paths()
     lo.draw_root(root, ["1. A fixture of the schematic engine."])
-    os.makedirs(out, exist_ok=True)
-    written = []
-    for s in proj.sheets:
-        written.append(_write(out, s.name, proj.render(s)))
-    classes, pats = files.netclasses(os.path.join(HERE, "hardware", "netclasses.toml"), {"Signal": ["CTRL_*"]})
+    api.render(proj)
+    classes, pats = files.netclasses(api.source("../netclasses.toml"), {"Signal": ["CTRL_*"]})
     tv = {"OPENDAP_PROJECT": "Fixture", "OPENDAP_BASE_VARIANT": "full"}
-    written.append(_write(out, PROJECT + ".kicad_pro", files.project_file(
+    api.write(PROJECT + ".kicad_pro", files.project_file(
         classes, pats, "${ODAP_LIBS_DIR}/kicad/drawing-sheets/opendap.kicad_wks", proj.aliases, tv,
-        {"unconnected_items": "warning"})))
-    written.append(_write(out, "sym-lib-table", files.sym_table()))
-    written.append(_write(out, "fp-lib-table", files.fp_table()))
+        {"unconnected_items": "warning"}))
+    api.write("sym-lib-table", files.sym_table())
+    api.write("fp-lib-table", files.fp_table())
+    api.remove("stale.kicad_sch")              # an output an older run wrote: removed, or reported by the check
     unused = sorted(set(library.SECOND_SOURCES) - library.SECOND_SOURCES_USED)
-    assert not unused, unused
-    return written
-
-
-def _write(out, name, text):
-    with open(os.path.join(out, name), "w", encoding="utf-8") as fh:
-        fh.write(text)
-    return name
+    if unused:
+        raise SystemExit(f"fixture: second sources the board does not place: {unused}")

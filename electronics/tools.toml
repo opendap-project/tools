@@ -49,3 +49,11 @@ entry = "bin/odw-pcb"
 audience = "maintainer"
 stability = "preview"
 probe = [{ call = ["floorplan", "--dry-run", "--json", "{root}/pcb/floorplan/tests/fixtures/study/floorplan.toml"], reaches = "pcb/floorplan/floorplan.py" }]
+
+[[tool]]
+name = "sch"
+summary = "Generate a board's KiCad schematic from its plugin or check it; find colliding text on its plots"
+entry = "bin/odw-sch"
+audience = "maintainer"
+stability = "preview"
+probe = [{ call = ["generate", "--check", "--json", "{root}/schematic/gen/tests/fixtures/board/hardware/fixture-board/schematic.toml"], reaches = "schematic/gen/generate.py" }]

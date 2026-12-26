@@ -1,0 +1,18 @@
+# The fixture board's schematic project (opendap.schematic/v1): odw sch generate reads it and runs ../../board.py.
+schema = "opendap.schematic/v1"
+plugin = "../../board.py"
+
+[project]
+name = "fixture-board"
+namespace = "6b1d3c4e-0a7f-4e5b-9c2d-1f0e8a7b6c5d"
+date = "2026-12-26"
+rev = "A"
+holder = "The OpenDAP Project"
+
+[libraries]
+kicad_dir = "../../libs/kicad"       # a fixture outside any component; a board takes ${ODAP_LIBS_DIR}/kicad
+stock_dir = "../../stock"            # likewise; a board takes KiCad's stock symbols
+stock = ["Device", "power"]
+local = "Fixture_Local"
+local_symbols = "../lib/symbols/Fixture_Local.kicad_sym"
+fp_stock = ["Capacitor_SMD", "Resistor_SMD"]
