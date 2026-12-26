@@ -5,7 +5,7 @@ The documentation engines of the tools root: requirements as data, the docs gate
 ## Layout
 
 - `bin/odw-req` — requirements as data: import, render with `--check`, index every repository: [requirements as data](docs/specs/requirements-data.md)
-- `bin/odw-docs` — docs gates (links, private mentions, terms, working notes, status), the generated docs index and RFC application status: [docs gates](docs/specs/docs-gates.md)
+- `bin/odw-docs` — docs gates (links, private mentions, terms, working notes, status), the generated docs index, the generated component changelog and RFC application status: [docs gates](docs/specs/docs-gates.md)
 - `bin/odw-verify` — verification matrices as data: render, collect check results by variant, uncovered requirements: [verification matrices](docs/specs/verification.md)
 - `odw/` — their modules of the `odw` package (`docs`, `requirements`, `rfcstatus`, `verify`)
 - `tools.toml` — the tools this folder declares to the maintainers' umbrella command

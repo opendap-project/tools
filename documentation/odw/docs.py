@@ -4,6 +4,8 @@ Usage:
     odw docs check [--strict] [--json] PATH...   Markdown files or folders
     odw docs index DOCS_DIR [--readme R] [--check | --dry-run]   the table between <!-- index:start --> and
                                                      <!-- index:end -->
+    odw docs changelog COMPONENT... [--check | --dry-run]   COMPONENT/CHANGELOG.md from the repository's tags,
+                                                     the component's ADRs and its specs' Version items
     odw docs rfc-status [--workspace DIR] [--write DIR [--dry-run]] [--json]   which affected repositories
                                                      recorded each RFC
 
@@ -24,7 +26,7 @@ import pathlib
 import re
 import sys
 
-from odw import clikit, rfcstatus, workspace
+from odw import changelog, clikit, rfcstatus, workspace
 
 TOOL = "odw docs"
 
@@ -200,7 +202,8 @@ def main(argv=None):
 def _parser():
     ap = clikit.Parser(prog=TOOL, summary=clikit.summary("docs"), description="Docs gates and the docs index.",
                        examples=["odw docs check --strict docs/", "odw docs check --json README.md",
-                                 "odw docs index docs --dry-run", "odw docs rfc-status --json"])
+                                 "odw docs index docs --dry-run", "odw docs changelog board --check",
+                                 "odw docs rfc-status --json"])
     sub = ap.add_subparsers(dest="cmd", required=True, parser_class=clikit.Parser)
     ck = sub.add_parser("check")
     ck.add_argument("paths", nargs="+")
@@ -212,6 +215,11 @@ def _parser():
     mode.add_argument("--check", action="store_true")
     mode.add_argument("--dry-run", action="store_true", help="say whether the index would change; write nothing")
     ix.add_argument("--readme", help="the README that holds the index (default: DOCS_DIR/README.md)")
+    cl = sub.add_parser("changelog")
+    cl.add_argument("components", nargs="+", help="component folders (each with docs/)")
+    cmode = cl.add_mutually_exclusive_group()
+    cmode.add_argument("--check", action="store_true", help="exit 1 unless each CHANGELOG.md is current")
+    cmode.add_argument("--dry-run", action="store_true", help="say whether each file would change; write nothing")
     rs = sub.add_parser("rfc-status")
     rs.add_argument("--workspace")
     rs.add_argument("--write", metavar="DIR", help="write DIR/rfc-application.toml")
@@ -224,6 +232,8 @@ def _main(argv):
     args = _parser().parse_args(argv)
     if args.cmd == "rfc-status":
         return _rfc_status(args)
+    if args.cmd == "changelog":
+        return _changelog(args)
     if args.cmd == "index":
         d = pathlib.Path(args.docs_dir)
         readme = pathlib.Path(args.readme) if args.readme else d / "README.md"
@@ -252,6 +262,22 @@ def _main(argv):
         for f in findings:
             print(f"{f.path}:{f.line}: {f.severity}: {f.rule}: {f.message}")
     return 1 if failing else 0
+
+
+def _changelog(args):
+    stale = 0
+    for c in map(pathlib.Path, args.components):
+        path = c / "CHANGELOG.md"
+        current = changelog.is_current(c)
+        if args.check:
+            if not current:
+                stale += 1
+                print(f"{path} is not current: run odw docs changelog {c}", file=sys.stderr)
+        elif args.dry_run:
+            print(f"{TOOL}: would write {path} ({'unchanged' if current else 'changed'})", file=sys.stderr)
+        elif not current:
+            changelog.write(c)
+    return 1 if stale else 0
 
 
 def _rfc_status(args):

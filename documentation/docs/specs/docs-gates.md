@@ -28,6 +28,10 @@ A directory path is searched for Markdown, leaving out build trees (`target/`, `
 
 `docs/README.md` keeps its own introduction; the table of documents (title and status of every Markdown file under `docs/`, requirements READMEs excepted) is generated between `<!-- index:start -->` and `<!-- index:end -->`. `--readme PATH` puts the table in another README (an RFC repository indexes `text/` from its root README); `--check` fails when it is stale; `--dry-run` says whether the table would change and writes nothing.
 
+## Changelog (`odw docs changelog COMPONENT... [--check | --dry-run]`)
+
+Writes `COMPONENT/CHANGELOG.md` for a component folder (a repository root, or a component of a monorepo such as t1's `board/`) from three sources only: the repository's release tags (`v` followed by dot-separated numbers), the component's ADRs (`docs/adr/NNNN-*.md`: number, title, status word, `superseded by ADR NNNN` when the status names it, date) and the `Version` header item of its specs (`docs/specs/*.md`). One section per release that touched the component, newest first: the ADRs it added, the specs whose version it changed (with the version before), and the subject of each of its commits that touched the component. `Unreleased` compares the working tree with the last tag and lists decisions and spec versions only: commits enter with the tag that releases them, so the file stays current between releases and `--check` fails only when an ADR, a spec version or a tag changed. A spec states its version in the header; its file name carries none.
+
 ## RFC application (`odw docs rfc-status [--workspace DIR] [--write DIR [--dry-run]] [--json]`)
 
 An accepted RFC becomes Implemented when every repository it affects has recorded the outcome. The tool reads each RFC in the rfcs repository's `text/` and reports one row per affected repository:
