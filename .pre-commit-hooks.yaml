@@ -69,3 +69,17 @@
   language: script
   files: ((^|/)docs/requirements/requirements\.toml|(^|/)id-prefixes\.tsv)$
   pass_filenames: false
+- id: craft-rules-current
+  name: Craft standard rule tables rendered from the pinned rules (odw craft rules render --check)
+  description: The craft standard given in args (its tables between `odw craft rules` markers) equals its rendering from this release's electronics/craft/rules.toml; fails on a stale or missing table.
+  entry: electronics/bin/odw-craft rules render --check
+  language: script
+  pass_filenames: false
+  always_run: true
+- id: craft-limits-current
+  name: CRAFT limits copied from the pinned rules (odw craft rules limits)
+  description: Every CRAFT limit in the data file given in args (opendap.craft-limits/v1) equals the limit in that rule's row of this release's electronics/craft/rules.toml; fails naming the CRAFT id and limit that differ.
+  entry: electronics/bin/odw-craft rules limits
+  language: script
+  pass_filenames: false
+  always_run: true

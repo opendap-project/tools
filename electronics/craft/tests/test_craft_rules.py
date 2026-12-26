@@ -3,7 +3,8 @@
 - golden: tests/fixtures/craft-rules/pcb-craft-standard.md is libs' craft standard
   (kicad/docs/specs/pcb-craft-standard.md) with its rule tables between `odw craft rules` markers;
   rendering it from rules.toml changes nothing, and without the markers it is byte-identical to the
-  standard at libs v0.3.14;
+  standard at libs 62cacd4; the `odapkit craft rules` markers written before HL-43 are still read;
+- limits: a consumer's copy of CRAFT limits (opendap.craft-limits/v1) is checked against rules.toml;
 - every limit a check reads is stated in its rule's row, and every rule cites a source cell;
 - drift: the board and schematic checks take their limits and levels from rules.toml, and each
   level written in a check equals the data.
@@ -32,8 +33,8 @@ SCRIPTS = {"pcb-craft-check": os.path.join(ROOT, "pcb", "craft", "pcb-craft-chec
            "sch-craft-check": os.path.join(ROOT, "schematic", "craft", "sch-craft-check.py")}
 SPEC = os.path.join(HERE, "fixtures", "craft-rules", "pcb-craft-standard.md")
 TOOL = os.path.join(ROOT, "bin", "odw-craft")
-# sha256 of kicad/docs/specs/pcb-craft-standard.md at libs v0.3.11
-SPEC_SHA256 = "8db5e07019be78256513ef51cd512df2124acef38b4ccd9244d3e8c13a278a5f"
+# sha256 of kicad/docs/specs/pcb-craft-standard.md at libs 62cacd4 (after v0.3.16: odw replaces odapkit, HL-119)
+SPEC_SHA256 = "739f0d9d8b0880a37b418e86696717a73ec65ed85eaf6c555f560d1aedda8985"
 
 sys.path.insert(0, os.path.join(ROOT, "craft"))
 sys.path.insert(0, os.path.join(ROOT, "pcb", "craft"))
@@ -69,7 +70,7 @@ def _load(name):
 
 def unmark(text):
     """The standard without the markers (and the blank line each adds)."""
-    text = re.sub(r"<!-- >>> odapkit craft rules §[0-9.]+:[^\n]*-->\n\n", "", text)
+    text = re.sub(r"<!-- >>> odw craft rules §[0-9.]+:[^\n]*-->\n\n", "", text)
     return text.replace("\n" + craftrules.END + "\n", "")
 
 
@@ -104,7 +105,7 @@ class Golden(unittest.TestCase):
         self.assertEqual(craftrules.render(stale, self.rules), self.text)
 
     def test_missing_marker_is_an_error(self):
-        cut = re.sub(r"<!-- >>> odapkit craft rules §9\.6:.*?" + re.escape(craftrules.END), "", self.text, flags=re.S)
+        cut = re.sub(r"<!-- >>> odw craft rules §9\.6:.*?" + re.escape(craftrules.END), "", self.text, flags=re.S)
         with self.assertRaisesRegex(ValueError, "missing §9.6"):
             craftrules.render(cut, self.rules)
 
@@ -124,6 +125,90 @@ class Golden(unittest.TestCase):
             self.assertEqual(fix.returncode, 0, fix.stderr)
             with open(stale, encoding="utf-8") as fh:
                 self.assertEqual(fh.read(), self.text)
+
+
+def old_markers(text):
+    """The standard with the markers written before HL-43 (odapkit, toolkit-hardware)."""
+    text = re.sub(r"<!-- >>> odw craft rules (§[0-9.]+):[^\n]*-->",
+                  r"<!-- >>> odapkit craft rules \1: rendered from toolkit-hardware tools/craft/rules.toml; edit it, not this table -->",
+                  text)
+    return text.replace(craftrules.END, "<!-- <<< odapkit craft rules -->")
+
+
+class Markers(unittest.TestCase):
+    def setUp(self):
+        with open(SPEC, encoding="utf-8") as fh:
+            self.text = fh.read()
+        self.rules = craftrules.load()
+
+    def test_markers_name_odw_and_the_tools_file(self):
+        self.assertEqual(craftrules.BEGIN.format(section="3"), "<!-- >>> odw craft rules §3: rendered from tools "
+                         "electronics/craft/rules.toml; edit it, not this table -->")
+        self.assertEqual(craftrules.END, "<!-- <<< odw craft rules -->")
+        self.assertNotIn("odapkit", self.text)
+
+    def test_old_markers_are_read_and_rewritten(self):
+        old = old_markers(self.text)
+        self.assertEqual(old.count("<!-- <<< odapkit craft rules -->"), 13)
+        self.assertEqual(craftrules.render(old, self.rules), self.text)
+
+
+def limits_file(d, body, schema="opendap.craft-limits/v1"):
+    path = os.path.join(d, "craft-limits.toml")
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(f'schema = "{schema}"\n\n[limits]\n' + body)
+    return path
+
+
+GOOD_LIMITS = ('"CRAFT-02" = { text_set_mm = [[0.8, 0.15], [1.0, 0.15], [1.6, 0.24], [2.0, 0.3]] }\n'
+               '"CRAFT-05" = { silk_stroke_mm = 0.15 }\n"CRAFT-126" = { unit_pins_max = 64 }\n')
+
+
+class Limits(unittest.TestCase):
+    """A consumer's copy of CRAFT limits (opendap.craft-limits/v1) against the rules data: the libs generator's data
+    file, checked by the craft-limits-current shared hook at the pinned tools release."""
+
+    def setUp(self):
+        self.rules = craftrules.load()
+
+    def check(self, body, schema="opendap.craft-limits/v1"):
+        with tempfile.TemporaryDirectory() as d:
+            return craftrules.limit_mismatches(craftrules._read_toml(limits_file(d, body, schema)), self.rules)
+
+    def test_a_faithful_copy_passes(self):
+        self.assertEqual(self.check(GOOD_LIMITS), [])
+
+    def test_a_different_value_names_the_rule_and_the_limit(self):
+        self.assertEqual(self.check('"CRAFT-05" = { silk_stroke_mm = 0.2 }\n'),
+                         ["CRAFT-05 silk_stroke_mm: 0.2, rules.toml 0.15"])
+
+    def test_an_unknown_rule_or_limit_is_a_mismatch(self):
+        self.assertEqual(self.check('"CRAFT-999" = { x = 1 }\n"CRAFT-05" = { silk_mm = 0.15 }\n'),
+                         ["CRAFT-999: no such rule in rules.toml", "CRAFT-05 silk_mm: not a limit of the rule in rules.toml"])
+
+    def test_a_list_limit_compares_whole(self):
+        got = self.check('"CRAFT-02" = { text_set_mm = [[0.8, 0.15], [1.0, 0.15]] }\n')
+        self.assertEqual(len(got), 1)
+        self.assertTrue(got[0].startswith("CRAFT-02 text_set_mm: "), got)
+
+    def test_wrong_schema(self):
+        with self.assertRaisesRegex(ValueError, "opendap.craft-limits/v1"):
+            self.check(GOOD_LIMITS, schema="opendap.other/v1")
+
+    def test_cli(self):
+        with tempfile.TemporaryDirectory() as d:
+            ok = subprocess.run([TOOL, "rules", "limits", limits_file(d, GOOD_LIMITS), "--json"],
+                                capture_output=True, text=True)
+            self.assertEqual(ok.returncode, 0, ok.stderr)
+            self.assertEqual(json.loads(ok.stdout), {"schema": "opendap.craft-limits-check/v1",
+                                                     "file": os.path.join(d, "craft-limits.toml"),
+                                                     "current": True, "mismatches": []})
+            bad = subprocess.run([TOOL, "rules", "limits", limits_file(d, '"CRAFT-05" = { silk_stroke_mm = 0.2 }\n')],
+                                 capture_output=True, text=True)
+            self.assertEqual(bad.returncode, 1)
+            self.assertIn("CRAFT-05 silk_stroke_mm: 0.2, rules.toml 0.15", bad.stderr)
+            usage = subprocess.run([TOOL, "rules", "limits"], capture_output=True, text=True)
+            self.assertEqual(usage.returncode, 2)
 
 
 class Data(unittest.TestCase):

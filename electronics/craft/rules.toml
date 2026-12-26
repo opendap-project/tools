@@ -1,6 +1,6 @@
 # The OpenDAP PCB craft rules, one entry per rule, in the order of the standard.
 # The tables of the craft standard (libs kicad/docs/specs/pcb-craft-standard.md) are rendered from
-# this file with `odapkit craft rules render`, and the craft checks read their limits from it.
+# this file with `odw craft rules render`, and the craft checks read their limits from it.
 # Every field is the standard's own text; `limits` holds the values a check or a generator reads,
 # each one stated in the rule's row. Schema: schemas/craft-rules.schema.json.
 schema = "opendap.craft-rules/v1"
@@ -940,7 +940,7 @@ enforcement = "CHK"
 id = "CRAFT-147"
 section = "9.4"
 level = "Q1"
-rule = "Variants are data (RFC 0011 rule 7): the base design fits every part (the full variant); DNP in the base design only on the unused footprint of an alternate pair, which carries `Alternate`. Other variants are KiCad 10 design variants written by `odapkit variant sync` from the variant files, never edited by hand."
+rule = "Variants are data (RFC 0011 rule 7): the base design fits every part (the full variant); DNP in the base design only on the unused footprint of an alternate pair, which carries `Alternate`. Other variants are KiCad 10 design variants written by `odw variant sync` from the variant files, never edited by hand."
 value = "—"
 why = "KiCad 10 stores per-variant DNP and field overrides per instance [K10]; hand edits would drift from the variant files"
 source = "RFC 0011; [KICAD-SCH]"
@@ -952,7 +952,7 @@ section = "9.4"
 level = "Q3"
 rule = "Simulation fields reference models inside the project (`${KIPRJMOD}`), never an absolute path; parts without a model on a simulated sheet are excluded from simulation."
 value = "—"
-why = "`odapkit sim` runs anywhere"
+why = "`odw sim` runs anywhere"
 source = "—"
 enforcement = "CHK"
 

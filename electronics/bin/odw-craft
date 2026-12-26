@@ -5,6 +5,7 @@
 #        odw craft check [--json] [--config FILE] [--target Qn] [--no-erc] ROOT.kicad_sch
 #        odw craft check [--json] [--target Qn] LIBRARY.kicad_sym
 #        odw craft rules render SPEC.md [--check]
+#        odw craft rules limits FILE
 #
 # A board runs pcb/craft/pcb-craft-check.py with KiCad's bundled Python (pcbnew), with its DRC folded
 # in (unless --no-drc). A schematic (the project's root sheet) or a symbol library runs
@@ -15,7 +16,8 @@
 # ($KICAD_APP, default /Applications/KiCad/KiCad.app).
 # The rules, their levels and the limits the checks read are data: craft/rules.toml
 # (schemas/craft-rules.schema.json). `rules render` writes the standard's rule tables from it
-# between their `odapkit craft rules` markers; with --check it only reports a stale table.
+# between their `odw craft rules` markers; with --check it only reports a stale table. `rules limits`
+# checks a copy of CRAFT limits (opendap.craft-limits/v1, such as the libs generator's) against it.
 #
 # Errors carry a stable dotted code, a hint and a fix (toolkit-host's lib/cli.sh, through lib/cli.sh).
 #
@@ -31,8 +33,8 @@ here="$(cd "$(dirname "$self")/.." && pwd)"
 CLI_TOOL="odw craft"
 . "$here/lib/cli.sh"
 case "${1:-}" in
-  -h|--help|help) cli_header "$self" 27; exit 0 ;;
-  "") cli_header "$self" 27; exit 2 ;;
+  -h|--help|help) cli_header "$self" 29; exit 0 ;;
+  "") cli_header "$self" 29; exit 2 ;;
   check) shift ;;
   rules) shift; exec "${ODAPKIT_PYTHON3:-python3}" "$here/craft/craftrules.py" "$@" ;;
   -*) cli_usage "unknown flag $1" ;;
