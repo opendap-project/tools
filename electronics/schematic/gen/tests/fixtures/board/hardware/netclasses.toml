@@ -1,0 +1,7 @@
+[[class]]
+name = "Power"
+width_outer_um = 300
+patterns = ["V3V3", "VBUS"]
+
+[[class]]
+name = "Signal"

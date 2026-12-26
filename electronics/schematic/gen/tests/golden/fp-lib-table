@@ -1,0 +1,7 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "Fixture")(type "KiCad")(uri "${ODAP_LIBS_DIR}/kicad/footprints/Fixture.pretty")(options "")(descr "libs kicad/"))
+  (lib (name "Fixture_Local")(type "KiCad")(uri "${KIPRJMOD}/../lib/footprints/Fixture_Local.pretty")(options "")(descr "Project-only footprints, written by generator/"))
+  (lib (name "Capacitor_SMD")(type "KiCad")(uri "${KICAD10_FOOTPRINT_DIR}/Capacitor_SMD.pretty")(options "")(descr "KiCad stock library"))
+  (lib (name "Resistor_SMD")(type "KiCad")(uri "${KICAD10_FOOTPRINT_DIR}/Resistor_SMD.pretty")(options "")(descr "KiCad stock library"))
+)
