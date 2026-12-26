@@ -46,9 +46,9 @@ The plugin is loaded from its file path only, never through `sys.path`, and only
 
 - `CONFIG` is a regular file of this user and not a link;
 - `plugin` is a relative path that resolves inside the git toplevel of `CONFIG`'s repository, with no link on the way;
-- the plugin's folder and every module file in it (`*.py`) are this user's and not links.
+- everything the import system can load from the plugin's folder is this user's, not a link and not writable by group or others: the folder, every folder below it that an import can name (packages, namespace packages, `__pycache__`), and every file in those with an importable suffix (`.py`, `.pyc`, extension modules: `importlib.machinery.all_suffixes()`), at any depth. Folders no import can spell (`hardware`, `.git`, data) are not descended.
 
-Anything else is refused before any plugin code runs: `input.invalid` for a missing file, an absolute path or a `CONFIG` outside any repository, `plugin.unsafe` for a link, a path outside the repository or another user's file (status 2). The plugin's folder is first on `sys.path` while it loads and builds, for its sibling imports, and removed afterwards. A plugin that declares another `API` is refused with `plugin.api`; an exception in `build` is `plugin.failed`, with the last frames of its traceback.
+Anything else is refused before any plugin code runs: `input.invalid` for a missing file, an absolute path or a `CONFIG` outside any repository, `plugin.unsafe` for a link, a path outside the repository, another user's file or one writable by group or others (status 2). The plugin's folder is first on `sys.path` while it loads and builds, for its sibling imports, and removed afterwards. Its modules load only from `.py` source, each opened without following a link and run from the descriptor that was checked: a file whose device, inode, size or modification time differs from what the check saw (swapped or added after it) is refused with `plugin.unsafe`, and so is a name the folder holds only as bytecode or a compiled module. Nothing is read from or written to `__pycache__`, and the folder's modules leave `sys.modules` when the run ends. A plugin that declares another `API` is refused with `plugin.api`; an exception in `build` is `plugin.failed`, with the last frames of its traceback.
 
 ### What `api` offers (API 1)
 

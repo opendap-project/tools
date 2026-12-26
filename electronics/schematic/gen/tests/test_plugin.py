@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 from unittest import mock
 
@@ -64,6 +65,14 @@ class Accepted(Repo):
         status, doc = run("generate", self.config, "--check")
         self.assertEqual(status, 0, doc)
 
+    def test_sibling_module_loads_from_the_checked_file(self):
+        with open(os.path.join(self.board, "helper.py"), "w", encoding="utf-8") as fh:
+            fh.write("X = 1\n")
+        self.edit(os.path.join(self.board, "board.py"), "import types\n", "import types\n\nimport helper  # noqa: F401\n")
+        status, doc = run("generate", self.config, "--check")
+        self.assertEqual(status, 0, doc)
+        self.assertFalse(os.path.exists(os.path.join(self.board, "__pycache__")))   # nothing cached, nothing read back
+
 
 class Refused(Repo):
     def test_plugin_is_a_link(self):
@@ -96,6 +105,107 @@ class Refused(Repo):
         os.symlink(self.board, os.path.join(self.tmp, "alias"))
         self.edit(self.config, 'plugin = "../../board.py"', 'plugin = "../../../alias/board.py"')
         self.assertEqual(self.code(self.config, "--check"), (2, "plugin.unsafe"))
+
+    def test_module_in_a_sibling_package_is_a_link(self):
+        pkg = os.path.join(self.board, "helpers")
+        os.makedirs(pkg)
+        open(os.path.join(pkg, "__init__.py"), "w").close()
+        os.symlink("../board.py", os.path.join(pkg, "mod.py"))
+        self.assertEqual(self.code(self.config, "--check"), (2, "plugin.unsafe"))
+
+    def test_package_folder_is_a_link(self):
+        os.makedirs(os.path.join(self.tmp, "elsewhere"))
+        os.symlink(os.path.join(self.tmp, "elsewhere"), os.path.join(self.board, "helpers"))
+        self.assertEqual(self.code(self.config, "--check"), (2, "plugin.unsafe"))
+
+    def test_cached_bytecode_is_a_link(self):
+        cache = os.path.join(self.board, "__pycache__")
+        os.makedirs(cache)
+        open(os.path.join(self.tmp, "x.pyc"), "w").close()
+        os.symlink(os.path.join(self.tmp, "x.pyc"), os.path.join(cache, "board.cpython-311.pyc"))
+        self.assertEqual(self.code(self.config, "--check"), (2, "plugin.unsafe"))
+
+    def test_group_writable_module(self):
+        path = os.path.join(self.board, "board.py")
+        os.chmod(path, 0o664)
+        self.assertEqual(self.code(self.config, "--check"), (2, "plugin.unsafe"))
+
+    def test_world_writable_cache_folder(self):
+        cache = os.path.join(self.board, "__pycache__")
+        os.makedirs(cache)
+        os.chmod(cache, 0o777)
+        self.assertEqual(self.code(self.config, "--check"), (2, "plugin.unsafe"))
+
+    def test_another_users_extension_module(self):
+        ext = os.path.join(self.board, "helper.cpython-311-darwin.so")
+        open(ext, "w").close()
+        real = os.lstat
+
+        def lstat(p, *a, **k):
+            st = real(p, *a, **k)
+            if p == ext:
+                return os.stat_result((st.st_mode, st.st_ino, st.st_dev, st.st_nlink, st.st_uid + 1, st.st_gid,
+                                       st.st_size, int(st.st_atime), int(st.st_mtime), int(st.st_ctime)))
+            return st
+        with mock.patch.object(os, "lstat", lstat):
+            self.assertEqual(self.code(self.config, "--check"), (2, "plugin.unsafe"))
+
+    def test_data_folders_and_files_are_not_import_paths(self):
+        # the fixture's hardware/ and libs/ hold data; a link among data files is not something import loads
+        os.symlink("Device.kicad_sym", os.path.join(self.board, "stock", "Alias.kicad_sym"))
+        status, doc = run("generate", self.config, "--check")
+        self.assertEqual(status, 0, doc)
+
+    def test_group_writable_plugin_folder(self):
+        os.chmod(self.board, 0o775)
+        self.assertEqual(self.code(self.config, "--check"), (2, "plugin.unsafe"))
+
+    def test_world_writable_package_folder(self):
+        pkg = os.path.join(self.board, "helpers")
+        os.makedirs(pkg)
+        open(os.path.join(pkg, "__init__.py"), "w").close()
+        os.chmod(pkg, 0o757)
+        self.assertEqual(self.code(self.config, "--check"), (2, "plugin.unsafe"))
+
+    def test_bytecode_only_module_does_not_load(self):
+        open(os.path.join(self.board, "helper.pyc"), "wb").close()
+        self.uses_helper()
+        self.assertEqual(self.code(self.config, "--check"), (2, "plugin.unsafe"))
+
+    def uses_helper(self):
+        self.edit(os.path.join(self.board, "board.py"), "import types\n", "import types\n\nimport helper  # noqa: F401\n")
+
+    def swap_after_check(self, path, text):
+        """Replace PATH with a new file holding TEXT right after the checks ran, before anything loads."""
+        real = plugin.Guard.__init__
+
+        def checked_then_swapped(guard, folder, seen, fix):   # the checks are done once the guard is made
+            real(guard, folder, seen, fix)
+            tmp = path + ".new"
+            with open(tmp, "w", encoding="utf-8") as fh:
+                fh.write(text)
+            os.replace(tmp, path)
+        return mock.patch.object(plugin.Guard, "__init__", checked_then_swapped)
+
+    def test_sibling_module_swapped_after_the_check(self):
+        helper = os.path.join(self.board, "helper.py")
+        with open(helper, "w", encoding="utf-8") as fh:
+            fh.write("X = 1\n")
+        self.uses_helper()
+        with self.swap_after_check(helper, "X = 2\n"):
+            self.assertEqual(self.code(self.config, "--check"), (2, "plugin.unsafe"))
+
+    def test_plugin_swapped_after_the_check(self):
+        path = os.path.join(self.board, "board.py")
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        with self.swap_after_check(path, text + "\n# changed\n"):
+            self.assertEqual(self.code(self.config, "--check"), (2, "plugin.unsafe"))
+
+    def test_module_added_after_the_check(self):
+        self.uses_helper()
+        with self.swap_after_check(os.path.join(self.board, "helper.py"), "X = 1\n"):
+            self.assertEqual(self.code(self.config, "--check"), (2, "plugin.unsafe"))
 
     def test_config_outside_any_repository(self):
         shutil.rmtree(os.path.join(self.tmp, ".git"))
@@ -168,11 +278,19 @@ class Unit(unittest.TestCase):
         self.assertEqual(plugin.owned(HERE, "file"), "is not a regular file")
         self.assertIsNone(plugin.owned(HERE, "dir"))
 
-    def test_plugin_folder_leaves_sys_path(self):
-        before = list(sys.path)
-        with plugin.on_path("/nowhere"):
-            self.assertEqual(sys.path[0], "/nowhere")
-        self.assertEqual(sys.path, before)
+    def test_plugin_folder_leaves_sys_path_and_the_finders(self):
+        before, finders = list(sys.path), list(sys.meta_path)
+        guard = plugin.Guard("/nowhere", {}, "fix")
+        with guard:
+            self.assertEqual((sys.path[0], sys.meta_path[0]), ("/nowhere", guard))
+        self.assertEqual((sys.path, sys.meta_path), (before, finders))
+
+    def test_the_plugins_modules_leave_sys_modules(self):
+        tmp = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp)
+        sys.modules["odw_test_mod"] = types.SimpleNamespace(__file__=os.path.join(tmp, "m.py"))
+        plugin.Guard(tmp, {}, "fix").purge()
+        self.assertNotIn("odw_test_mod", sys.modules)
 
 
 if __name__ == "__main__":

@@ -1,14 +1,20 @@
 """A board plugin and what the engine hands it: the safe loader and the Api (plugin API 1).
 
 The plugin is a Python module named by schematic.toml (`plugin`, relative to that file) that defines
-`API = 1` and `build(proj, api)`. It is loaded from its file path only. Before it runs, CONFIG, the plugin's
-folder and every module file in it must be regular files and folders (no links), this user's, and inside the
-git toplevel of CONFIG's repository; its folder is on sys.path only while it loads and builds, for its sibling
-imports. Spec: electronics/docs/specs/schematic-generator.md.
+`API = 1` and `build(proj, api)`. It is loaded from its file path only. Before it runs, CONFIG and the plugin
+must be regular files inside the git toplevel of CONFIG's repository, and everything the import system can
+load from the plugin's folder (import_paths: the folder, its package folders and __pycache__, every file with an
+importable suffix, at any depth) must be this user's, not a link, and not writable by group or others. Modules
+of the folder then load only from .py source, each read from the file descriptor that is checked against what
+the check saw (Guard: device, inode, size, mtime), never from cached bytecode or a compiled module; its folder is
+on sys.path only while it loads and builds, for its sibling imports, and its modules leave sys.modules after.
+Spec: electronics/docs/specs/schematic-generator.md.
 """
 
 from __future__ import annotations
 
+import importlib.abc
+import importlib.machinery
 import importlib.util
 import os
 import stat
@@ -45,7 +51,31 @@ def owned(path, kind):
         return f"is not a {'regular file' if kind == 'file' else 'folder'}"
     if st.st_uid != os.getuid():
         return "belongs to another user"
+    if st.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+        return "is writable by group or others"
     return None
+
+
+SUFFIXES = tuple(importlib.machinery.all_suffixes())     # .py, .pyc and the extension-module suffixes
+
+
+def import_paths(folder):
+    """Every path the import system may load from FOLDER on sys.path, as (path, kind): the folder, each folder
+    below it that an import can name (a package, a namespace package, __pycache__), and each file with an
+    importable suffix in those, at any depth. A link among them is listed as a file, so owned() refuses it
+    whatever it points to; folders whose names no import can spell (data, .git) are not descended."""
+    out = [(folder, "dir")]
+    for name in sorted(os.listdir(folder)):
+        p = os.path.join(folder, name)
+        if os.path.islink(p):
+            if name.isidentifier() or name.endswith(SUFFIXES):
+                out.append((p, "file"))
+        elif os.path.isdir(p):
+            if name.isidentifier():
+                out += import_paths(p)
+        elif name.endswith(SUFFIXES):
+            out.append((p, "file"))
+    return out
 
 
 def inside(top, base, rel, what, fix):
@@ -81,18 +111,29 @@ def load(config_path, rel, top, fix):
     folder = os.path.dirname(path)
     if not path.endswith(".py"):
         raise PluginError("input.invalid", f"plugin {rel} is not a Python file", "plugin names a .py module", fix)
-    for p, kind in [(folder, "dir")] + [(os.path.join(folder, f), "file") for f in sorted(os.listdir(folder))
-                                        if f.endswith(".py")] + [(path, "file")]:
+    why = owned(path, "file")
+    if why:
+        raise PluginError("input.invalid" if why == "does not exist" else "plugin.unsafe", f"{path} {why}",
+                          "the plugin is this user's own regular file", fix)
+    seen = {}
+    for p, kind in [(path, "file")] + import_paths(folder):
         why = owned(p, kind)
         if why:
-            raise PluginError("input.invalid" if why == "does not exist" else "plugin.unsafe", f"{p} {why}",
-                              "the plugin's folder and its modules are this user's own regular files", fix)
-    spec = importlib.util.spec_from_file_location("odw_sch_plugin", path)
+            raise PluginError("plugin.unsafe", f"{p} {why}",
+                              "everything import can load from the plugin's folder (modules, packages, __pycache__, "
+                              "extension modules) is this user's own, no link, not writable by group or others", fix)
+        seen[p] = _identity(os.lstat(p))
+    guard = Guard(folder, seen, fix)
+    spec = importlib.util.spec_from_file_location("odw_sch_plugin", path, loader=_Loader(path, guard))
     mod = importlib.util.module_from_spec(spec)
-    with on_path(folder):
+    with guard:
         try:
             spec.loader.exec_module(mod)
+        except PluginError:
+            guard.purge()
+            raise
         except Exception as e:                      # noqa: BLE001 a plugin error is reported, not raised
+            guard.purge()
             raise PluginError("plugin.failed", f"{rel} failed to load: {type(e).__name__}: {e}",
                               "run the plugin's own tests", fix) from e
     version = getattr(mod, "API", None)
@@ -103,22 +144,84 @@ def load(config_path, rel, top, fix):
                           "electronics/docs/specs/schematic-generator.md, or use the tools release it was written for")
     if not callable(getattr(mod, "build", None)):
         raise PluginError("input.invalid", f"{rel} has no build(proj, api)", "a plugin defines build(proj, api)", fix)
-    return mod, folder
+    return mod, guard
 
 
-class on_path:
-    """FOLDER first on sys.path for the plugin's sibling imports, removed again afterwards."""
+def _identity(st):
+    return (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns)
 
-    def __init__(self, folder):
-        self.folder = folder
+
+class _Loader(importlib.abc.Loader):
+    """Runs one .py module of the plugin's folder from the file descriptor it checks: opened without following a
+    link, fstat'ed, and refused unless it is the file the check saw; compiled from those bytes, never cached."""
+
+    def __init__(self, path, guard):
+        self.path, self.guard = path, guard
+
+    def create_module(self, spec):
+        return None
+
+    def exec_module(self, module):
+        try:
+            fd = os.open(self.path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        except OSError as e:
+            raise self.guard.unsafe(self.path, f"cannot be opened as a regular file ({e.strerror})") from None
+        with os.fdopen(fd, "rb") as fh:
+            st = os.fstat(fh.fileno())
+            if not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid() or st.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+                raise self.guard.unsafe(self.path, "is not this user's own regular file")
+            if self.guard.seen.get(self.path) != _identity(st):
+                raise self.guard.unsafe(self.path, "changed or appeared after the check")
+            source = fh.read()
+        exec(compile(source, self.path, "exec", dont_inherit=True), module.__dict__)   # noqa: S102 the checked plugin
+
+
+class Guard(importlib.abc.MetaPathFinder):
+    """While a plugin loads and builds: its folder first on sys.path (namespace packages), and this finder first
+    on sys.meta_path, so a module of the folder loads only through _Loader; a name the folder holds only as
+    bytecode or a compiled module is refused. purge() drops the folder's modules from sys.modules."""
+
+    def __init__(self, folder, seen, fix):
+        self.folder, self.seen, self.fix = folder, seen, fix
+
+    def unsafe(self, path, why):
+        return PluginError("plugin.unsafe", f"{path} {why}", "a plugin's modules are loaded exactly as checked: "
+                           "nothing in its folder changes while odw sch runs", self.fix)
+
+    def find_spec(self, name, path=None, target=None):
+        leaf = name.rpartition(".")[2]
+        for d in [self.folder] if path is None else list(path):   # top level, or a package's folders
+            d = os.path.abspath(d)
+            if d != self.folder and not d.startswith(self.folder + os.sep):
+                continue
+            base = os.path.join(d, leaf)
+            init = os.path.join(base, "__init__.py")
+            if os.path.isdir(base) and os.path.lexists(init):
+                return importlib.util.spec_from_file_location(name, init, loader=_Loader(init, self),
+                                                              submodule_search_locations=[base])
+            if os.path.lexists(base + ".py"):
+                return importlib.util.spec_from_file_location(name, base + ".py", loader=_Loader(base + ".py", self))
+            if any(os.path.lexists(base + suf) for suf in SUFFIXES):
+                raise self.unsafe(base, "exists only as bytecode or a compiled module; a plugin loads from .py source")
+        return None
 
     def __enter__(self):
         sys.path.insert(0, self.folder)
+        sys.meta_path.insert(0, self)
+        return self
 
     def __exit__(self, *exc):
+        if self in sys.meta_path:
+            sys.meta_path.remove(self)
         if self.folder in sys.path:
             sys.path.remove(self.folder)
         return False
+
+    def purge(self):
+        for name, m in list(sys.modules.items()):
+            f = getattr(m, "__file__", None) or ""
+            if f.startswith(self.folder + os.sep):
+                del sys.modules[name]
 
 
 class Api:

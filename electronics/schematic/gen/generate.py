@@ -32,7 +32,7 @@ import tomllib  # noqa: E402
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))       # electronics/schematic: the gen package
 from gen import config, hierarchy  # noqa: E402
-from gen.plugin import Api, PluginError, check_config, inside, load, on_path  # noqa: E402
+from gen.plugin import Api, PluginError, check_config, inside, load  # noqa: E402
 
 TOOL = "odw sch generate"
 SCHEMA = "opendap.schematic/v1"
@@ -129,12 +129,12 @@ def run(cfg_arg, check):
     cfg_path, top = check_config(cfg_arg, fix)
     settings = read_settings(cfg_path, fix)
     engine = Engine(cfg_path, settings, top)
-    mod, folder = load(cfg_path, settings["plugin"], top, fix)
+    mod, guard = load(cfg_path, settings["plugin"], top, fix)
     scratch = tempfile.mkdtemp(prefix="odw-sch-") if check else None
     try:
         api = Api(engine, settings, os.path.dirname(cfg_path), top, check, scratch)
         proj = hierarchy.Project()
-        with on_path(folder):
+        with guard:
             try:
                 mod.build(proj, api)
             except PluginError:
@@ -157,6 +157,7 @@ def run(cfg_arg, check):
                 "zones": [{"file": r, "finding": f} for r, f in zones],
                 "differs": [{"file": r, "why": w} for r, w in differs]}
     finally:
+        guard.purge()
         if scratch:
             shutil.rmtree(scratch, ignore_errors=True)
 
