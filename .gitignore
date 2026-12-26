@@ -1,7 +1,7 @@
 # >>> odw sync: managed block from the workspace templates; edit them, not this block
 .DS_Store
 .claude/settings.local.json
-# Generated trees kept out of indexers (odapkit noindex): the renamed trees and their symlinks
+# Generated trees kept out of indexers (odw noindex): the renamed trees and their symlinks
 *.noindex
 
 # Rust
@@ -23,5 +23,6 @@ _autosave-*
 ~*.lck
 fab/
 # <<< odw sync
+
 # The fab package's board steps are source, not a package output (fab/ above).
 !/electronics/pcb/fab/
