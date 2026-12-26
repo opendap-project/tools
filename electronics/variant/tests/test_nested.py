@@ -1,6 +1,6 @@
 """odw variant on a project whose blocks keep their sheets in folders of their own (the fixture's blk.sensor in
 sensor/): the design files, the snapshot, the interface tables and the absent-state owners follow the sheet tree.
-No KiCad; `test_variant.KiCadFixture` builds the same fixture with kicad-cli.
+No KiCad; `test_kicad_fixture.KiCadFixture` builds the same fixture with kicad-cli.
 """
 import os
 import shutil
