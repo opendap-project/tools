@@ -298,8 +298,9 @@ def documents(p, o, out, log, work, flex):
     if rc:
         raise Stop(rc)
     say("== Interactive HTML BOM")
-    if run([p.kpy, "-m", "InteractiveHtmlBom.generate_interactive_bom", "--no-browser", "--dest-dir", out,
-            "--name-format", "%f-ibom", p.pcb], log, check=False):
+    # -m puts the current folder on sys.path: run it from the package's private work folder.
+    if run([p.kpy, "-m", "InteractiveHtmlBom.generate_interactive_bom", "--no-browser", "--dest-dir",
+            os.path.abspath(out), "--name-format", "%f-ibom", p.pcb], os.path.abspath(log), check=False, cwd=work):
         sys.stderr.write("WARNING: Interactive HTML BOM failed (install it with env/setup.sh)\n")
 
 
@@ -320,10 +321,20 @@ def manifest(p, out):
         fh.write("\n".join(lines) + "\n")
 
 
+def fresh(out):
+    """An empty package folder at `out` with its gerbers/: what is there is removed as `rm -rf` removes it, a symlink
+    as a link (never followed, a trailing slash included), and a path that is still there stops the run."""
+    out = out.rstrip("/") or out
+    if os.path.islink(out) or (os.path.lexists(out) and not os.path.isdir(out)):
+        os.unlink(out)
+    elif os.path.isdir(out):
+        shutil.rmtree(out)
+    os.makedirs(f"{out}/gerbers")
+    return out
+
+
 def package(p, o, flex, out_fd):
-    out = o["out"] or f"{p.dir}/fab/{p.name}-{p.rev}"
-    shutil.rmtree(out, ignore_errors=True)
-    os.makedirs(f"{out}/gerbers", exist_ok=True)
+    out = fresh(o["out"] or f"{p.dir}/fab/{p.name}-{p.rev}")
     log = f"{out}/kicad-cli.log"
     gerbers(p, out, log, flex)
     work = tempfile.mkdtemp()

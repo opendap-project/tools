@@ -315,6 +315,23 @@ class FabPackageEngine(unittest.TestCase):
                                        "fab-package.sh --help\n  fix: fab-package.sh --help\n")
 
 
+class FabPackageOut(FabPackageChecks):
+    """The package folder is replaced as `rm -rf` replaced it: a symlink there is removed, never followed."""
+
+    def test_a_symlinked_out_is_replaced_not_followed(self):
+        target = os.path.join(self.tmp, "elsewhere")
+        os.makedirs(target)
+        keep = os.path.join(target, "keep.txt")
+        open(keep, "w").close()
+        out = os.path.join(self.tmp, "out")
+        os.symlink(target, out)
+        self.run_fab("good.kicad_pro", "--skip-checks", "--out", out + "/")
+        self.assertTrue(os.path.exists(keep))
+        self.assertEqual(os.listdir(target), ["keep.txt"])
+        self.assertFalse(os.path.islink(out))
+        self.assertTrue(os.path.isdir(os.path.join(out, "gerbers")))
+
+
 class FabPackageFlex(FabPackageChecks):
     """Flex mode: a project whose craft configuration says process = "flex" adds pcb/flexfab.py's fab gate."""
 
