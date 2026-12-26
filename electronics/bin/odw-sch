@@ -9,7 +9,8 @@
 # writes the project the plugin draws through the engine (schematic/gen); every sheet is read back for its
 # zones (CRAFT-170, -174). --check writes into a scratch folder and fails on any output that differs, is
 # missing or should be gone; it writes nothing. libs kicad/ comes from the release the component pins
-# (ODAP_LIBS_DIR, set here from component.toml when unset; ODAP_TOOLS_DIR likewise when it pins tools).
+# (ODAP_LIBS_DIR, set here from component.toml when unset; ODAP_TOOLS_DIR likewise when it pins tools), and so
+# does the engine: when ODAP_TOOLS_DIR is another tools checkout, the run goes to its odw sch.
 # overlaps plots every sheet with kicad-cli and reports text that collides with text or lines (CRAFT-175),
 # clearances, and zones (schematic/craft/overlaps.py).
 #
@@ -24,8 +25,8 @@ here="$(cd "$(dirname "$self")/.." && pwd)"
 CLI_TOOL="odw sch"
 . "$here/lib/cli.sh"
 case "${1:-}" in
-  -h|--help|help) cli_header "$self" 20; exit 0 ;;
-  "") cli_header "$self" 20; exit 2 ;;
+  -h|--help|help) cli_header "$self" 21; exit 0 ;;
+  "") cli_header "$self" 21; exit 2 ;;
   generate|overlaps) cmd="$1" ;;
   -*) cli_usage "unknown flag $1" ;;
   *) cli_usage "unknown command $1 (generate, overlaps)" ;;
@@ -40,6 +41,22 @@ fi
 if [ -z "${ODAP_TOOLS_DIR:-}" ] && [ -n "$target" ] && [ -f "$target" ]; then
   tools="$(python3 "$here/pcb/consumes.py" repo-dir tools "$(dirname "$target")")" || exit 2
   [ -n "$tools" ] && export ODAP_TOOLS_DIR="$tools"
+fi
+# the engine is the pinned release's too: another tools checkout hands the run to that one's odw sch, once
+if [ -n "${ODAP_TOOLS_DIR:-}" ]; then
+  pinned="$(cd "$ODAP_TOOLS_DIR" 2>/dev/null && pwd -P)" || { echo "odw sch: ODAP_TOOLS_DIR $ODAP_TOOLS_DIR is not a folder" >&2; exit 2; }
+  this="$(cd "$here/.." && pwd -P)"
+  if [ "$pinned" != "$this" ]; then
+    if [ -n "${ODAP_SCH_ENGINE:-}" ]; then
+      echo "odw sch: handed over twice ($ODAP_SCH_ENGINE, then $this, now $pinned): set ODAP_TOOLS_DIR to one tools checkout" >&2
+      exit 2
+    fi
+    if [ ! -x "$pinned/electronics/bin/odw-sch" ]; then
+      echo "odw sch: the pinned tools checkout $pinned has no electronics/bin/odw-sch (odw sch came with tools v0.5.16)" >&2
+      exit 2
+    fi
+    ODAP_SCH_ENGINE="$this" exec "$pinned/electronics/bin/odw-sch" "$@"
+  fi
 fi
 if [ "$cmd" = overlaps ]; then
   shift
