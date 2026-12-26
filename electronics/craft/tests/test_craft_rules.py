@@ -214,15 +214,18 @@ class Drift(unittest.TestCase):
                         self.assertIn("RULES", m.group(1), f"{script}: {n} = {m.group(1)}")
 
     def test_levels_in_checks_match(self):
+        # every module of the two checks' folders: the scripts and their check families (HL-127, HL-128)
         seen = 0
         for script in ("pcb-craft-check", "sch-craft-check"):
-            with open(SCRIPTS[script], encoding="utf-8") as fh:
-                src = fh.read()
-            for m in re.finditer(r'"(CRAFT-[0-9]+)", "(Q[0-9])"', src):
-                seen += 1
-                with self.subTest(script=script, rule=m.group(1)):
-                    self.assertEqual(m.group(2), self.rules.level(m.group(1)))
-        self.assertGreater(seen, 70)
+            folder = os.path.dirname(SCRIPTS[script])
+            for name in sorted(n for n in os.listdir(folder) if n.endswith(".py")):
+                with open(os.path.join(folder, name), encoding="utf-8") as fh:
+                    src = fh.read()
+                for m in re.finditer(r'"(CRAFT-[0-9]+)", "(Q[0-9])"', src):
+                    seen += 1
+                    with self.subTest(module=name, rule=m.group(1)):
+                        self.assertEqual(m.group(2), self.rules.level(m.group(1)))
+        self.assertGreater(seen, 85)
 
     def test_levels_in_sch_tests_match(self):
         sch = load_test("test_craft_sch")
