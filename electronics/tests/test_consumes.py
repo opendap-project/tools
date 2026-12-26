@@ -141,6 +141,15 @@ class Workspace(unittest.TestCase):
         self.assertEqual(env["ODAP_LIBS_DIR"], str(consumes.libs_dir(pcb)))
         self.assertFalse([k for k in env if k.startswith("GIT_")])
 
+    def test_importing_consumes_leaves_this_folders_tests_package(self):
+        # consumes.py reaches odw in core/ by appending it to sys.path: put first, core/tests would shadow this
+        # folder's tests package, and `unittest tests.test_consumes tests.test_cli_contract` would fail
+        probe = ("import sys; sys.path.insert(0, 'pcb'); import consumes, tests.test_cli_contract; "
+                 "print(tests.test_cli_contract.__file__)")
+        r = subprocess.run([sys.executable, "-c", probe], cwd=ROOT, capture_output=True, text=True, env=self.env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(os.path.realpath(r.stdout.strip()), os.path.realpath(os.path.join(ROOT, "tests", "test_cli_contract.py")))
+
     def test_repo_dir_serves_any_consumed_repository(self):
         tools = os.path.join(self.ws, "public", "tools")
         os.makedirs(tools)

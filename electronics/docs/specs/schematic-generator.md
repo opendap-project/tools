@@ -56,7 +56,7 @@ Anything else is refused before any plugin code runs: `input.invalid` for a miss
 |---|---|
 | `version` | `1` |
 | `configure(rails=, catalog=, on_place=, second_sources=, layout_debug=)` | Finish the configuration with what only the board knows, and load the libraries. `rails`: the power nets drawn as power symbols. `catalog`: an object with `parts` (key to a dict with `kind`, `value`, `spec` and fields), `fields(key, block, **extra)` and `compact(key, block, top, bottom)`. `on_place(block, ref, fields, value)`: the fields a placed part keeps after the board's own swaps. `second_sources`: libs symbol name to the second source the board's BOM names. `layout_debug`: print where the layout helpers put each group |
-| `write(rel, text)`, `remove(rel)` | Write an output, or mark one that must not exist (removed by a run, reported by `--check`). Every path stays inside the repository; an output that is a link is refused |
+| `write(rel, text)`, `remove(rel)` | Write an output, or mark one that must not exist (removed by a run, reported by `--check`). Every path stays inside the repository; an output is opened with `O_NOFOLLOW`, so one that is a link, even one made after the checks, is refused |
 | `read(rel)` | An output as this run left it, else as the repository has it (`None` when absent) |
 | `source(rel)` | The real path of an input inside the repository |
 | `path(rel)` | Where this run writes `rel` (a scratch copy under `--check`) |

@@ -31,7 +31,7 @@ import pathlib
 import re
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "core"))  # odw core
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "core"))  # odw core; last: core/tests never shadows a caller's tests
 
 from odw import clikit, workspace  # noqa: E402
 

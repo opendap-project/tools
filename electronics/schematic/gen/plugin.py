@@ -257,7 +257,12 @@ class Api:
             raise PluginError("plugin.unsafe", f"output {rel} is a symbolic link", "outputs are regular files",
                               self._engine.fix)
         os.makedirs(os.path.dirname(out), exist_ok=True)
-        with open(out, "w", encoding="utf-8") as fh:
+        try:      # never through a link, even one made after the checks above
+            fd = os.open(out, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o644)
+        except OSError as e:
+            raise PluginError("plugin.unsafe", f"output {rel} cannot be written as a regular file ({e.strerror})",
+                              "outputs are regular files", self._engine.fix) from None
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write(text)
         norm = os.path.normpath(rel)
         if norm not in self.written:

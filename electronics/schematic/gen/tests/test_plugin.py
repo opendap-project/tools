@@ -278,6 +278,37 @@ class Unit(unittest.TestCase):
         self.assertEqual(plugin.owned(HERE, "file"), "is not a regular file")
         self.assertIsNone(plugin.owned(HERE, "dir"))
 
+    def test_write_refuses_a_link_made_after_the_check(self):
+        top = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, top)
+        victim = os.path.join(top, "victim.txt")
+        with open(victim, "w", encoding="utf-8") as fh:
+            fh.write("keep\n")
+        api = plugin.Api(types.SimpleNamespace(fix="fix"), {}, top, top, False, None)
+        out = os.path.join(top, "out", "sheet.kicad_sch")
+        real = os.makedirs
+
+        def makedirs_then_link(path, *a, **k):     # the last step before the write: the output becomes a link
+            real(path, *a, **k)
+            if not os.path.lexists(out):
+                os.symlink(victim, out)
+        with mock.patch.object(os, "makedirs", makedirs_then_link):
+            with self.assertRaises(plugin.PluginError) as e:
+                api.write("out/sheet.kicad_sch", "x")
+        self.assertEqual(e.exception.code, "plugin.unsafe")
+        with open(victim, encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), "keep\n")
+
+    def test_write_replaces_a_regular_output(self):
+        top = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, top)
+        api = plugin.Api(types.SimpleNamespace(fix="fix"), {}, top, top, False, None)
+        api.write("a/b.txt", "long text\n")
+        api.write("a/b.txt", "short\n")
+        with open(os.path.join(top, "a", "b.txt"), encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), "short\n")
+        self.assertEqual(api.written, ["a/b.txt"])
+
     def test_plugin_folder_leaves_sys_path_and_the_finders(self):
         before, finders = list(sys.path), list(sys.meta_path)
         guard = plugin.Guard("/nowhere", {}, "fix")
