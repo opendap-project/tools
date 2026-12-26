@@ -214,7 +214,6 @@ def build(doc, layers, cls, g: Geometry):
     d = g.recede
     w_mean = g.width + g.dwidth - reduction / 2 - 2 * d   # trapezoid -> mean width
     gap_mean = None if g.gap is None else g.gap - g.dwidth + reduction / 2 + 2 * d
-    t_sig = sig.t * g.scale_t
 
     # Vertical extent: from the lower reference plane's top surface (y = 0) upward.
     i_lo = below[0][0]
@@ -222,8 +221,22 @@ def build(doc, layers, cls, g: Geometry):
     hatched = [i for i in (i_lo, i_hi) if i is not None and layers[i].hatch]
     if hatched and d:
         raise StackupError(f"{cls['name']}: conductor loss over a hatched reference is not modelled")
+    bands = _bands(layers, sig, i_sig, i_lo, i_hi, g)
+    cs, h_ref, xs = _domain(bands, w_mean, gap_mean)
+    _conductors(cs, cls, bands, xs, g)
+    if i_lo in hatched:
+        _hatch(cs, layers, i_lo, range(i_lo + 1, len(layers)), -1, 0.0, g)
+    if i_hi in hatched:
+        _hatch(cs, layers, i_hi, range(i_hi - 1, -1, -1), +1, bands["y_top"], g)
+    return cs, h_ref
 
-    # Layers strictly between the lower plane and the signal, then the signal band, then above.
+
+def _bands(layers, sig, i_sig, i_lo, i_hi, g):
+    """The horizontal dielectric bands from the lower plane up (y upward): the layers between the plane and the
+    line, the line's own band, then up to the upper plane, or the mask of an outer layer. Returns the bands (y0,
+    y1, er), the copper layers cut out under the line, the line's band, the top of the domain and the mask."""
+    d = g.recede
+    t_sig = sig.t * g.scale_t
     boxes = []   # (y0, y1, er) bands, y upward
     y = 0.0
     if d:        # the lower plane's surface recedes into it: a band of the dielectric above it
@@ -248,7 +261,6 @@ def build(doc, layers, cls, g: Geometry):
         fill_er = 1.0                    # outer layer: air, the mask is added below
     boxes.append((y_sig0, y_sig1, fill_er * (g.scale_er if fill_er > 1 else 1)))
     y = y_sig1
-    top_ground = False
     mask = None
     if i_hi is not None:
         for j in range(i_sig - 1, i_hi, -1):
@@ -261,28 +273,41 @@ def build(doc, layers, cls, g: Geometry):
             boxes.append((y, y + d, boxes[-1][2]))
             y += d
         y_top = y
-        top_ground = True
     else:
         # outer layer: the mask (if any) is the layer above the copper
         if i_sig - 1 >= 0 and layers[i_sig - 1].type == "mask":
             mask = layers[i_sig - 1]
         y_top = None
+    return {"boxes": boxes, "cut": cut_bands, "y_sig0": y_sig0, "y_sig1": y_sig1, "y_top": y_top,
+            "top_ground": i_hi is not None, "mask": mask}
 
+
+def _domain(bands, w_mean, gap_mean):
+    """The cross-section's domain and its dielectric bands, and the traces' x extents: (cs, h_ref, xs)."""
+    y_sig0, y_top = bands["y_sig0"], bands["y_top"]
     h_ref = y_sig0                                   # line to its lower plane
-    if top_ground:
+    if bands["top_ground"]:
         width = max(40 * (y_top), 20 * (w_mean * 2 + (gap_mean or 0)))
         cs = fs.CrossSection(width_um=width, y_min=0.0, y_max=y_top, top_ground=True)
     else:
         width = max(60 * h_ref, 20 * (w_mean * 2 + (gap_mean or 0)))
         cs = fs.CrossSection(width_um=width, y_min=0.0, y_max=width / 2, top_ground=False)
     W = cs.width_um / 2
-    for y0, y1, er in boxes:
+    for y0, y1, er in bands["boxes"]:
         if y1 > y0:
             cs.dielectrics.append((fs.Box(-W, W, y0, y1), er))
     if gap_mean is None:
         xs = [(-w_mean / 2, w_mean / 2)]
     else:
         xs = [(-gap_mean / 2 - w_mean, -gap_mean / 2), (gap_mean / 2, gap_mean / 2 + w_mean)]
+    return cs, h_ref, xs
+
+
+def _conductors(cs, cls, bands, xs, g):
+    """The mask over an outer line, the traces, the ground copper beside a cut-out and the coplanar ground."""
+    d = g.recede
+    W = cs.width_um / 2
+    y_sig0, y_sig1, mask = bands["y_sig0"], bands["y_sig1"], bands["mask"]
     if mask is not None:
         tm = mask.t
         er_m = mask.er * g.scale_er
@@ -298,7 +323,7 @@ def build(doc, layers, cls, g: Geometry):
     cut = cls.get("cutout_um")
     if cut:
         # the cut-out is `cut` wide, centred on the line; the layer is ground copper outside it
-        for y0, y1 in cut_bands:
+        for y0, y1 in bands["cut"]:
             cs.grounds.append(fs.Box(-W, -cut / 2 - d, y0 + d, y1 - d))
             cs.grounds.append(fs.Box(cut / 2 + d, W, y0 + d, y1 - d))
     cpg = cls.get("coplanar_gap_um")
@@ -307,11 +332,6 @@ def build(doc, layers, cls, g: Geometry):
         xmax = max(x for _, x in xs) + cpg + d
         cs.grounds.append(fs.Box(-W, xmin, y_sig0 + d, y_sig1 - d))
         cs.grounds.append(fs.Box(xmax, W, y_sig0 + d, y_sig1 - d))
-    if i_lo in hatched:
-        _hatch(cs, layers, i_lo, range(i_lo + 1, len(layers)), -1, 0.0, g)
-    if i_hi in hatched:
-        _hatch(cs, layers, i_hi, range(i_hi - 1, -1, -1), +1, y_top, g)
-    return cs, h_ref
 
 
 def _hatch(cs, layers, i_ref, outward, sign, y_face, g):
