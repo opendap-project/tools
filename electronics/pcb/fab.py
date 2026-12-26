@@ -155,7 +155,7 @@ class Project:
         r = subprocess.run(["git", "-C", self.dir, "describe", "--tags", "--always", "--dirty"],
                            capture_output=True, text=True)
         self.rev = r.stdout.rstrip("\n") if r.returncode == 0 else "untracked"
-        self.py3 = os.environ.get("ODAPKIT_PYTHON3") or "python3"
+        self.py3 = os.environ.get("ODAP_PYTHON") or os.environ.get("ODAPKIT_PYTHON3") or "python3"
         self.check = os.path.join(HERE, "hooks", "kicad-check.sh")
         self.flexfab = os.path.join(HERE, "pcb", "flexfab.py")
         self.variant = ["--variant", o["variant"]] if o["variant"] else []

@@ -13,7 +13,7 @@ rule tables from it, between the markers
 libs generator's data file) against it.
 
 Runs on Python 3.9 (KiCad's bundled Python, which has no tomllib): without tomllib the file is read
-through $ODAPKIT_PYTHON3 (default python3), as the checks read their configuration.
+through $ODAP_PYTHON (default python3; $ODAPKIT_PYTHON3 is still read), as the checks read their configuration.
 """
 import json
 import os
@@ -38,11 +38,11 @@ def _read_toml(path):
         with open(path, "rb") as fh:
             return tomllib.load(fh)
     except ImportError:
-        py = os.environ.get("ODAPKIT_PYTHON3", "python3")
+        py = os.environ.get("ODAP_PYTHON") or os.environ.get("ODAPKIT_PYTHON3") or "python3"
         res = subprocess.run([py, "-c", "import json,sys,tomllib;print(json.dumps(tomllib.load(open(sys.argv[1],'rb'))))", path],
                              capture_output=True, text=True)
         if res.returncode != 0:
-            raise RuntimeError(f"cannot read {path} (needs Python 3.11+ as $ODAPKIT_PYTHON3): {res.stderr.strip()}")
+            raise RuntimeError(f"cannot read {path} (needs Python 3.11+ as $ODAP_PYTHON): {res.stderr.strip()}")
         return json.loads(res.stdout)
 
 

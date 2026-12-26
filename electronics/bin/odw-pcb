@@ -28,11 +28,11 @@ case "${1:-}" in
   -*) cli_usage "unknown flag $1" ;;
   *) cli_usage "unknown command $1 (floorplan)" ;;
 esac
-ODAPKIT_PYTHON3="${ODAPKIT_PYTHON3:-$(command -v python3 || echo python3)}"
+ODAP_PYTHON="${ODAP_PYTHON:-${ODAPKIT_PYTHON3:-$(command -v python3 || echo python3)}}"
 config=""
 for a in "$@"; do case "$a" in *.toml) config="$a" ;; esac; done
 if [ -z "${ODAP_KICAD_LIB_DIR:-}" ] && [ -z "${ODAP_LIBS_DIR:-}" ] && [ -n "$config" ] && [ -f "$config" ]; then
-  libs="$("$ODAPKIT_PYTHON3" "$here/pcb/consumes.py" libs-dir "$(dirname "$config")")" || exit 2
+  libs="$("$ODAP_PYTHON" "$here/pcb/consumes.py" libs-dir "$(dirname "$config")")" || exit 2
   [ -n "$libs" ] && export ODAP_LIBS_DIR="$libs"
 fi
 app="${KICAD_APP:-/Applications/KiCad/KiCad.app}"
@@ -44,5 +44,5 @@ if [ ! -x "$py" ]; then
       "export KICAD_APP=/Applications/KiCad/KiCad.app" 2
   fi
 fi
-export ODAPKIT_PYTHON3 KICAD_APP="$app"
+export ODAP_PYTHON KICAD_APP="$app"
 exec "$py" "$here/pcb/floorplan/floorplan.py" "$@"

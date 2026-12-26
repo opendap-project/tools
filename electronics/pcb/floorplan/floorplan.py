@@ -31,7 +31,7 @@ def fail(code, message, as_json):
 
 
 def load_config(path):
-    py = os.environ.get("ODAPKIT_PYTHON3", "python3")
+    py = os.environ.get("ODAP_PYTHON") or os.environ.get("ODAPKIT_PYTHON3") or "python3"
     p = subprocess.run([py, "-c", READ, path], capture_output=True, text=True)
     if p.returncode:
         raise ValueError(p.stderr.strip().splitlines()[-1] if p.stderr.strip() else "unreadable")

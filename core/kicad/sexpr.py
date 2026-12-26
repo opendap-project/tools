@@ -151,7 +151,7 @@ def fmt(x, y):
 
 def load_toml(path, tool="sch-craft-check"):
     """A configuration file as a dict ({} when there is none). KiCad's Python (3.9) has no tomllib: it reads
-    the file through $ODAPKIT_PYTHON3."""
+    the file through $ODAP_PYTHON."""
     if not path or not os.path.exists(path):
         return {}
     try:
@@ -159,7 +159,7 @@ def load_toml(path, tool="sch-craft-check"):
         with open(path, "rb") as fh:
             return tomllib.load(fh)
     except ImportError:
-        py = os.environ.get("ODAPKIT_PYTHON3", "python3")
+        py = os.environ.get("ODAP_PYTHON") or os.environ.get("ODAPKIT_PYTHON3") or "python3"
         res = subprocess.run([py, "-c", "import json,sys,tomllib;print(json.dumps(tomllib.load(open(sys.argv[1],'rb'))))", path],
                              capture_output=True, text=True)
         if res.returncode:
