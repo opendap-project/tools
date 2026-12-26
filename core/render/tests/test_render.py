@@ -338,19 +338,31 @@ class SheetFiles(unittest.TestCase):
     """KiCad resolves a sheet's Sheetfile against the folder of the sheet that holds it (checked with kicad-cli
     10: the grandchild's parts are in the netlist only when its Sheetfile names it from its parent's folder)."""
 
-    def test_nested_sheets_resolve_from_their_parents_folder(self):
-        tmp = tempfile.mkdtemp()
+    def tree(self, files):
+        tmp = os.path.realpath(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, tmp)
-        os.makedirs(os.path.join(tmp, "io"))
-        files = {"top.kicad_sch": '(property "Sheetfile" "io/io.kicad_sch") (property "Sheetfile" "power.kicad_sch")',
-                 "power.kicad_sch": "", "io/io.kicad_sch": '(property "Sheetfile" "io-pull.kicad_sch")',
-                 "io/io-pull.kicad_sch": "", "io-pull.kicad_sch": "a stray copy at the top is not the child"}
         for rel, text in files.items():
+            os.makedirs(os.path.dirname(os.path.join(tmp, rel)), exist_ok=True)
             with open(os.path.join(tmp, rel), "w", encoding="utf-8") as fh:
-                fh.write("(kicad_sch " + text + ")")
+                fh.write(text)
+        return tmp
+
+    def test_nested_sheets_resolve_from_their_parents_folder(self):
+        tmp = self.tree({"top.kicad_sch": '(kicad_sch (property "Sheetfile" "io/io.kicad_sch") '
+                         '(property "Sheetfile" "power.kicad_sch"))', "power.kicad_sch": "(kicad_sch)",
+                         "io/io.kicad_sch": '(kicad_sch (property "Sheetfile" "io-pull.kicad_sch"))',
+                         "io/io-pull.kicad_sch": "(kicad_sch)", "io-pull.kicad_sch": "(kicad_sch)"})  # a stray copy
         self.assertEqual(kicad.sheet_files(os.path.join(tmp, "top.kicad_sch")),
                          ["io/io-pull.kicad_sch", "io/io.kicad_sch", "power.kicad_sch", "top.kicad_sch"])
 
+    def test_a_sheet_reached_through_a_link_is_an_unsafe_input(self):
+        src = 'schema = "opendap.outputs/v1"\n[[source]]\ntype = "kicad-sch"\npath = "p/top.kicad_sch"\n'
+        stamp = json.dumps({"schema": core.STAMP_SCHEMA, "sources": [{"name": "top"}]})  # check reads the inputs
+        tmp = self.tree({"outputs.toml": src, "p/top.kicad_pro": "", "p/io/.keep": "", "outputs/stamp.json": stamp,
+                         "p/top.kicad_sch": '(kicad_sch (property "Sheetfile" "io/io.kicad_sch"))'})
+        os.symlink(os.path.join(tmp, "p", "top.kicad_sch"), os.path.join(tmp, "p", "io", "io.kicad_sch"))
+        r = run("check", tmp)
+        self.assertEqual((r.returncode, "input.unsafe" in r.stderr, "Traceback" in r.stderr), (2, 1, 0), r.stderr)
 
 class Cli(unittest.TestCase):
     def test_check_with_no_components_passes_as_check_result(self):

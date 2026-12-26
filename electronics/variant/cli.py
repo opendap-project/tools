@@ -418,8 +418,12 @@ def body(argv):
     a = parser().parse_args(argv)
     if a.cmd == "check" and a.no_schematic:
         a.no_build = True
-    return {"list": cmd_list, "get": cmd_get, "bom": cmd_bom, "diff": cmd_diff, "apply": cmd_apply,
-            "check": cmd_check, "catalog": cmd_catalog}[a.cmd](a)
+    try:
+        return {"list": cmd_list, "get": cmd_get, "bom": cmd_bom, "diff": cmd_diff, "apply": cmd_apply,
+                "check": cmd_check, "catalog": cmd_catalog}[a.cmd](a)
+    except kicad.Unsafe as e:
+        fail("input.unsafe", str(e), "a project's sheets are its own files, never links",
+             "replace the link with the sheet file it points to")
 
 
 def main(argv):

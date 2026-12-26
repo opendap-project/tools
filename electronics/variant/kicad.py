@@ -41,10 +41,17 @@ def run(kcli, args, cwd=None, timeout=1800):
     return r
 
 
+class Unsafe(Exception):
+    """A project's sheet reached through a link (core/kicad/sheettree.py refuses it)."""
+
+
 def sheet_files(root_sch):
     """The root schematic and every sheet it reaches, relative to its folder (core/kicad/sheettree.py: KiCad resolves
-    a Sheetfile against the folder of the sheet that holds it)."""
-    return sheettree.files(root_sch)
+    a Sheetfile against the folder of the sheet that holds it); Unsafe for a sheet reached through a link."""
+    try:
+        return sheettree.files(root_sch)
+    except ValueError as e:
+        raise Unsafe(f"{root_sch}: {e}") from None
 
 
 def sheet_data(root_sch):

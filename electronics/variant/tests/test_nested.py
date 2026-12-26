@@ -4,6 +4,7 @@ No KiCad; `test_variant.KiCadFixture` builds the same fixture with kicad-cli.
 """
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import types
@@ -53,6 +54,29 @@ class NestedSheets(unittest.TestCase):
         comps = [{"sheetfile": "pull.kicad_sch", "fields": {"Block": "blk.io"}}]
         decl = absent.declarations(cat, comps, {"io/pull.kicad_sch": [("A", "Pulled up")]})
         self.assertIn("blk.io", decl)
+
+
+class LinkedSheet(unittest.TestCase):
+    """A sheet reached through a link is refused as an unsafe input (status 2), not a traceback."""
+
+    def test_bom_refuses_a_linked_sheet(self):
+        tmp = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp)
+        board = os.path.join(tmp, "board")
+        shutil.copytree(BOARD, board)
+        sensor = os.path.join(board, "hardware", "tiny", "sensor", "sensor.kicad_sch")
+        moved = os.path.join(tmp, "sensor.kicad_sch")
+        shutil.move(sensor, moved)
+        os.symlink(moved, sensor)
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        r = subprocess.run([os.path.join(ROOT, "bin", "odw-variant"), "bom", "variant-b", "--dir",
+                            os.path.join(board, "variants"), "--project",
+                            os.path.join(board, "hardware", "tiny", "tiny.kicad_pro")],
+                           capture_output=True, text=True, env=env, timeout=300)
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("error input.unsafe", r.stderr)
+        self.assertIn("sensor/sensor.kicad_sch", r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
 
 
 if __name__ == "__main__":

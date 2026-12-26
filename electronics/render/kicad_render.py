@@ -89,10 +89,17 @@ def theme_path(comp, theme):
     return os.path.normpath(t if os.path.isabs(t) else os.path.join(comp, t))
 
 
+class Unsafe(Exception):
+    """A project's sheet reached through a link (core/kicad/sheettree.py refuses it)."""
+
+
 def sheet_files(root):
     """The root sheet and every sheet it reaches, relative to its folder (core/kicad/sheettree.py: a Sheetfile
-    resolves against the folder of the sheet that holds it)."""
-    return sheettree.files(root)
+    resolves against the folder of the sheet that holds it); Unsafe for a sheet reached through a link."""
+    try:
+        return sheettree.files(root)
+    except ValueError as e:
+        raise Unsafe(f"{root}: {e}") from None
 
 
 def _text_vars(pro):

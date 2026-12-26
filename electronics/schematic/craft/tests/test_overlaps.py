@@ -55,6 +55,20 @@ class Zones(unittest.TestCase):
         self.assertIn("io/io-pull.kicad_sch:", out.getvalue())
         self.assertNotIn("stray", out.getvalue())
 
+    def test_a_sheet_reached_through_a_link_is_refused_before_plotting(self):
+        tmp = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp)
+        for rel in ("fixture-board.kicad_sch", "power.kicad_sch", "io/io.kicad_sch", "io/io-pull.kicad_sch"):
+            os.makedirs(os.path.dirname(os.path.join(tmp, rel)), exist_ok=True)
+            shutil.copy(os.path.join(GEN_BOARD, rel), os.path.join(tmp, rel))
+        os.rename(os.path.join(tmp, "io", "io-pull.kicad_sch"), os.path.join(tmp, "pull-elsewhere.kicad_sch"))
+        os.symlink(os.path.join(tmp, "pull-elsewhere.kicad_sch"), os.path.join(tmp, "io", "io-pull.kicad_sch"))
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):     # no SVG folder: the refusal comes before kicad-cli plots
+            self.assertEqual(load().main(["overlaps.py", os.path.join(tmp, "fixture-board.kicad_sch")]), 2)
+        self.assertIn("error input.unsafe", err.getvalue())
+        self.assertIn("io/io-pull.kicad_sch", err.getvalue())
+
     def test_usage(self):
         self.assertEqual(load().main(["overlaps.py"]), 2)
         self.assertEqual(load().main(["overlaps.py", os.path.join(ZONES, "missing.kicad_sch")]), 2)

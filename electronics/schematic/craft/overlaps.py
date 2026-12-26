@@ -339,6 +339,13 @@ def main(argv):
         print("usage: overlaps.py ROOT.kicad_sch [SVG_DIR]", file=sys.stderr)
         return 2
     ROOT_SCH = argv[1]
+    try:                    # every sheet the root reaches, before anything is plotted
+        reached = sorted(sheets(ROOT_SCH))
+    except ValueError as e:
+        print(f"odw sch overlaps: error input.unsafe: {ROOT_SCH}: {e}\n"
+              "  hint: a project's sheets are its own files, never links\n"
+              "  fix: replace the link with the sheet file it points to", file=sys.stderr)
+        return 2
     if len(argv) > 2:
         d = argv[2]
     else:
@@ -348,7 +355,6 @@ def main(argv):
     total = 0
     # sheet names: KiCad sets them on the sheet box, they are not the generator's to move
     folder = os.path.dirname(ROOT_SCH)
-    reached = sorted(sheets(ROOT_SCH))
     names = set()
     for rel in reached:
         with open(os.path.join(folder, rel), encoding="utf-8") as fh:

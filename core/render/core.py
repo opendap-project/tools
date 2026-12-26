@@ -142,11 +142,15 @@ def _libs_theme(top, theme):
 
 @contextlib.contextmanager
 def _pin_problems():
-    """A libs pin the workspace cannot serve (no checkout, unknown tag, off the tag) as this tool's Problem."""
+    """A libs pin the workspace cannot serve (no checkout, unknown tag, off the tag), or a sheet reached through a
+    link, as this tool's Problem."""
     try:
         yield
     except kicad.consumes.clikit.CliError as e:
         raise Problem(e.code, e.message, e.hint, e.fix, e.status) from None
+    except kicad.Unsafe as e:
+        raise Problem("input.unsafe", str(e), "a project's sheets are its own files, never links",
+                      "replace the link with the sheet file it points to", 2) from None
 
 
 def _source(path, i, s):
