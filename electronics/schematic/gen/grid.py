@@ -7,6 +7,7 @@ import math
 
 G = 1.27
 CHAR = 1.16          # mm per character of 1.27 mm stroke text (upper case, measured on plots)
+FILE_CHAR = 1.1      # mm per character of a 1.27 mm file name (lower case: 1.03 to 1.05 measured on plots)
 
 def snap(v):
     return round(round(v / G) * G, 4)

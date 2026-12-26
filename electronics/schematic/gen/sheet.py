@@ -312,6 +312,11 @@ class Sheet(Wiring):
         return pl
 
     # ------------------------------------------------------------------ hierarchy
+    def sheetfile(self):
+        """This sheet's file as its parent's sheet symbol names it: relative to the parent's folder, as KiCad
+        resolves a Sheetfile."""
+        return posixpath.relpath(self.name, posixpath.dirname(self.parent.name) or ".")
+
     def child(self, sheet, x, y, w=None, sides=None):
         sheet.parent = self
         cs = ChildSheet(sheet, x, y, w, sides or {})

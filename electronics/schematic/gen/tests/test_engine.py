@@ -155,6 +155,25 @@ class Golden(unittest.TestCase):
             proj.sheet("b/x.kicad_sch", "blk.b", "B", "b")
 
 
+    def test_a_column_leaves_room_for_the_file_name_under_its_symbol(self):
+        # KiCad prints "File: <Sheetfile>" under a sheet symbol, from its left edge: with a block's folder in it
+        # the line outgrows a narrow box, and the next column starts after it
+        setup_fixture()
+        from gen import hierarchy, layout
+        from gen.grid import FILE_CHAR
+        proj = hierarchy.Project()
+        root = proj.sheet("top.kicad_sch", "root", "Top", "t", "A3")
+        a = proj.sheet("a-block-folder/a-block.kicad_sch", "blk.a-block", "A", "a")
+        b = proj.sheet("b.kicad_sch", "blk.b", "B", "b")
+        for s in (a, b):
+            cs = root.child(s, 0, 0, w=25.4)
+            cs.h, cs.ext = 10.16, {"left": 0.0, "right": 0.0, "top": 0.0}
+        layout.layout_rows(root, [("Row", [a, b])])
+        ca, cb = root.children
+        self.assertEqual(ca.sheet.sheetfile(), "a-block-folder/a-block.kicad_sch")
+        self.assertGreaterEqual(cb.x, ca.x + len("File: a-block-folder/a-block.kicad_sch") * FILE_CHAR + 1.27)
+
+
 class Configuration(unittest.TestCase):
     def test_unconfigured_engine_refuses(self):
         saved = config._current

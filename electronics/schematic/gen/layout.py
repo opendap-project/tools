@@ -6,7 +6,7 @@ from __future__ import annotations
 from . import config
 from .drawparts import cat, net_text, part_text, vpart
 from .drawtables import MARGIN, corner_notes, frame, tb_box
-from .grid import G, snap, snap_up
+from .grid import FILE_CHAR, G, snap, snap_up
 
 
 def prow(sheet, x, y, specs, gap=2.54, dnp=False, extra=None):
@@ -202,7 +202,11 @@ def layout_rows(sheet, rows, x0=25.4, y0=25.4, gap=5.08, hgap=5.08, head=3.81, w
                 print(f"layout: root row {title[:20]!r} level {k}: line {ln:.1f}")
         x = x0
         placed = []
+        ends = {}       # the previous column's file name ends, by stack level
         for col in cols:
+            # KiCad prints "File: <Sheetfile>" under each box from its left edge: a long one (a block's folder)
+            # outgrows a narrow box, and the next column's box on the same stack level starts after it
+            x = max([x] + [ends[k] + G for k, cs in enumerate(col) if cs is not None and k in ends])
             le = max(cs.ext["left"] for cs in col if cs is not None)
             re_ = max(cs.ext["right"] for cs in col if cs is not None)
             w = next(cs.w for cs in col if cs is not None)
@@ -223,6 +227,8 @@ def layout_rows(sheet, rows, x0=25.4, y0=25.4, gap=5.08, hgap=5.08, head=3.81, w
             if config.get().layout_debug:
                 print(f"layout: root column at x {cx:.1f}: le {le:.1f} w {w:.1f} re {re_:.1f}: "
                       + ", ".join(cs.sheet.name.split(".")[0] for cs in col if cs is not None))
+            ends = {k: cx + len("File: " + cs.sheet.sheetfile()) * FILE_CHAR
+                    for k, cs in enumerate(col) if cs is not None}
             x = cx + w + re_ + hgap
         y = snap(max(cy for _, cy in placed) + gap)
     return y
@@ -254,7 +260,8 @@ def layout_column(parent, start=30.48, x=25.4, y_max=180.0):
         le = max(cs.ext["left"] for cs, _ in col)
         for cs, cy in col:
             cs.x, cs.y = snap(x + le), cy
-        x = snap(x + le + max(cs.w for cs, _ in col) + max(cs.ext["right"] for cs, _ in col) + 7.62)
+        fw = max(len("File: " + cs.sheet.sheetfile()) * FILE_CHAR for cs, _ in col)    # printed under each box
+        x = snap(x + le + max(max(cs.w for cs, _ in col) + max(cs.ext["right"] for cs, _ in col), fw) + 7.62)
 
 
 def draw_root(root, lines, notes_w=99.06):

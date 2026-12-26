@@ -202,7 +202,7 @@ class Project:
                    f"(dnp no) (fields_autoplaced yes) (stroke (width 0.1524) (type solid)) (fill (color 0 0 0 0.0000)) "
                    f"(uuid {q(c.sheet_uuid)})",
                    f"  (property \"Sheetname\" {q(c.title)} (at {n(x)} {n(y - 0.7116)} 0) {eff(justify='left bottom')})",
-                   f"  (property \"Sheetfile\" {q(posixpath.relpath(c.name, posixpath.dirname(s.name) or '.'))} (at {n(x)} {n(y + h + 0.5884)} 0) {eff(justify='left top')})"]
+                   f"  (property \"Sheetfile\" {q(c.sheetfile())} (at {n(x)} {n(y + h + 0.5884)} 0) {eff(justify='left top')})"]
             if c.block:
                 out.append(f"  (property \"Block\" {q(c.block)} (at {n(x)} {n(y + h + 3.1284)} 0) {eff(justify='left top', hide=True)})")
             for net, shape, side, off in cs.pins:
