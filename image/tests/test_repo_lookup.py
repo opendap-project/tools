@@ -75,6 +75,17 @@ class RepoDir(unittest.TestCase):
                         env={"ODAP_BLACKBIRD_OS_DIR": os.path.join(tmp, "ws", "mine")})
             self.assertEqual(got, ["public/blackbird/os"])
 
+    def test_a_repos_tsv_another_user_owns_is_no_workspace(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            stub = os.path.join(tmp, "stub")
+            os.makedirs(stub)
+            with open(os.path.join(stub, "id"), "w") as f:  # the tool runs as another user than the file's owner
+                f.write("#!/bin/sh\necho 4242\n")
+            os.chmod(os.path.join(stub, "id"), 0o755)
+            got = found(tmp, [("public/hats", "hats")], ["public/hats"], "hats",
+                        env={"PATH": stub + os.pathsep + ENV.get("PATH", os.defpath)})
+            self.assertEqual(got, [None])
+
     def test_an_unknown_repository_is_not_guessed(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(found(tmp, [("public/blackbird", "blackbird")], ["public/blackbird/os"], "nope"),

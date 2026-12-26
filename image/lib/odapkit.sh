@@ -24,17 +24,19 @@ CLI_TOOL="$(tool_name)"
 CLI_JSON=0
 DRY_RUN=0
 
+# True when FILE belongs to the user running the tool (POSIX: no test -O).
+_mine() { [ -n "$(find "$1" -prune -user "$(id -u)" 2>/dev/null)" ]; }
+
+# The nearest folder above this checkout with a repos.tsv this user owns (odw.workspace.root's rule: a
+# repos.tsv someone else wrote never names the checkouts a tool reads or builds from).
 workspace_root() {
   d="$(cd "$(dirname "$0")/.." && pwd)"
   while [ "$d" != / ]; do
-    [ -f "$d/repos.tsv" ] && { echo "$d"; return 0; }
+    [ -f "$d/repos.tsv" ] && _mine "$d/repos.tsv" && { echo "$d"; return 0; }
     d="$(dirname "$d")"
   done
   return 1
 }
-
-# True when FILE belongs to the user running the tool (POSIX: no test -O).
-_mine() { [ -n "$(find "$1" -prune -user "$(id -u)" 2>/dev/null)" ]; }
 
 # The helpers: core/ of this repository when this checkout is one of its folders (the merged tools root: the
 # nearest folder with a .git above it), else $ODAP_TOOLS_DIR/core (odw and odapkit set ODAP_TOOLS_DIR), else core/ of
