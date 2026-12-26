@@ -58,12 +58,14 @@ class PinnedEngine(unittest.TestCase):
         status, out = run("generate", CONFIG, "--check", ODAP_TOOLS_DIR=self.fake_tools(with_odw_sch=False))
         self.assertEqual(status, 2, out)
         self.assertIn("has no electronics/bin/odw-sch", out)
+        self.assertIn("error engine.missing", out)
 
     def test_a_second_hand_over_is_refused(self):
         # a pinned checkout that hands the run on again would loop: the second hand-over stops
         status, out = run("generate", CONFIG, "--check", ODAP_TOOLS_DIR=self.fake_tools(), ODAP_SCH_ENGINE="/elsewhere")
         self.assertEqual(status, 2, out)
         self.assertIn("handed over twice", out)
+        self.assertIn("error engine.handover", out)
 
 
 if __name__ == "__main__":

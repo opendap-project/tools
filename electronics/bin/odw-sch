@@ -44,16 +44,17 @@ if [ -z "${ODAP_TOOLS_DIR:-}" ] && [ -n "$target" ] && [ -f "$target" ]; then
 fi
 # the engine is the pinned release's too: another tools checkout hands the run to that one's odw sch, once
 if [ -n "${ODAP_TOOLS_DIR:-}" ]; then
-  pinned="$(cd "$ODAP_TOOLS_DIR" 2>/dev/null && pwd -P)" || { echo "odw sch: ODAP_TOOLS_DIR $ODAP_TOOLS_DIR is not a folder" >&2; exit 2; }
+  pinned="$(cd "$ODAP_TOOLS_DIR" 2>/dev/null && pwd -P)" || cli_fail "input.invalid" "ODAP_TOOLS_DIR $ODAP_TOOLS_DIR is not a folder" \
+    "ODAP_TOOLS_DIR is a tools checkout, or unset to use the component's [consumes] tools pin" "unset ODAP_TOOLS_DIR" 2
   this="$(cd "$here/.." && pwd -P)"
   if [ "$pinned" != "$this" ]; then
     if [ -n "${ODAP_SCH_ENGINE:-}" ]; then
-      echo "odw sch: handed over twice ($ODAP_SCH_ENGINE, then $this, now $pinned): set ODAP_TOOLS_DIR to one tools checkout" >&2
-      exit 2
+      cli_fail "engine.handover" "handed over twice ($ODAP_SCH_ENGINE, then $this, now $pinned)" \
+        "the run goes to the pinned release's odw sch once; two checkouts disagree on the pin" "export ODAP_TOOLS_DIR=$pinned" 2
     fi
     if [ ! -x "$pinned/electronics/bin/odw-sch" ]; then
-      echo "odw sch: the pinned tools checkout $pinned has no electronics/bin/odw-sch (odw sch came with tools v0.5.16)" >&2
-      exit 2
+      cli_fail "engine.missing" "the pinned tools checkout $pinned has no electronics/bin/odw-sch" \
+        "odw sch came with tools v0.5.16: pin that release or a later one" "set [consumes] tools to v0.5.16 or later in component.toml" 2
     fi
     ODAP_SCH_ENGINE="$this" exec "$pinned/electronics/bin/odw-sch" "$@"
   fi
