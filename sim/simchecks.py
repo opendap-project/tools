@@ -5,8 +5,10 @@ Usage:
                 [--allow-missing-models] [--dry-run]
     odw sim list [PATH] [--json]
     odw sim fetch [PATH] [--dry-run]
+    odw sim batch STUDY --cases FILE|- [--json] [--force] [--dry-run]
 
-PATH is a repository (its sim/*/checks.toml are run), a folder of studies (*/checks.toml) or one
+PATH is a repository (its studies/<domain>/<study>/checks.toml and, until the last one moves, its
+sim/<study>/checks.toml are run), a folder of studies (*/checks.toml and */*/checks.toml) or one
 study (checks.toml). Default: the current folder.
 
 run    runs every check, prints a pass/fail table and writes a JSON report (default
@@ -15,6 +17,7 @@ run    runs every check, prints a pass/fail table and writes a JSON report (defa
        --fetch first fetches missing vendor models. A check whose model is missing is "blocked",
        which fails the run unless --allow-missing-models.
 list   prints the checks without running them (--json: opendap.sim-checks/v1, its items).
+batch  renders and runs a study's sweep cases and keeps their data files (format below).
 fetch  fetches the vendor models the checks declare: parts-sync (libs parts/manifest.toml) into
        the parts cache, then each model file is extracted into the study, verified by sha256 and
        required to be ignored by git (vendor models are never committed).
@@ -57,6 +60,7 @@ Standard library only (Python 3.11 or later).
 """
 import concurrent.futures as cf
 import fnmatch
+import glob
 import hashlib
 import json
 import math
@@ -74,13 +78,14 @@ import tomllib
 
 sys.path.append(os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "core"))  # core/: clihost (HL-71); last: core/kicad never shadows
 from clihost import load, summary  # noqa: E402
+import ngspice  # noqa: E402
 
 TOOL = "odw sim"
 clikit = load(TOOL)
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 PARTS_SYNC = os.path.join(HERE, "..", "parts", "parts-sync.py")  # the parts domain (HL-71)
-NGSPICE = os.environ.get("NGSPICE", "ngspice")
+NGSPICE = ngspice.NGSPICE
 NUMBER = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?"
 REDUCE = ("first", "last", "min", "max", "all")
 CHECK_KEYS = {"id", "description", "netlist", "command", "params", "measure", "pattern", "reduce",
@@ -96,13 +101,18 @@ class ConfigError(Exception):
 
 
 def discover(path):
+    """(report folder, checks.toml files): one study, a repository's studies/<domain>/<study>/ and sim/<study>/
+    (the old layout, kept until its last study moves), or a folder of studies one or two levels deep."""
     path = os.path.abspath(path)
     if os.path.isfile(os.path.join(path, "checks.toml")):
         return os.path.dirname(path), [os.path.join(path, "checks.toml")]
-    base = os.path.join(path, "sim") if os.path.isdir(os.path.join(path, "sim")) else path
-    found = sorted(os.path.join(base, d, "checks.toml") for d in os.listdir(base)
-                   if os.path.isfile(os.path.join(base, d, "checks.toml")))
-    return base, found
+    sim, studies = os.path.join(path, "sim"), os.path.join(path, "studies")
+    if os.path.isdir(sim) or os.path.isdir(studies):
+        found = sorted(glob.glob(os.path.join(sim, "*", "checks.toml"))) + \
+            sorted(glob.glob(os.path.join(studies, "*", "*", "checks.toml")))
+        return (sim if os.path.isdir(sim) else studies), found
+    return path, sorted(glob.glob(os.path.join(path, "*", "checks.toml"))
+                        + glob.glob(os.path.join(path, "*", "*", "checks.toml")))
 
 
 def load_study(path):
@@ -238,12 +248,10 @@ def fetch_model(study_dir, m, log):
 
 
 def render_netlist(text, params):
-    for key, value in params.items():
-        pat = re.compile(r"(?im)^(\.param\b[^\n]*?\b" + re.escape(key) + r"\s*=\s*)(\{[^}]*\}|[^\s;]+)")
-        if not pat.search(text):
-            raise ConfigError(f"no .param {key} in the netlist")
-        text = pat.sub(lambda mm: mm.group(1) + str(value), text)
-    return text
+    try:
+        return ngspice.apply_params(text, params)
+    except ngspice.RenderError as e:
+        raise ConfigError(str(e))
 
 
 def values_of(check, out):
@@ -365,15 +373,6 @@ def table(results):
     return "\n".join(lines)
 
 
-def ngspice_version():
-    try:
-        out = subprocess.run([NGSPICE, "--version"], capture_output=True, text=True, timeout=30).stdout
-        m = re.search(r"ngspice-(\S+)", out)
-        return m.group(1) if m else None
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-
-
 # ---------------------------------------------------------------- commands
 
 
@@ -411,18 +410,20 @@ def parse(argv):
 
 def main(argv):
     if argv and argv[0] in ("-h", "--help", "help"):
-        print(f"{TOOL}: {summary(clikit, 'sim')}\n" + __doc__.split("\n", 1)[1])
+        print(f"{TOOL}: {summary(clikit, 'sim')}\n" + __doc__.split("\n", 1)[1] + "\n" + ngspice.__doc__.split("\n", 2)[2])
         return 0
-    opts = parse(argv)
     fail = lambda code, msg, hint, fix, status=1: clikit.report(  # noqa: E731
         TOOL, clikit.CliError(code, msg, hint, fix, status), "--json" in argv)
+    if argv and argv[0] == "batch":
+        return ngspice.batch_main(argv[1:], TOOL, fail)
+    opts = parse(argv)
     if opts is None or not os.path.isdir(opts["path"]):
         return fail("input.invalid", "bad arguments" if opts is None else f"no folder {opts['path']}",
                     "one PATH at most, and only the flags --help lists", f"{TOOL} --help", 2)
     base, files = discover(opts["path"])
     if not files:
         return fail("checks.not_found", f"no checks.toml under {opts['path']}",
-                    "a study keeps its checks in sim/<study>/checks.toml", f"{TOOL} list PATH")
+                    "a study keeps its checks in studies/<domain>/<study>/checks.toml", f"{TOOL} list PATH")
     models, checks = {}, []
     try:
         for f in files:
@@ -476,7 +477,7 @@ def main(argv):
     report = {
         "schema": "opendap.sim-report/v1",
         "ok": not failed,
-        "ngspice": ngspice_version(),
+        "ngspice": ngspice.version(),
         "time": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "counts": {s: sum(r["status"] == s for r in results) for s in ("pass", "fail", "error", "blocked")},
         "checks": results,

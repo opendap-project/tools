@@ -4,10 +4,10 @@ The study runner of the tools root: a board's simulation regression checks, run 
 
 ## Layout
 
-- `bin/odw-sim` — `odw sim [run|list|fetch]`: runs the checks of a board's `sim/*/checks.toml` ([study format](docs/specs/study-format.md)); `--dry-run` names what would run and writes nothing, `list --json` prints `opendap.sim-checks/v1`
-- `__main__.py`, `simchecks.py` — the engine (`bin/odw-sim` only runs it); it loads the shared command-line helpers through core's `clihost.py`, and fetches models with the parts tool's sync
+- `bin/odw-sim` — `odw sim [run|list|fetch|batch]`: runs the checks of a component's `studies/*/*/checks.toml` (and the older `sim/*/checks.toml`) ([study format](docs/specs/study-format.md)), and `batch` runs a study's sweep cases; `--dry-run` names what would run and writes nothing, `list --json` prints `opendap.sim-checks/v1`
+- `__main__.py`, `simchecks.py`, `ngspice.py` — the engine (`ngspice.py`: netlist rendering and `batch`) (`bin/odw-sim` only runs it); it loads the shared command-line helpers through core's `clihost.py`, and fetches models with the parts tool's sync
 - `tools.toml` — the tools this folder declares to the maintainers' umbrella command
-- `tests/` — the runner on an RC fixture (`test_runner.py`, needs ngspice) and the command-line contract (`test_cli.py`): `python3 -m unittest discover tests` from this folder; run by pre-commit
+- `tests/` — the runner on an RC fixture (`test_runner.py`, needs ngspice), `batch` and the study discovery (`test_batch.py`; its runs need ngspice) and the command-line contract (`test_cli.py`): `python3 -m unittest discover tests` from this folder; run by pre-commit
 - `docs/specs/study-format.md` — the format of a study and its checks
 
 ## License

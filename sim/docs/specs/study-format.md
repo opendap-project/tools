@@ -1,6 +1,6 @@
 # Simulation regression checks
 
-A board's ngspice studies live in `sim/<study>/` of its repository. Each study that has pass/fail criteria lists them in `sim/<study>/checks.toml`, and `odw sim` runs them all after every design change: one table of results, one JSON report, exit status 1 when a check fails. Every limit names its source, so a failing check points at the constraint, ADR or requirement it protects.
+A component's studies live in `studies/<domain>/<study>/` of its repository (the older `sim/<study>/` is still read until its last study moves). Each study that has pass/fail criteria lists them in `sim/<study>/checks.toml`, and `odw sim` runs them all after every design change: one table of results, one JSON report, exit status 1 when a check fails. Every limit names its source, so a failing check points at the constraint, ADR or requirement it protects.
 
 ## Running
 
@@ -8,9 +8,10 @@ A board's ngspice studies live in `sim/<study>/` of its repository. Each study t
 odw sim list  [PATH] [--json]   # the checks, without running them (opendap.sim-checks/v1)
 odw sim fetch [PATH] [--dry-run] # vendor models into the studies (never committed)
 odw sim [run] [PATH] [--only 'output-stage/*'] [--json] [--report FILE] [--fetch] [--allow-missing-models] [--dry-run]
+odw sim batch STUDY --cases FILE|- [--json] [--force] [--dry-run]   # a study's sweep (§ Batch)
 ```
 
-`PATH` is a repository (its `sim/*/checks.toml`), a folder of studies, or one study; the default is the current folder. `JOBS` sets how many checks run at once (default 2), `NGSPICE` the ngspice binary. The report goes to `<sim folder>/results/regression.json` (`results/` is git-ignored in board repositories). `--dry-run` names the checks it would run, the report it would write and the models it would fetch, and does none of it.
+`PATH` is a repository (its `studies/*/*/checks.toml` and `sim/*/checks.toml`), a folder of studies (one or two levels deep), or one study; the default is the current folder. `JOBS` sets how many checks run at once (default 2), `NGSPICE` the ngspice binary. The report goes to `<sim or studies folder>/results/regression.json` (`results/` is git-ignored in board repositories). `--dry-run` names the checks it would run, the report it would write and the models it would fetch, and does none of it.
 
 | Status | Meaning |
 |---|---|
@@ -52,6 +53,14 @@ timeout = 600                     # optional, seconds (default 1800)
 - **What is measured.** `measure` reads the output lines `name = value` that ngspice prints for `.meas` and `print`. `pattern` is a regular expression whose first group is the value, for tables printed with `echo`. When a quantity appears several times, `reduce` picks one value, or `all` requires every value to be within the limits.
 - **Limits** are in the unit ngspice prints (SI unless the netlist scales it); `unit` only labels the report.
 - **Vendor models** are declared, never committed: `odw sim fetch` (or `run --fetch`) runs `parts-sync --mpn` for the part, extracts `member` from the cached archive, checks its sha256 and refuses a `dest` that git does not ignore.
+
+## Batch
+
+`odw sim batch` runs the sweep a study's script would otherwise repeat: it renders a netlist template once per case and runs it, in parallel (`JOBS`), and the script reads the data files and computes its tables, calling the command rather than importing the tool. Cases are TOML or JSON (`-` reads JSON from stdin): `version = 1` and `[[case]]` entries with `name` (unique, `[A-Za-z0-9._-]+`), `netlist` and optional `params`. Each case is written to `results/<name>.cir` with its `params` applied to existing `.param` entries (an unknown name is an error), relative `.include` and `.lib` paths made absolute and the netlist's one `wrdata` target sent to `results/<name>.dat`; ngspice's output goes to `results/<name>.log`. After a run that exits 0 with data, `results/<name>.ok` records the sha256 of the rendering and of every file it includes; a case whose hash equals that record and whose data file exists is `cached` and does not run again (`--force` runs it). `results/` must be a folder of the study itself (a link, or one resolving elsewhere, is `results.unsafe`, exit 2), and no file in it is written through a link; one that exits non-zero, times out (`--timeout`, default 1800 s) or writes no data is `error`, and the exit status is 1. `--json` prints `opendap.sim-batch/v1`: the study, the ngspice version, counts per status and every case with its paths, exit code and run time.
+
+## Study folder
+
+A study answers one question with an evaluation matrix (RFC 0018). Its folder is `studies/<domain>/<study>/`, with `<domain>` one of `spice`, `si`, `pdn`, `power`, `thermal`, `acoustic`, `mechanical`, `layout`, `selection`. It holds its inputs (netlists, configuration, data), a `README.md` (the question, how to run it, what it establishes), its matrix in `opendap.matrix/v1` where it compares options (id, question, requirements, level, status, the tool that runs it, inputs, sources and decision are fields of the matrix), and its checks in `checks.toml` above. `results/` is generated and ignored, except `results/<variant>/*.json` that a verification row or a document cites as evidence, which is committed. Vendor models are fetched, never committed (`models/`).
 
 ## Report
 
