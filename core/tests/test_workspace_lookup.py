@@ -146,3 +146,13 @@ def test_a_private_repository_is_its_overlay_row(tmp_path, monkeypatch):
     monkeypatch.setattr(workspace, "_owned", lambda p: p.parent == ws and owner(p))
     assert workspace.repo_dir("notes", ws) is None  # an overlay list someone else wrote names nothing
     assert workspace.repo_dir("libs", ws) is None  # (no public folder here either)
+
+
+def test_a_public_clone_s_list_or_an_overlay_shadowing_a_public_row_names_nothing(tmp_path):
+    ws = ws_with(tmp_path, [("public/hats", "hats"), ("public/libs", "libs")])
+    for d in ("public/hats", "private/overlay", "evil", "private/notes"):
+        (ws / d).mkdir(parents=True, exist_ok=True)
+    (ws / "public/hats/repos.tsv").write_text("path\trepository\nprivate/notes\topendap-project/notes\n")
+    assert workspace.repo_dir("notes", ws) is None  # a public clone's file is someone else's text
+    (ws / "private/overlay/repos.tsv").write_text("path\trepository\nevil\topendap-project/libs\n")
+    assert workspace.repo_dir("libs", ws) is None  # the public row names libs (missing here): no stand-in

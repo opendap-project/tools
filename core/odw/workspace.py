@@ -74,9 +74,16 @@ def state_dir(start=None):
     return r / ".state" if r else None
 
 
+def _overlay(ws, source, listed, name):
+    """True when an overlay list may name repository `name`: a private overlay (private/<repo>/repos.tsv, never a
+    public clone's file) that this user owns, for a repository the public list does not name."""
+    return source.parent.parent == ws / "private" and _owned(source) and name not in listed
+
+
 def repo_dir(name, start=None):
     """Repository `name`'s checkout: ODAP_<NAME>_DIR, else its row in the workspace's lists (the public repos.tsv,
-    then an overlay's, such as a private repository's, when this user owns that list) when the folder exists inside
+    then a private overlay's, private/<repo>/repos.tsv, when this user owns it and the public list does not name the
+    repository) when the folder exists inside
     the workspace (after resolving symlinks); None otherwise."""
     env = os.environ.get("ODAP_" + name.upper().replace("-", "_") + "_DIR")
     if env:
@@ -84,9 +91,10 @@ def repo_dir(name, start=None):
     ws = root(start)
     if not ws:
         return None
-    top = ws.resolve()
+    top, public = ws.resolve(), ws / "repos.tsv"
+    listed = {r.name for r in rows(ws) if r.source == public}
     for r in rows(ws):
-        if r.name != name or (r.source.parent != ws and not _owned(r.source)):
+        if r.name != name or (r.source != public and not _overlay(ws, r.source, listed, name)):
             continue
         full = (ws / r.path).resolve()
         if full.is_dir() and top in full.parents:
