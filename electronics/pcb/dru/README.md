@@ -1,12 +1,12 @@
 # Composed KiCad rule files
 
-A KiCad project reads one `<project>.kicad_dru`. OpenDAP composes it from a fab rule set (kicad-lib, through the `hardware/lib/opendap` submodule) and the board's product rules. The sources are listed, in order, in a manifest next to the project:
+A KiCad project reads one `<project>.kicad_dru`. OpenDAP composes it from a fab rule set (libs' `kicad/design-rules/`, at the release the component pins, reached as `${ODAP_LIBS_DIR}`) and the board's product rules. The sources are listed, in order, in a manifest next to the project:
 
 ```toml
 # hardware/t1-board.dru.toml
 version = 1
 sources = [
-  "hardware/lib/opendap/design-rules/pcbway-hdi/pcbway-hdi.kicad_dru",
+  "${ODAP_LIBS_DIR}/kicad/design-rules/pcbway-hdi/pcbway-hdi.kicad_dru",
   "hardware/rules/t1-board.kicad_dru",
 ]
 ```

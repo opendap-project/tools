@@ -44,7 +44,7 @@ def run(design, cfg, cfg_dir, c, aliases):
         c["CRAFT-100"].fail("no .kicad_pro next to the root sheet")
         c["CRAFT-158"].fail("no .kicad_pro next to the root sheet")
     elif os.path.basename(wks) not in DRAWING_SHEETS:
-        c["CRAFT-100"].fail(f"drawing sheet {wks!r} is not one of {', '.join(DRAWING_SHEETS)} from kicad-lib")
+        c["CRAFT-100"].fail(f"drawing sheet {wks!r} is not one of {', '.join(DRAWING_SHEETS)} from libs (${{ODAP_LIBS_DIR}}/kicad/drawing-sheets/, the pinned release)")
     else:
         resolved, why = _expand(wks, design)
         if not os.path.isabs(resolved):

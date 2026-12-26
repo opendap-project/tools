@@ -1,6 +1,6 @@
 """Tests for the schematic and symbol part of bin/odw-craft (tools/sch-craft-check.py).
 
-Fixtures in tests/fixtures/craft-sch/: good/ is a copy of kicad-lib's examples/load-switch and must
+Fixtures in tests/fixtures/craft-sch/: good/ is a copy of libs' kicad/examples/load-switch and must
 pass every check and reach Q4; bad/ and bad.kicad_sym are written from it by make_fixture.py and must
 fail every check. The S-expression checks need only Python; the ERC fold and the netlist check need
 kicad-cli (KiCad 10) and are skipped without it.

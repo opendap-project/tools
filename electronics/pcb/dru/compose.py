@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Compose a KiCad project's .kicad_dru from its rule sources, or check that it is up to date.
 
-A KiCad project reads one <project>.kicad_dru. OpenDAP keeps the fab rule set (kicad-lib) and
+A KiCad project reads one <project>.kicad_dru. OpenDAP keeps the fab rule set (libs' kicad/design-rules/) and
 the product rules (next to each board) apart, and composes them. Each project lists its sources
 in a manifest next to it, <project>.dru.toml:
 
     version = 1
     sources = [
-      "hardware/lib/opendap/design-rules/pcbway-hdi/pcbway-hdi.kicad_dru",
+      "${ODAP_LIBS_DIR}/kicad/design-rules/pcbway-hdi/pcbway-hdi.kicad_dru",
       "hardware/rules/product.kicad_dru",
     ]
 
@@ -279,7 +279,8 @@ def compose(manifest):
         if os.path.realpath(path) == target:
             raise DruError(f"{manifest}: the composed file {src} cannot be one of its own sources")
         if not os.path.isfile(path):
-            hint = " (is the kicad-lib submodule checked out? git submodule update --init)" if "/lib/" in src else ""
+            hint = (" (libs is not vendored: name it as ${ODAP_LIBS_DIR}/kicad/... and pin the release in component.toml"
+                    " [consumes] libs, D-LIBS-PIN)") if "/lib/" in src else ""
             raise DruError(f"{manifest}: source {src} not found{hint}")
         raw = open(path, "rb").read()
         try:

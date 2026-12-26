@@ -87,7 +87,7 @@ class KicadDru(unittest.TestCase):
         os.remove(self.path("hardware/lib/opendap/design-rules/fab-demo/fab-demo.kicad_dru"))
         r = self.run_tool("compose", MANIFEST)
         self.assertEqual(r.returncode, 1)
-        self.assertIn("submodule", r.stderr)
+        self.assertIn("D-LIBS-PIN", r.stderr)
 
     def test_bad_manifest_fails(self):
         with open(self.path(MANIFEST), "w") as f:
@@ -118,7 +118,7 @@ class KicadDru(unittest.TestCase):
         os.remove(os.path.join(merged, "board/hardware/lib/opendap/design-rules/fab-demo/fab-demo.kicad_dru"))
         r = run("check")
         self.assertEqual(r.returncode, 1)
-        self.assertIn("submodule", r.stderr)
+        self.assertIn("D-LIBS-PIN", r.stderr)
 
     def outside_file(self, name, text=""):
         path = os.path.join(self.tmp, name)

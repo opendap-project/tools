@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write the failing fixtures of the schematic craft check from the passing ones.
 
-good/ is a copy of kicad-lib's examples/load-switch (CERN-OHL-W-2.0), with its drawing-sheet path
+good/ is a copy of libs' kicad/examples/load-switch (CERN-OHL-W-2.0), with its drawing-sheet path
 pointing at ../drawing-sheets/ here; it passes every check. This script copies it to bad/ and
 breaks every rule the check implements, one edit each, and writes bad.kicad_sym, a symbol library
 that breaks every symbol rule. Run with Python 3.9 or later from anywhere:

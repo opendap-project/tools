@@ -183,7 +183,7 @@ Title block, field by field. Per-sheet values live in each sheet's title block (
 | Rev | `${REVISION}` (sheet) | The board revision, the same on every sheet | A |
 | Date | `${ISSUE_DATE}` (sheet) | ISO 8601 date of the sheet's last change | 2026-10-24 |
 | Sheet | `${#} / ${##}` | Sheet number and count | 5 / 12 |
-| Terms | `${COMPANY}`, `${OPENDAP_LICENCE}`, `${OPENDAP_SOURCE}` | "The OpenDAP Project", the SPDX identifier, the source repository | CERN-OHL-S-2.0 · github.com/opendap-project/board |
+| Terms | `${COMPANY}`, `${OPENDAP_LICENCE}`, `${OPENDAP_SOURCE}` | "The OpenDAP Project", the SPDX identifier, the source repository | CERN-OHL-S-2.0 · github.com/opendap-project/t1 |
 | Path | `${SHEETPATH}` | Where the sheet sits in the hierarchy | /Audio/DAC left/ |
 
 <!-- >>> odapkit craft rules §9.1: rendered from toolkit-hardware tools/craft/rules.toml; edit it, not this table -->
@@ -192,7 +192,7 @@ Title block, field by field. Per-sheet values live in each sheet's title block (
 |---|---|---|---|---|---|---|
 | CRAFT-80 | Q1 | Every sheet's title block is filled per the field map: title, ISO 8601 date, revision (identical on every sheet), company "The OpenDAP Project", comment 1 the block ID or role, comment 2 the purpose. | — | The sheet identifies itself when printed alone; one revision per board | [IEC-61082]; [BENCH] (8 of 9 projects fill title, date, revision and company) | CHK |
 | CRAFT-81 | Q2 | A4 landscape for block sheets; A3 landscape for the root, the overviews and a block that cannot be read at A4 (an SoC's power unit). No other size, no portrait. | A4 / A3 | Readable when printed; poster-size single sheets hide the architecture (Pocket Reform, A0) | [BENCH] | CHK |
-| CRAFT-100 | Q1 | The project uses the OpenDAP drawing sheet from kicad-lib through the pinned submodule: `${KIPRJMOD}/../lib/opendap/kicad/drawing-sheets/opendap.kicad_wks`, and the file exists. | — | kicad-cli silently falls back to KiCad's default sheet when the path is wrong [K10]; Pocket Reform's sheet points outside its repository [BENCH] | [KICAD-WKS] | CHK |
+| CRAFT-100 | Q1 | The project uses the OpenDAP drawing sheet from libs at the tag its component pins (`component.toml` `[consumes] libs`): `${ODAP_LIBS_DIR}/kicad/drawing-sheets/opendap.kicad_wks`, and the file exists. | — | kicad-cli silently falls back to KiCad's default sheet when the path is wrong [K10]; Pocket Reform's sheet points outside its repository [BENCH] | [KICAD-WKS] | CHK |
 | CRAFT-101 | Q2 | Project text variables `OPENDAP_PROJECT`, `OPENDAP_BOARD`, `OPENDAP_LICENCE` (`CERN-OHL-S-2.0` or `CERN-OHL-W-2.0`) and `OPENDAP_SOURCE` (`github.com/opendap-project/<repository>`) are set; ERC `unresolved_variable` at error. | — | One source for every sheet; Great Scott Gadgets fill their title blocks the same way | [BENCH]; workspace licensing rule | CHK, ERC |
 | CRAFT-102 | Q2 | One typeface: KiCad's stroke font, in the drawing sheet and on every sheet. Text sizes in the drawing sheet 1.0, 1.5 and 2.5 mm; lines 0.15 mm, frame 0.25 mm. | Stroke font | See below | [K10]; [BENCH] (no project sets a face) | CHK (sheets); Review (drawing sheet) |
 | CRAFT-103 | Q2 | No hand-set colours on items: colour comes from the theme. Plots and reviews use the OpenDAP theme: graphite ink on white for parts, local labels and the sheet; functional accents, one per drawing role, for what a reader must tell apart at a glance: wires and junctions `#2563A8`, buses `#173866` (the same hue, darker, on the wider bus line), hierarchical labels and sheet pins `#007068` (a block's interface, one colour on both sides of the sheet boundary), global labels `#962668` (rails only, CRAFT-150), DNP and excluded-from-simulation markers `#6C40B8`; secondary text (fields, pin numbers, notes, net-class flags) in `graphite.700`, no-connect flags in `graphite.500`; the error and warning hues only for ERC markers, darkened for white (`#C62832`, `#966200`); the orange accent only for the editor's hover and selection. Every ink colour reaches 4.5:1 on white for text and 3:1 for lines, and the functional groups are at least ΔE76 20 apart (`colour-themes/check_theme.py`). Meaning is never carried by colour alone: label kinds keep their shapes (CRAFT-151), rails their power symbols (CRAFT-85). | [`colour-themes/opendap.json`](../../colour-themes/opendap.json) | Restrained palette with functional colour accents, orange reserved for interaction [DS] §1, §3; a monochrome theme made wires, labels, symbol bodies and rails hard to tell apart in the 2026-10-25 visual review (§12); prints in black and white without loss of meaning | [DS] §3.1–3.3; WCAG 2.2 1.4.3, 1.4.11 | CHK (no colour on items; `check_theme.py` on the theme); Review (theme) |
@@ -200,7 +200,7 @@ Title block, field by field. Per-sheet values live in each sheet's title block (
 
 <!-- <<< odapkit craft rules -->
 
-**Why the stroke font, not IBM Plex.** KiCad 10 can embed outline fonts in a schematic (`(embedded_fonts yes)` and `embedded_files`, Schematic Setup → Embedded Files) [KICAD-SCH], but a `.kicad_wks` cannot embed a font: it names a face that fontconfig resolves. A font embedded in the schematic did reach the drawing sheet in a test, but that is observed behaviour, not documented [K10]; without the font, KiCad falls back to the stroke font with only a console message, and `kicad-cli sch upgrade` drops embedded fonts [K10]. Every symbol in KiCad's library and in kicad-lib is set in the stroke font at 1.27 mm (KLC S3.2), so the sheet stays one face. IBM Plex Sans in the title block is a proposal for Q4 once KiCad documents the behaviour (§12).
+**Why the stroke font, not IBM Plex.** KiCad 10 can embed outline fonts in a schematic (`(embedded_fonts yes)` and `embedded_files`, Schematic Setup → Embedded Files) [KICAD-SCH], but a `.kicad_wks` cannot embed a font: it names a face that fontconfig resolves. A font embedded in the schematic did reach the drawing sheet in a test, but that is observed behaviour, not documented [K10]; without the font, KiCad falls back to the stroke font with only a console message, and `kicad-cli sch upgrade` drops embedded fonts [K10]. Every symbol in KiCad's library and in the kicad/ library is set in the stroke font at 1.27 mm (KLC S3.2), so the sheet stays one face. IBM Plex Sans in the title block is a proposal for Q4 once KiCad documents the behaviour (§12).
 
 ### 9.2 Sheet structure
 
@@ -222,13 +222,13 @@ Title block, field by field. Per-sheet values live in each sheet's title block (
 
 ### 9.3 Symbols
 
-kicad-lib's symbols, and any project symbol, follow KLC; where OpenDAP differs, the rule says so.
+The kicad/ library's symbols, and any project symbol, follow KLC; where OpenDAP differs, the rule says so.
 
 <!-- >>> odapkit craft rules §9.3: rendered from toolkit-hardware tools/craft/rules.toml; edit it, not this table -->
 
 | ID | Level | Rule | Value | Why | Source | Enforcement |
 |---|---|---|---|---|---|---|
-| CRAFT-120 | Q1 | Symbols come from kicad-lib or KiCad's library; never drawn inside a project schematic. Project-only symbols live in the project's `hardware/lib/` and follow this section. | — | One drawing per part, checked once | [KLC-S] | Review |
+| CRAFT-120 | Q1 | Symbols come from libs (`kicad/`, at the tag the component pins) or KiCad's library; never drawn inside a project schematic. Project-only symbols live in the project's `hardware/lib/` and follow this section. | — | One drawing per part, checked once | [KLC-S] | Review |
 | CRAFT-121 | Q2 | Pin length 2.54 mm, longer in 1.27 mm steps when the pin number needs it: 1.27 mm per character of the symbol's longest pin number beyond the first (two characters: 3.81 mm; a ball name such as `AA38`: 6.35 mm), at most 7.62 mm, one length per symbol, so the number, centred on its pin, clears the pin name and a no-connect flag on the pin end. Two-pin discretes keep KiCad's short pins. | 2.54–7.62 mm | KLC S4.1; at 2.54 mm a two-digit number met the no-connect flag in the 2026-10-26 visual review (a stroke-font character is about 1.1 mm at 1.27 mm, the flag 1.22 mm across) | [KLC-S] S4.1 | CHK |
 | CRAFT-122 | Q1 | Pin connection points on the 2.54 mm grid; two-pin discretes on 1.27 mm, as KiCad's own. | 2.54 mm | Symbols land on the schematic's connection grid; KiCad's library is 98 % on grid, Cynthion 16 % [BENCH] | [KLC-S] S4.1; [IEC-60617] (via KLC) | CHK |
 | CRAFT-123 | Q2 | Supply inputs at the top, ground and negative supplies at the bottom; a converter's input on the left and output on the right (KLC's exception). | — | KLC S4.2; supply flows down the page | [KLC-S] S4.2 | CHK |
@@ -367,7 +367,7 @@ Rules checked partly by a tool and partly by review are listed under the tool.
 
 - **CRAFT-70:** the production mask, silk and finish: the maintainers' decision.
 - **CRAFT-23:** whether to seek OSHWA certification.
-- **The OpenDAP mark as a footprint:** kicad-lib has no `OpenDAP_Mark` footprint yet; it is to be generated from the brand's flat SVGs (blackbird-ui `brand/`), with the print minimum sizes, which the brand marks **UNVERIFIED** until a first print run.
+- **The OpenDAP mark as a footprint:** kicad/ has no `OpenDAP_Mark` footprint yet; it is to be generated from the brand's flat SVGs (blackbird-ui `brand/`), with the print minimum sizes, which the brand marks **UNVERIFIED** until a first print run.
 - **Underfill** under the BGAs: a reliability decision after drop testing.
 - **Pick-and-place convention per fab** (CRAFT-15): the prototype fab's convention is not published on its capability pages (**UNVERIFIED**).
 - **Title-block typeface** (CRAFT-102): **decided (maintainers, 2026-10-24):** KiCad's stroke font now; IBM Plex Sans at Q4, once KiCad documents that fonts embedded in a schematic serve its drawing sheet.

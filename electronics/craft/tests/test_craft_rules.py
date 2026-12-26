@@ -1,8 +1,9 @@
 """Tests for the craft rules as data (tools/craft/rules.toml, tools/craft/craftrules.py).
 
-- golden: tests/fixtures/craft-rules/pcb-craft-standard.md is kicad-lib's craft standard with its rule
-  tables between `odw craft rules` markers; rendering it from rules.toml changes nothing, and
-  without the markers it is byte-identical to the standard at kicad-lib 0157d44;
+- golden: tests/fixtures/craft-rules/pcb-craft-standard.md is libs' craft standard
+  (kicad/docs/specs/pcb-craft-standard.md) with its rule tables between `odw craft rules` markers;
+  rendering it from rules.toml changes nothing, and without the markers it is byte-identical to the
+  standard at libs v0.3.14;
 - every limit a check reads is stated in its rule's row, and every rule cites a source cell;
 - drift: the board and schematic checks take their limits and levels from rules.toml, and each
   level written in a check equals the data.
@@ -32,7 +33,7 @@ SCRIPTS = {"pcb-craft-check": os.path.join(ROOT, "pcb", "craft", "pcb-craft-chec
 SPEC = os.path.join(HERE, "fixtures", "craft-rules", "pcb-craft-standard.md")
 TOOL = os.path.join(ROOT, "bin", "odw-craft")
 # sha256 of kicad/docs/specs/pcb-craft-standard.md at libs v0.3.11
-SPEC_SHA256 = "354bab6f34da9b12393557abf6edf4fe0ad8d79519e8a56fa8792fab0ff3f92c"
+SPEC_SHA256 = "8db5e07019be78256513ef51cd512df2124acef38b4ccd9244d3e8c13a278a5f"
 
 sys.path.insert(0, os.path.join(ROOT, "craft"))
 sys.path.insert(0, os.path.join(ROOT, "pcb", "craft"))
