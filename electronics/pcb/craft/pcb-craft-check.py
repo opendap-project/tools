@@ -71,7 +71,6 @@ MOUNTING = ("H", "MH")
 IMPEDANCE = ("*_??D", "*_???D", "*_??SE", "*_???SE")
 HOLDER = RULES.limit("CRAFT-21", "holder")
 LICENCES = tuple(RULES.limit("CRAFT-21", "licences"))
-KICAD_APP = os.environ.get("KICAD_APP", "/Applications/KiCad/KiCad.app")
 SPEC = RULES.spec
 pcbnew = None  # KiCad's module, set by main() once a board is checked
 for _m in (pcbmodel, pcbreport):

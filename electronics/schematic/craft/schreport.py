@@ -2,15 +2,15 @@
 (tools/sch-craft-check.py). bind(names) gives it the check script's constants. Python 3.9."""
 import json
 import os
-import shutil
 import subprocess
 import tempfile
 
+import kicadcli
 from schmodel import Check, ref_prefix
 from sexpr import kid, kids, parse, val
 
 # Bound from the check script (bind):
-ERC_RULES = KICAD_APP = LEVELS = SPEC = None
+ERC_RULES = LEVELS = SPEC = None
 
 
 def bind(names):
@@ -21,8 +21,7 @@ def bind(names):
 # ---------------------------------------------------------------- kicad-cli
 
 def kicad_cli():
-    bundled = os.path.join(KICAD_APP, "Contents", "MacOS", "kicad-cli")
-    return bundled if os.path.exists(bundled) else shutil.which("kicad-cli")
+    return kicadcli.cli()  # core/kicad: $KICAD_CLI, KiCad.app ($KICAD_APP), PATH
 
 
 def netlist_names(root, c):
@@ -49,7 +48,7 @@ def fold_erc(root, c, out):
     cli = kicad_cli()
     if not cli:
         k = Check("ERC", "Q0", "kicad-cli ERC", "ERC")
-        k.fail("kicad-cli not found (set KICAD_APP or use --no-erc)")
+        k.fail("kicad-cli not found (install KiCad 10, set KICAD_CLI, or use --no-erc)")
         out.append(k)
         return
     with tempfile.TemporaryDirectory() as tmp:

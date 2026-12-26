@@ -9,8 +9,11 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 
-import normalize
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "core", "kicad"))
+import kicadcli  # noqa: E402  the one kicad-cli locator (HL-11)
+import normalize  # noqa: E402
 from normalize import read_bytes
 
 DEFAULT_LAYERS_EXTRA = ["F.Silkscreen", "B.Silkscreen", "F.Fab", "B.Fab"]
@@ -28,13 +31,7 @@ class Unavailable(Exception):
 
 
 def kicad_cli():
-    if os.environ.get("KICAD_CLI"):
-        return os.environ["KICAD_CLI"]
-    app = os.environ.get("KICAD_APP") or "/Applications/KiCad/KiCad.app"
-    for c in (os.path.join(app, "Contents", "MacOS", "kicad-cli"), shutil.which("kicad-cli")):
-        if c and os.access(c, os.X_OK):
-            return c
-    return None
+    return kicadcli.cli()
 
 
 def model_dir(cli):

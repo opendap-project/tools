@@ -50,7 +50,6 @@ import craftrules  # noqa: E402  (tools/craft: the rules as data, tools/craft/ru
 RULES = craftrules.load()
 LEVELS = RULES.levels
 SPEC = RULES.spec
-KICAD_APP = os.environ.get("KICAD_APP", "/Applications/KiCad/KiCad.app")
 
 GRID = RULES.limit("CRAFT-86", "grid_mm")                  # KiCad's 50 mil schematic grid
 PIN_GRID = RULES.limit("CRAFT-122", "pin_grid_mm")         # KLC S4.1, 100 mil

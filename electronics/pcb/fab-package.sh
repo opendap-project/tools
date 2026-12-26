@@ -54,8 +54,10 @@ kicad_check="$here/hooks/kicad-check.sh"
 if [ "$json" = 1 ]; then exec 3>&1 1>&2; fi
 dir="$(cd "$(dirname "$pro")" && pwd)"; name="$(basename "$pro" .kicad_pro)"
 pcb="$dir/$name.kicad_pcb"; sch="$dir/$name.kicad_sch"
-kicad_cli="${KICAD_CLI:-/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli}"
-kicad_py="${KICAD_PYTHON:-/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3}"
+# kicad-cli as core/kicad/kicadcli.py finds it: $KICAD_CLI, else KiCad.app's ($KICAD_APP), else PATH.
+kicad_app="${KICAD_APP:-/Applications/KiCad/KiCad.app}"
+kicad_cli="${KICAD_CLI:-$kicad_app/Contents/MacOS/kicad-cli}"
+kicad_py="${KICAD_PYTHON:-$kicad_app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3}"
 [ -x "$kicad_cli" ] || kicad_cli="$(command -v kicad-cli)"
 rev="$(git -C "$dir" describe --tags --always --dirty 2>/dev/null || echo untracked)"
 py3="${ODAPKIT_PYTHON3:-python3}"

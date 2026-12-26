@@ -1,21 +1,21 @@
 """The DRC fold, the configuration and the report of the PCB craft check (tools/pcb-craft-check.py).
 
-bind(names) gives this module the check script's constants (LEVELS, SPEC, KICAD_APP…). Python 3.9.
+bind(names) gives this module the check script's constants (LEVELS, SPEC…). Python 3.9.
 """
 from __future__ import annotations
 
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
 
+import kicadcli
 from pcbmodel import Check
 from sexpr import load_toml
 
-KICAD_APP = LEVELS = SPEC = None  # bound from the check script (bind)
+LEVELS = SPEC = None  # bound from the check script (bind)
 
 
 def bind(names):
@@ -26,15 +26,14 @@ def bind(names):
 # ---------------------------------------------------------------- DRC fold
 
 def kicad_cli():
-    bundled = os.path.join(KICAD_APP, "Contents", "MacOS", "kicad-cli")
-    return bundled if os.path.exists(bundled) else shutil.which("kicad-cli")
+    return kicadcli.cli()  # core/kicad: $KICAD_CLI, KiCad.app ($KICAD_APP), PATH
 
 
 def fold_drc(path, out):
     cli = kicad_cli()
     if not cli:
         c = Check("DRC", "Q0", "kicad-cli DRC", "DRC")
-        c.fail("kicad-cli not found (set KICAD_APP or use --no-drc)")
+        c.fail("kicad-cli not found (install KiCad 10, set KICAD_CLI, or use --no-drc)")
         out.append(c)
         return
     with tempfile.TemporaryDirectory() as tmp:

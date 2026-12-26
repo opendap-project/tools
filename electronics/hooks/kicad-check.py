@@ -13,9 +13,9 @@ project prints "KiCad ERC failed: FILE" (or DRC) and the first 60 lines of kicad
 file outside a project, error when kicad-cli gave no report) and one per violation, with its type as `rule`.
 
 kicad-cli is $KICAD_CLI, else KiCad.app's ($KICAD_APP, default /Applications/KiCad/KiCad.app), else the
-first on PATH. A project in a component whose component.toml pins libs ([consumes] libs, D-LIBS-PIN) runs with
-ODAP_LIBS_DIR set to that libs checkout (pcb/consumes.py), which must be at the pinned tag: a checkout off the
-tag fails the file without running kicad-cli. Python 3.9 or later, standard library only (3.11 to read a
+first on PATH (core/kicad/kicadcli.py). A project in a component whose component.toml pins libs ([consumes] libs,
+D-LIBS-PIN) runs with ODAP_LIBS_DIR set to libs at the pinned tag (pcb/consumes.py); a pin the workspace cannot
+meet fails the file without running kicad-cli. Python 3.9 or later, standard library only (3.11 to read a
 component.toml).
 
 Exit status: 0 no errors, 1 a check failed or kicad-cli is missing, 2 usage error.
@@ -23,13 +23,14 @@ Exit status: 0 no errors, 1 a check failed or kicad-cli is missing, 2 usage erro
 import datetime
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "pcb"))
 import consumes  # noqa: E402  the libs pin (ODAP_LIBS_DIR)
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "core", "kicad"))
+import kicadcli  # noqa: E402  the one kicad-cli locator (HL-11)
 
 TOOL = "kicad-check"
 SCHEMA = "opendap.check-result/v1"
@@ -47,13 +48,7 @@ class Usage(Exception):
 
 def kicad_cli():
     """$KICAD_CLI, else KiCad.app's kicad-cli, else the first on PATH; None when there is none."""
-    if os.environ.get("KICAD_CLI"):
-        return os.environ["KICAD_CLI"]
-    app = os.environ.get("KICAD_APP") or "/Applications/KiCad/KiCad.app"
-    for c in (os.path.join(app, "Contents", "MacOS", "kicad-cli"), shutil.which("kicad-cli")):
-        if c and os.access(c, os.X_OK):
-            return c
-    return None
+    return kicadcli.cli()
 
 
 def in_project(path):

@@ -1,6 +1,6 @@
 """KiCad side of `odw variant`: kicad-cli, the XML netlist, and KiCad 10 variant data in S-expression files.
 
-- `cli()` finds kicad-cli (KICAD_CLI, PATH, the macOS application); `run()` runs it and drops font warnings.
+- `cli()` finds kicad-cli (core/kicad/kicadcli.py: KICAD_CLI, KiCad.app, PATH); `run()` runs it and drops font warnings.
 - `components(xml)` reads `sch export netlist --format kicadxml`: one record per reference with its fields, its
   DNP and BOM flags and the overrides of every KiCad variant (`<variants>`).
 - `write_sch_variant()` / `write_pcb_variant()` write one variant's data into a copy of a schematic sheet or board,
@@ -16,17 +16,17 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import xml.etree.ElementTree as ET
 
-MAC_CLI = "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli"
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "core", "kicad"))
+import kicadcli  # noqa: E402  the one kicad-cli locator (HL-11)
+
 NOISE = re.compile(r"^(Fontconfig warning|.*assert .* failed in Get\(\)).*$\n?", re.M)
 
 
 def cli():
-    for c in (os.environ.get("KICAD_CLI"), shutil.which("kicad-cli"), MAC_CLI):
-        if c and os.path.isfile(c) and os.access(c, os.X_OK):
-            return c
-    return None
+    return kicadcli.cli()
 
 
 def run(kcli, args, cwd=None, timeout=1800):
