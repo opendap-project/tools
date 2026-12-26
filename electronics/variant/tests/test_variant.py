@@ -755,7 +755,7 @@ class Commands(unittest.TestCase):
         old = run("show", "variant-b", "--dir", VARIANTS, "--json")    # hidden alias: same document, a hint
         self.assertEqual((old.returncode, json.loads(old.stdout)), (0, d))
         self.assertIn("'show' is now 'get'", old.stderr)
-        self.assertIn("{list,get,diff,bom,apply,check}", run("--help").stdout)    # show is not listed
+        self.assertIn("{list,get,diff,bom,apply,check,catalog}", run("--help").stdout)    # show is not listed
         self.assertNotRegex(run("--help").stdout, r"(?m)^\s+show\b")
         self.assertEqual({b["block"]: (b["state"], b["alternate"]) for b in d["blocks"]},
                          {"blk.core": ("fit", None), "blk.sensor": ("dnp", None), "blk.mem": ("alternate", "mem-16")})

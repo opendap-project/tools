@@ -293,6 +293,25 @@ def cmd_apply(a):
     return emit(a.json, m, text)
 
 
+def cmd_catalog(a):
+    """A blocks folder (or Markdown catalog) on its own: catalog.load's findings, no variant needed."""
+    try:
+        cat = catalogs.load(a.blocks)
+    except catalogs.CatalogError as e:
+        fail("catalog.not_found", str(e), "give a blocks/ folder of opendap.block/v1 records",
+             f"{TOOL} catalog blocks/ --check")
+    doc = {"schema": "opendap.variant-catalog/v1", "catalog": a.blocks, "kind": cat.kind,
+           "blocks": sorted(cat.blocks), "findings": cat.findings}
+
+    def text():
+        e = len(errors(cat.findings))
+        print(f"{a.blocks}: {len(cat.blocks)} blocks, {'ok' if not e else f'{e} errors'}, "
+              f"{len(cat.findings) - e} warnings")
+        print_findings(cat.findings)
+    status = emit(a.json, doc, text)
+    return status if a.check else 0
+
+
 def cmd_check(a):
     folder = variants_dir(a.dir)
     items, k = [], None
@@ -352,7 +371,7 @@ def parser():
                        examples=["odw variant list", "odw variant get production --json",
                                  "odw variant diff full production", "odw variant bom production --out bom.csv",
                                  "odw variant apply production --out /tmp/t1-production",
-                                 "odw variant check --no-build"])
+                                 "odw variant check --no-build", "odw variant catalog blocks/ --check"])
     ap.formatter_class = __import__("argparse").RawDescriptionHelpFormatter
     sub = ap.add_subparsers(dest="cmd", required=True, parser_class=clikit.Parser)
 
@@ -385,6 +404,10 @@ def parser():
     p.add_argument("--no-build", action="store_true", help="skip the two builds that prove reproducibility")
     p.add_argument("--no-checks", action="store_true", help="builds without ERC and DRC")
     common(p, True)
+    p = sub.add_parser("catalog", help="a blocks folder's records and findings, with no variant")
+    p.add_argument("blocks", help="the blocks/ folder (or a Markdown catalog)")
+    p.add_argument("--check", action="store_true", help="exit 1 when a finding is at error level")
+    p.add_argument("--json", action="store_true", help="print a JSON document")
     return ap
 
 
@@ -396,7 +419,7 @@ def body(argv):
     if a.cmd == "check" and a.no_schematic:
         a.no_build = True
     return {"list": cmd_list, "get": cmd_get, "bom": cmd_bom, "diff": cmd_diff, "apply": cmd_apply,
-            "check": cmd_check}[a.cmd](a)
+            "check": cmd_check, "catalog": cmd_catalog}[a.cmd](a)
 
 
 def main(argv):
