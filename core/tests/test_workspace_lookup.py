@@ -156,3 +156,13 @@ def test_a_public_clone_s_list_or_an_overlay_shadowing_a_public_row_names_nothin
     assert workspace.repo_dir("notes", ws) is None  # a public clone's file is someone else's text
     (ws / "private/overlay/repos.tsv").write_text("path\trepository\nevil\topendap-project/libs\n")
     assert workspace.repo_dir("libs", ws) is None  # the public row names libs (missing here): no stand-in
+
+
+def test_a_linked_repos_tsv_is_no_workspace_even_to_a_file_this_user_owns(tmp_path):
+    (tmp_path / "mine").mkdir()
+    mine = ws_with(tmp_path / "mine", [])
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / "repos.tsv").symlink_to(mine / "repos.tsv")
+    assert workspace.root(mine) == mine
+    assert workspace.root(other) is None

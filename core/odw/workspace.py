@@ -7,6 +7,7 @@ chooses which files a tool reads or writes.
 import os
 import pathlib
 import re
+import stat
 import subprocess
 
 # A tag or repository name as a consumer may write it: one path component, no traversal, no revision syntax.
@@ -14,10 +15,12 @@ _PLAIN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]*")
 
 
 def _owned(path):
+    """True when `path` itself (never a symlink's target) belongs to this user."""
     try:
-        return os.stat(path).st_uid == os.getuid()
+        st = os.lstat(path)
     except OSError:
         return False
+    return not stat.S_ISLNK(st.st_mode) and st.st_uid == os.getuid()
 
 
 def root(start=None):
@@ -29,7 +32,7 @@ def root(start=None):
     d = pathlib.Path(start or os.getcwd()).resolve()
     for p in (d, *d.parents):
         if (p / "repos.tsv").is_file():
-            return p if _owned(p / "repos.tsv") else None
+            return p if _owned(p) and _owned(p / "repos.tsv") else None  # the folder and the list, never a link
     return None
 
 

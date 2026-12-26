@@ -85,7 +85,8 @@ def _host_dir():
     if tools and os.path.isfile(os.path.join(tools, "core", "odw", "clikit.py")):
         return os.path.join(tools, "core")
     while d != os.path.dirname(d):
-        if os.path.isfile(os.path.join(d, "repos.tsv")) and os.stat(os.path.join(d, "repos.tsv")).st_uid == os.getuid():
+        tsv = os.path.join(d, "repos.tsv")
+        if os.path.isfile(tsv) and not os.path.islink(tsv) and os.lstat(tsv).st_uid == os.getuid():
             for line in open(os.path.join(d, "repos.tsv")).read().splitlines()[1:]:
                 path, _, slug = line.partition("\t")
                 full = os.path.realpath(os.path.join(d, path))  # only a folder inside the workspace
