@@ -97,12 +97,15 @@ BUS_GROUP = re.compile(r"^[A-Z0-9_]+\{[A-Z0-9_ ]+\}$")       # a prefixed group:
 BUS_ALIAS = re.compile(r"^\{([A-Z0-9_]+)\}$")               # an unprefixed alias: {DDR_CHA}
 
 
-import schdesign  # noqa: E402  (tools/craft: the design checks' bodies)
-import schmodel  # noqa: E402  (tools/craft: results, symbol rules, the schematic model)
-import schreport  # noqa: E402  (tools/craft: the ERC fold, netlist names and the report)
-import sexpr  # noqa: E402  (tools/craft: S-expressions)
+import fields  # noqa: E402  (the field rules: CRAFT-140 to CRAFT-148)
+import nets  # noqa: E402  (the net rules: names, rails, labels, net classes)
+import schdesign  # noqa: E402  (the design checks: project, sheets, hierarchy)
+import schmodel  # noqa: E402  (results and the schematic model)
+import schreport  # noqa: E402  (the ERC fold, netlist names and the report)
+import sexpr  # noqa: E402  (core/kicad: S-expressions)
+import symbols  # noqa: E402  (the symbol rules: CRAFT-121 to CRAFT-131)
 
-for _m in (sexpr, schmodel, schreport, schdesign):
+for _m in (sexpr, schmodel, symbols, nets, fields, schreport, schdesign):
     _m.bind(globals())
 from schmodel import Checks, Design, check_symbol  # noqa: E402
 # The name rules, read by tests/test_craft_sch.py through this script.
