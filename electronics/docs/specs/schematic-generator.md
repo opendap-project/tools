@@ -16,7 +16,7 @@ odw sch overlaps ROOT.kicad_sch [SVG_DIR]
 
 `overlaps` plots every sheet of the project (`kicad-cli sch export svg`, OpenDAP theme) unless `SVG_DIR` holds the plots, and reports text that collides with text or lines (CRAFT-175), text too close to a no-connect cross or a component outline, group outlines too close to the frame, and the zones above.
 
-The wrapper sets `ODAP_LIBS_DIR` from the libs release the component's `component.toml` pins (D-LIBS-PIN) when it is unset. Exit status: 0 written or current, 1 a zone collision, an overlap or a check difference, 2 a usage, configuration or plugin error (`input.invalid`, `plugin.unsafe`, `plugin.api`, `plugin.failed`), with an `opendap.error/v1` document under `--json`.
+The wrapper sets `ODAP_LIBS_DIR` from the libs release the component's `component.toml` pins (D-LIBS-PIN) when it is unset, and `ODAP_TOOLS_DIR` likewise when the component pins tools (a plugin whose board scripts read tools' `core/kicad` at that release). Exit status: 0 written or current, 1 a zone collision, an overlap or a check difference, 2 a usage, configuration or plugin error (`input.invalid`, `plugin.unsafe`, `plugin.api`, `plugin.failed`), with an `opendap.error/v1` document under `--json`.
 
 ## Configuration
 

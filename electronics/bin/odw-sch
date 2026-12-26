@@ -9,8 +9,9 @@
 # writes the project the plugin draws through the engine (schematic/gen); every sheet is read back for its
 # zones (CRAFT-170, -174). --check writes into a scratch folder and fails on any output that differs, is
 # missing or should be gone; it writes nothing. libs kicad/ comes from the release the component pins
-# (ODAP_LIBS_DIR, set here from component.toml when unset). overlaps plots every sheet with kicad-cli and
-# reports text that collides with text or lines (CRAFT-175), clearances, and zones (schematic/craft/overlaps.py).
+# (ODAP_LIBS_DIR, set here from component.toml when unset; ODAP_TOOLS_DIR likewise when it pins tools).
+# overlaps plots every sheet with kicad-cli and reports text that collides with text or lines (CRAFT-175),
+# clearances, and zones (schematic/craft/overlaps.py).
 #
 # Examples:
 #   odw sch generate board/hardware/t1-main-board/schematic.toml --check
@@ -23,8 +24,8 @@ here="$(cd "$(dirname "$self")/.." && pwd)"
 CLI_TOOL="odw sch"
 . "$here/lib/cli.sh"
 case "${1:-}" in
-  -h|--help|help) cli_header "$self" 19; exit 0 ;;
-  "") cli_header "$self" 19; exit 2 ;;
+  -h|--help|help) cli_header "$self" 20; exit 0 ;;
+  "") cli_header "$self" 20; exit 2 ;;
   generate|overlaps) cmd="$1" ;;
   -*) cli_usage "unknown flag $1" ;;
   *) cli_usage "unknown command $1 (generate, overlaps)" ;;
@@ -34,6 +35,11 @@ for a in "$@"; do case "$a" in *.toml|*.kicad_sch) target="$a" ;; esac; done
 if [ -z "${ODAP_LIBS_DIR:-}" ] && [ -n "$target" ] && [ -f "$target" ]; then
   libs="$(python3 "$here/pcb/consumes.py" libs-dir "$(dirname "$target")")" || exit 2
   [ -n "$libs" ] && export ODAP_LIBS_DIR="$libs"
+fi
+# a plugin that reads tools' core/kicad reads it at the release its component pins ([consumes] tools)
+if [ -z "${ODAP_TOOLS_DIR:-}" ] && [ -n "$target" ] && [ -f "$target" ]; then
+  tools="$(python3 "$here/pcb/consumes.py" repo-dir tools "$(dirname "$target")")" || exit 2
+  [ -n "$tools" ] && export ODAP_TOOLS_DIR="$tools"
 fi
 if [ "$cmd" = overlaps ]; then
   shift

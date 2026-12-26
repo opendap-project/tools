@@ -141,6 +141,34 @@ class Workspace(unittest.TestCase):
         self.assertEqual(env["ODAP_LIBS_DIR"], str(consumes.libs_dir(pcb)))
         self.assertFalse([k for k in env if k.startswith("GIT_")])
 
+    def test_repo_dir_serves_any_consumed_repository(self):
+        tools = os.path.join(self.ws, "public", "tools")
+        os.makedirs(tools)
+        git(tools, "init", "-q")
+        open(os.path.join(tools, "t.txt"), "w").close()
+        git(tools, "add", "t.txt")
+        git(tools, "commit", "-q", "-m", "one")
+        git(tools, "tag", "v2")
+        open(os.path.join(tools, "u.txt"), "w").close()
+        git(tools, "add", "u.txt")
+        git(tools, "commit", "-q", "-m", "two")              # the working copy has moved past the tag
+        with open(os.path.join(self.ws, "repos.tsv"), "a") as fh:
+            fh.write("public/tools\topendap-project/tools\n")
+        with open(os.path.join(self.comp, "component.toml"), "w") as fh:
+            fh.write('[consumes]\nlibs = "v1"\ntools = "v2"\n')
+        r = self.run_tool("repo-dir", "tools", self.proj)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        pin = r.stdout.strip()
+        self.assertTrue(pin.endswith(os.path.join(".state", "pins", "tools@v2")), pin)
+        self.assertTrue(os.path.isfile(os.path.join(pin, "t.txt")))
+        self.assertFalse(os.path.exists(os.path.join(pin, "u.txt")))
+        r = self.run_tool("repo-dir", "libs", self.proj)
+        self.assertEqual(os.path.realpath(r.stdout.strip()), os.path.realpath(self.libs))
+        r = self.run_tool("repo-dir", "parts", self.proj)    # not pinned: nothing printed
+        self.assertEqual((r.returncode, r.stdout), (0, ""))
+        r = self.run_tool("repo-dir", "../x", self.proj)
+        self.assertEqual(r.returncode, 2)
+
     def test_usage(self):
         self.assertEqual(self.run_tool().returncode, 2)
         self.assertEqual(self.run_tool("--help").returncode, 0)

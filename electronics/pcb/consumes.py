@@ -18,6 +18,10 @@ reads one (renders, craft checks, variant copies).
 Usage:
     consumes.py libs-dir PATH    print the pinned libs checkout for the component that holds PATH; print
                                  nothing when no component.toml above PATH pins libs
+    consumes.py repo-dir NAME PATH
+                                 the same for any repository the component consumes ([consumes] NAME), e.g.
+                                 tools for a board whose scripts read tools' core/kicad; the pinned worktree
+                                 is made on first use
 
 Exit status: 0 found (or nothing pinned), 1 the checkout is not at the pinned tag, 2 usage error, no checkout
 or an unknown tag.
@@ -44,14 +48,20 @@ def component_toml(path):
     return None
 
 
+def repo_dir(name, path):
+    """The pinned checkout of repository NAME for the component that holds PATH, or None when it pins none.
+    Raises clikit.CliError when the checkout is missing or not at the tag."""
+    ct = component_toml(path)
+    tag = workspace.consumed(ct).get(name) if ct else None
+    if not tag:
+        return None
+    return workspace.pinned_checkout(name, tag, start=str(ct.parent))
+
+
 def libs_dir(path):
     """The pinned libs checkout of the component that holds PATH, or None when it pins none.
     Raises clikit.CliError when the checkout is missing or not at the tag."""
-    ct = component_toml(path)
-    tag = workspace.consumed(ct).get("libs") if ct else None
-    if not tag:
-        return None
-    return workspace.pinned_checkout("libs", tag, start=str(ct.parent))
+    return repo_dir("libs", path)
 
 
 def kicad_env(path, env=None):
@@ -93,12 +103,14 @@ def main(argv):
     if argv[:1] in (["-h"], ["--help"]):
         print(__doc__)
         return 0
-    if len(argv) != 2 or argv[0] != "libs-dir":
-        print("consumes.py: error input.invalid: usage: consumes.py libs-dir PATH\n"
+    ok = (len(argv) == 2 and argv[0] == "libs-dir") or \
+        (len(argv) == 3 and argv[0] == "repo-dir" and re.fullmatch(r"[a-z][a-z0-9-]*", argv[1]))
+    if not ok:
+        print("consumes.py: error input.invalid: usage: consumes.py libs-dir PATH | repo-dir NAME PATH\n"
               "  hint: the usage is in consumes.py --help\n  fix: consumes.py --help", file=sys.stderr)
         return 2
     try:
-        d = libs_dir(argv[1])
+        d = libs_dir(argv[1]) if argv[0] == "libs-dir" else repo_dir(argv[1], argv[2])
     except clikit.CliError as e:
         return clikit.report("consumes.py", e)
     if d:
