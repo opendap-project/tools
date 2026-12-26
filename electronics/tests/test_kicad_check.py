@@ -47,6 +47,38 @@ sys.exit(5 if bad and "--exit-code-violations" in a else 0)
 '''
 
 
+sys.path.insert(0, os.path.join(ROOT, "schematic"))
+sys.path.insert(0, os.path.join(ROOT, "pcb"))
+
+
+class Engines(unittest.TestCase):
+    """The two engines the hook runs (HL-120): schematic/erc.py and pcb/drc.py, each its kicad-cli arguments and the
+    violations of its JSON report as (where, violation)."""
+
+    def test_erc_command_and_report(self):
+        import erc
+        self.assertEqual(erc.COMMAND, ["sch", "erc", "--severity-error", "--exit-code-violations"])
+        a, b = {"type": "pin_not_connected"}, {"type": "label_dangling"}
+        report = {"sheets": [{"path": "/", "violations": [a]}, {"path": "/power/", "violations": [b]}, {}]}
+        self.assertEqual(erc.found(report), [("/", a), ("/power/", b)])
+        self.assertEqual(erc.found({}), [])
+
+    def test_drc_command_and_report(self):
+        import drc
+        self.assertEqual(drc.COMMAND, ["pcb", "drc", "--schematic-parity", "--severity-error",
+                                       "--exit-code-violations"])
+        a, b, c = {"type": "clearance"}, {"type": "unconnected_items"}, {"type": "missing_footprint"}
+        report = {"violations": [a], "unconnected_items": [b], "schematic_parity": [c]}
+        self.assertEqual(drc.found(report), [("", a), ("", b), ("", c)])
+        self.assertEqual(drc.found({}), [])
+
+    def test_the_hook_engine_keeps_no_mode_of_its_own(self):
+        with open(TOOL, encoding="utf-8") as f:
+            src = f.read()
+        self.assertNotIn('"--schematic-parity"', src)
+        self.assertNotIn('"sheets"', src)
+
+
 class KicadCheck(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()

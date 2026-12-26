@@ -6,7 +6,8 @@ Usage:
     kicad-check.py drc [--json] FILE...     DRC with schematic parity (kicad-cli pcb drc) on each board
 
 The engine of the kicad-erc and kicad-drc pre-commit hooks (.pre-commit-hooks.yaml), which pass the changed
-files. Only a file with a same-named .kicad_pro next to it is checked (a project's sub-sheets are checked
+files; what differs between the two, kicad-cli's arguments and how its report lists violations, is in the ERC
+engine (schematic/erc.py) and the DRC engine (pcb/drc.py). Only a file with a same-named .kicad_pro next to it is checked (a project's sub-sheets are checked
 through its root sheet). Errors only: kicad-cli runs with --severity-error --exit-code-violations. A failing
 project prints "KiCad ERC failed: FILE" (or DRC) and the first 60 lines of kicad-cli's report on stderr.
 --json also prints an opendap.check-result/v1 document on stdout: one result per file (pass, fail, skip for a
@@ -28,17 +29,18 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "pcb"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "schematic"))
 import consumes  # noqa: E402  the libs pin (ODAP_LIBS_DIR)
+import drc  # noqa: E402  the DRC engine: its kicad-cli arguments and report
+import erc  # noqa: E402  the ERC engine: its kicad-cli arguments and report
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "core", "kicad"))
 import kicadcli  # noqa: E402  the one kicad-cli locator (HL-11)
 
 TOOL = "kicad-check"
 SCHEMA = "opendap.check-result/v1"
 REPORT_LINES = 60
-COMMANDS = {
-    "erc": ["sch", "erc", "--severity-error", "--exit-code-violations"],
-    "drc": ["pcb", "drc", "--schematic-parity", "--severity-error", "--exit-code-violations"],
-}
+ENGINES = {"erc": erc, "drc": drc}  # schematic/erc.py and pcb/drc.py (HL-120)
+COMMANDS = {mode: engine.COMMAND for mode, engine in ENGINES.items()}
 SUMMARY = "run KiCad ERC or DRC on the KiCad projects that contain the given files"
 
 
@@ -58,13 +60,8 @@ def in_project(path):
 
 def violations(mode, report):
     """The violations of a kicad-cli JSON report: (type, message)."""
-    if mode == "erc":
-        found = [(s.get("path", "/"), v) for s in report.get("sheets", []) for v in s.get("violations", [])]
-    else:
-        found = [("", v) for key in ("violations", "unconnected_items", "schematic_parity")
-                 for v in report.get(key, [])]
     out = []
-    for where, v in found:
+    for where, v in ENGINES[mode].found(report):
         items = ", ".join(i.get("description", "") for i in v.get("items", []) if i.get("description"))
         text = v.get("description") or v.get("type") or "violation"
         prefix = f"{where}: " if where else ""
