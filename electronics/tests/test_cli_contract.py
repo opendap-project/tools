@@ -38,9 +38,10 @@ class Plugins(unittest.TestCase):
     def test_every_plugin_is_declared(self):
         bin_ = os.path.join(ROOT, "bin")
         self.assertEqual({f.removeprefix("odw-") for f in os.listdir(bin_) if f.startswith("odw-")}, set(TOOLS))
-        # Each old name is a link to its plugin for one minor release (HL-72).
+        # Each old name is a link to its plugin for one minor release (HL-72); a tool born after it has none.
+        old = re.findall(r'^replaces = "(odapkit-[^"]+)"', open(os.path.join(ROOT, "tools.toml")).read(), re.M)
         self.assertEqual({f: os.readlink(os.path.join(bin_, f)) for f in os.listdir(bin_) if f.startswith("odapkit-")},
-                         {f"odapkit-{n}": f"odw-{n}" for n in TOOLS})
+                         {o: "odw-" + o.removeprefix("odapkit-") for o in old})
 
     def test_every_plugin_is_a_thin_entry_point(self):
         # bin/ holds entry points only: each execs its engine (in this folder, or core's helpers).

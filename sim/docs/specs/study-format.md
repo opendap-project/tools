@@ -1,6 +1,6 @@
 # Simulation regression checks
 
-A component's studies live in `studies/<domain>/<study>/` of its repository (the older `sim/<study>/` is still read until its last study moves). Each study that has pass/fail criteria lists them in `sim/<study>/checks.toml`, and `odw sim` runs them all after every design change: one table of results, one JSON report, exit status 1 when a check fails. Every limit names its source, so a failing check points at the constraint, ADR or requirement it protects.
+A component's studies live in `studies/<domain>/<study>/` of its repository (the older `sim/<study>/` is still read until its last study moves). Each study that has pass/fail criteria lists them in its `checks.toml`, and `odw sim` runs them all after every design change: one table of results, one JSON report, exit status 1 when a check fails. Every limit names its source, so a failing check points at the constraint, ADR or requirement it protects.
 
 ## Running
 

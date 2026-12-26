@@ -26,7 +26,8 @@ def tools():
 def test_every_entry_is_an_odw_plugin_that_replaces_its_odapkit_name():
     for folder, t in tools():
         assert t["entry"] == f"bin/odw-{t['name']}", (folder, t["name"])
-        assert t.get("replaces") == f"odapkit-{t['name']}", (folder, t["name"])
+        # a tool that had an odapkit name declares it; a tool born after HL-72 has none
+        assert t.get("replaces") in (None, f"odapkit-{t['name']}"), (folder, t["name"])
         assert (TOP / folder / t["entry"]).is_file() and os.access(TOP / folder / t["entry"], os.X_OK)
 
 
@@ -35,6 +36,9 @@ def test_every_old_name_is_a_tracked_link_to_the_plugin():
     modes = cli_inventory.tracked_modes(TOP)
     for folder, t in tools():
         old = f"{folder}/bin/odapkit-{t['name']}"
+        if "replaces" not in t:
+            assert old not in modes, old  # no old name to keep
+            continue
         assert modes.get(old) == "120000", old
         assert os.readlink(TOP / old) == f"odw-{t['name']}", old
     # Nothing else keeps the old prefix: the umbrella alias odapkit is the only other odapkit in a bin/.

@@ -46,7 +46,6 @@ probe = [{ call = ["check", "--json", "{root}/pcb/dru/tests/fixtures/dru/hardwar
 name = "pcb"
 summary = "Generate PCB studies from data: a board's floorplan zones, area budget and study board"
 entry = "bin/odw-pcb"
-replaces = "odapkit-pcb"
 audience = "maintainer"
 stability = "preview"
 probe = [{ call = ["floorplan", "--dry-run", "--json", "{root}/pcb/floorplan/tests/fixtures/study/floorplan.toml"], reaches = "pcb/floorplan/floorplan.py" }]
