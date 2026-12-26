@@ -17,6 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 ENGINE = os.path.join(ROOT, "motion", "motioncli.py")
 EXE = os.path.join(ROOT, "bin", "odw-motion")
+TOKENS_CSS = os.path.join(HERE, "fixtures", "tokens.css")
 FFMPEG = shutil.which("ffmpeg") and shutil.which("ffprobe")
 for _k in [k for k in os.environ if k.startswith("GIT_")]:
     del os.environ[_k]
@@ -54,8 +55,68 @@ class Parsers(unittest.TestCase):
         self.assertEqual(self.m.crop_filter((2, 4, 31, 21), 64, 48), ["crop=30:20:2:4"])
         self.assertCliError(self.m.crop_filter, (40, 0, 30, 10), 64, 48)
 
-    def test_tokens_are_the_design_system_durations(self):
-        self.assertEqual(self.m.TOKENS, {"fast": 0.120, "standard": 0.200, "slow": 0.320})
+    def test_no_duration_is_restated_here(self):
+        self.assertFalse(hasattr(self.m, "TOKENS"))
+
+
+class Tokens(unittest.TestCase):
+    """The durations come from blackbird's export (ui/export/css/tokens.css), read live, or from --tokens FILE."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.m = engine()
+        cls.tmp = tempfile.mkdtemp()
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp)
+
+    def css(self, name, text):
+        path = os.path.join(self.tmp, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as f:
+            f.write(text)
+        return path
+
+    def assertRefused(self, code, *args):
+        with self.assertRaises(self.m.clikit.CliError) as e:
+            self.m.tokens.load(*args)
+        self.assertEqual(e.exception.code, code)
+        self.assertIn("--tokens FILE", e.exception.fix)
+        return e.exception
+
+    def test_reads_the_durations_in_seconds_from_the_file(self):
+        values, path = self.m.tokens.load(TOKENS_CSS)
+        self.assertEqual(values, {"fast": 0.090, "standard": 0.210, "slow": 0.330})
+        self.assertEqual(path, TOKENS_CSS)
+
+    def test_a_missing_file_is_refused(self):
+        self.assertRefused("tokens.not_found", os.path.join(self.tmp, "none.css"))
+
+    def test_a_missing_token_is_refused_by_name(self):
+        path = self.css("partial.css", ":root { --motion-duration-fast: 120ms; --motion-duration-slow: 320ms; }")
+        self.assertIn("--motion-duration-standard", self.assertRefused("tokens.incomplete", path).message)
+
+    def test_a_value_without_a_time_unit_is_refused(self):
+        path = self.css("unitless.css", ":root { --motion-duration-fast: 120; --motion-duration-standard: 200ms;"
+                                        " --motion-duration-slow: 320ms; }")
+        self.assertRefused("tokens.incomplete", path)
+
+    def test_the_default_is_blackbirds_export(self):
+        bb = os.path.join(self.tmp, "blackbird")
+        css = self.css("blackbird/ui/export/css/tokens.css", open(TOKENS_CSS).read())
+        os.environ["ODAP_BLACKBIRD_DIR"] = bb
+        try:
+            self.assertEqual(self.m.tokens.load(None), ({"fast": 0.090, "standard": 0.210, "slow": 0.330}, css))
+        finally:
+            del os.environ["ODAP_BLACKBIRD_DIR"]
+
+    def test_no_export_and_no_file_is_refused(self):
+        os.environ["ODAP_BLACKBIRD_DIR"] = os.path.join(self.tmp, "empty")
+        try:
+            self.assertRefused("tokens.not_found", None)
+        finally:
+            del os.environ["ODAP_BLACKBIRD_DIR"]
 
 
 @unittest.skipUnless(FFMPEG, "needs ffmpeg and ffprobe")
@@ -76,7 +137,7 @@ class Analysis(unittest.TestCase):
         return subprocess.run([EXE, *args], capture_output=True, text=True, stdin=subprocess.DEVNULL)
 
     def test_one_segment_of_200_ms(self):
-        r = self.motion("analyze", self.video, "--json", "--track", "FF0000")
+        r = self.motion("analyze", self.video, "--json", "--track", "FF0000", "--tokens", TOKENS_CSS)
         self.assertEqual(r.returncode, 0, r.stderr)
         doc = json.loads(r.stdout)
         self.assertEqual(doc["schema"], "opendap.motion-analysis/v1")
@@ -84,13 +145,26 @@ class Analysis(unittest.TestCase):
         (seg,) = doc["segments"]
         self.assertEqual((seg["start"], seg["end"], seg["duration_ms"]), (0.4, 0.6, 200))
         self.assertEqual((seg["frames"], seg["held_frames"], seg["effective_fps"]), (11, 0, 50.0))
-        self.assertEqual(seg["nearest_token"], "standard (200 ms)")
+        self.assertEqual(seg["nearest_token"], "standard (210 ms)")
+        self.assertEqual(doc["tokens"], {"file": TOKENS_CSS, "ms": {"fast": 90, "standard": 210, "slow": 330}})
         self.assertIn("no overshoot; monotonic", seg["track"]["summary"])
 
     def test_still_region_has_no_motion(self):
-        r = self.motion("analyze", self.video, "--json", "--roi", "0,32,64,16")
+        r = self.motion("analyze", self.video, "--json", "--roi", "0,32,64,16", "--tokens", TOKENS_CSS)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(json.loads(r.stdout)["segments"], [])
+
+    def test_analyze_refuses_without_tokens(self):
+        r = subprocess.run([EXE, "analyze", self.video, "--json"], capture_output=True, text=True,
+                           stdin=subprocess.DEVNULL, env={**os.environ, "ODAP_BLACKBIRD_DIR": self.tmp})
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertEqual(json.loads(r.stdout)["error"]["code"], "tokens.not_found")
+
+    def test_frames_need_no_tokens(self):
+        r = subprocess.run([EXE, "frames", self.video, "--segment", "0", "--count", "2", "--dry-run"],
+                           capture_output=True, text=True, stdin=subprocess.DEVNULL,
+                           env={**os.environ, "ODAP_BLACKBIRD_DIR": self.tmp})
+        self.assertEqual(r.returncode, 0, r.stderr)
 
     def test_frames_dry_run_writes_nothing(self):
         out = os.path.join(self.tmp, "sheet.png")

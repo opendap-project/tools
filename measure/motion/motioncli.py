@@ -1,7 +1,7 @@
 """odw motion: record motion on screen and measure it (transitions, animations, scrolling).
 
 Usage: odw motion record (--region X,Y,W,H [--screen N] | --qmp SOCKET [--keys QCODE@S,…]) [--seconds S] [--fps F] [--run CMD] [--out FILE] [--dry-run]
-       odw motion analyze FILE [--roi X,Y,W,H] [--track RRGGBB[/TOL]] [--threshold T] [--json]
+       odw motion analyze FILE [--roi X,Y,W,H] [--track RRGGBB[/TOL]] [--threshold T] [--tokens FILE] [--json]
        odw motion frames FILE (--at T,T,… | --segment K [--count N]) [--roi X,Y,W,H] [--width PX] [--out PNG] [--dry-run]
        odw motion --help
 
@@ -18,9 +18,11 @@ Usage: odw motion record (--region X,Y,W,H [--screen N] | --qmp SOCKET [--keys Q
   analyze  finds the motion: segments of frames that change, each with its start, end and
            visible duration (frames that change more than --threshold; an easing's slowest tail
            can fall under it, so a curve measures a little short), the nearest design-system
-           duration token (fast 120 ms, standard 200 ms, slow 320 ms), its frames, the frames held
-           inside it, its effective frame rate (new pictures a second, whatever the sampling: a
-           held frame at twice the display's rate is the sampling, a drop shows as a lower rate)
+           duration token (fast, standard, slow: read live from blackbird's export,
+           ui/export/css/tokens.css, or from --tokens FILE; the report names the file and its
+           values), its frames, the frames held inside it, its effective frame rate (new pictures
+           a second, whatever the sampling: a held frame at twice the display's rate is the
+           sampling, a drop shows as a lower rate)
            and the longest frame interval. --track follows a colour (the focus ring, an accent)
            and gives its box per frame: the curve, whether it overshoots or goes back on itself.
   frames   extracts only the frames worth looking at, cropped to --roi and scaled to --width,
@@ -46,7 +48,6 @@ import subprocess
 import sys
 import tomllib
 
-TOKENS = {"fast": 0.120, "standard": 0.200, "slow": 0.320}
 ANALYSIS_WIDTH = 160
 
 
@@ -108,6 +109,7 @@ clikit = _clikit()
 sys.path.insert(0, HERE)  # the engine's modules, however this file was loaded
 import analysis  # noqa: E402
 import capture  # noqa: E402
+import tokens  # noqa: E402
 from analysis import analyze, crop_filter, follow, frames, parse_track, probe  # noqa: E402,F401
 from capture import Qmp, record, record_qmp  # noqa: E402,F401
 
@@ -155,6 +157,7 @@ def _main(argv):
     an.add_argument("--track")
     an.add_argument("--threshold", type=float, default=0.6, help="mean grey change that counts as motion")
     an.add_argument("--json", action="store_true")
+    an.add_argument("--tokens", metavar="FILE", help="the motion tokens (default: blackbird's ui/export/css/tokens.css)")
     fr = sub.add_parser("frames")
     fr.add_argument("file")
     fr.add_argument("--at")
@@ -169,12 +172,14 @@ def _main(argv):
     if not all(run_ok(t) for t in ("ffmpeg", "ffprobe")):
         die("needs ffmpeg and ffprobe", 1, err="tool.missing", hint="they come with env/Brewfile",
             fix="brew install ffmpeg")
+    if a.cmd == "analyze":
+        a.token_values, a.token_file = tokens.load(a.tokens)
     {"record": record, "analyze": analyze, "frames": frames}[a.cmd](a)
     return 0
 
 
 def _bind():
-    for m in (capture, analysis):
+    for m in (capture, analysis, tokens):
         m.bind(globals())
 
 

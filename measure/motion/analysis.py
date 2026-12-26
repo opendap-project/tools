@@ -1,6 +1,6 @@
 """odw motion analyze and frames: the segments of motion in a recording, their durations against the design system's
 tokens, frame pacing and a tracked colour's curve; and the contact sheet of the frames worth looking at. motioncli.py
-parses the command line and binds its helpers and the tokens here. Python 3.11+."""
+parses the command line and binds its helpers here; analyze reads the tokens motioncli.py loaded (tokens.py). Python 3.11+."""
 
 # SPDX-FileCopyrightText: 2026 The OpenDAP Project
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -13,8 +13,8 @@ import subprocess
 import sys
 import tempfile
 
-WANTS = ("die", "run", "TOOL", "TOKENS", "ANALYSIS_WIDTH")
-die = run = TOOL = TOKENS = ANALYSIS_WIDTH = None  # bound by motioncli.py
+WANTS = ("die", "run", "TOOL", "ANALYSIS_WIDTH")
+die = run = TOOL = ANALYSIS_WIDTH = None  # bound by motioncli.py
 
 
 def bind(names):
@@ -87,6 +87,9 @@ def analyze(a):
         i = last + 1
     report = {"schema": "opendap.motion-analysis/v1", "file": a.file, "frames": n, "seconds": round(times[n - 1], 3) if n else 0,
               "fps": round((n - 1) / times[n - 1], 1) if n > 1 and times[n - 1] > 0 else None, "segments": []}
+    tokens = getattr(a, "token_values", None)  # loaded by motioncli.py for analyze; frames needs none
+    if tokens:
+        report["tokens"] = {"file": a.token_file, "ms": {k: round(v * 1000) for k, v in tokens.items()}}
     track = parse_track(a.track) if a.track else None
     rgb = None
     if track:
@@ -95,14 +98,15 @@ def analyze(a):
         f0, f1 = s["start_frame"], s["end_frame"]
         dur = times[f1] - times[f0]
         gaps = [times[f + 1] - times[f] for f in range(f0, f1)]
-        nearest = min(TOKENS, key=lambda t: abs(TOKENS[t] - dur))
         distinct = f1 - f0 + 1 - len(s["held"])
         seg = {"segment": k, "start": round(times[f0], 3), "end": round(times[f1], 3), "duration_ms": round(dur * 1000),
                "frames": f1 - f0 + 1, "held_frames": len(s["held"]),
                # New pictures a second while it moves: what the eye gets, whatever the sampling.
                "effective_fps": round((distinct - 1) / dur, 1) if dur > 0 else None,
-               "longest_interval_ms": round(max(gaps) * 1000, 1) if gaps else 0,
-               "nearest_token": f"{nearest} ({round(TOKENS[nearest] * 1000)} ms)"}
+               "longest_interval_ms": round(max(gaps) * 1000, 1) if gaps else 0}
+        if tokens:
+            nearest = min(tokens, key=lambda t: abs(tokens[t] - dur))
+            seg["nearest_token"] = f"{nearest} ({round(tokens[nearest] * 1000)} ms)"
         if track:
             seg["track"] = follow(rgb, gw, gh, track, f0, f1, times)
         report["segments"].append(seg)
@@ -110,6 +114,7 @@ def analyze(a):
         print(json.dumps(report, indent=2))
         return
     print(f"{a.file}: {n} frames, {report['seconds']} s, {report['fps']} fps")
+    print(f"tokens from {a.token_file}: " + ", ".join(f"{k} {v} ms" for k, v in report["tokens"]["ms"].items()))
     if not segments:
         print("no motion above the threshold")
     print("| segment | start s | end s | visible duration ms | nearest token | frames | held | effective fps | longest interval ms |")

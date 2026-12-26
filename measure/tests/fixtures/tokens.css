@@ -1,0 +1,13 @@
+/*
+   SPDX-FileCopyrightText: 2026 The OpenDAP Project
+   SPDX-License-Identifier: GPL-3.0-or-later
+   A fixture shaped like blackbird's ui/export/css/tokens.css, with durations that differ from the real ones, so a
+   test shows they are read from the file.
+*/
+:root {
+  --size-header: 48px;
+  --motion-duration-fast: 90ms;
+  --motion-duration-standard: 210ms;
+  --motion-duration-slow: 0.33s;
+  --motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+}
