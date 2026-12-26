@@ -107,3 +107,79 @@ def test_a_folder_without_docs_is_refused_not_reported_stale(repo, capsys):
     assert docs.main(["changelog", str(repo / "board" / "docs" / "specs" / "pinout.md")]) == 2
     assert "input.invalid" in capsys.readouterr().err
     assert not (repo / "nowhere").exists()
+
+
+def _release(repo, tag, msg):
+    git(repo, "add", "-A", ".")
+    git(repo, "commit", "-q", "-m", msg)
+    git(repo, "tag", tag)
+
+
+def _specs(text, tag):
+    return text.split(f"## {tag}")[1].split("\n## ")[0]
+
+
+# a spec's body: git pairs a rename by content (50 % similar by default), as with any real spec
+BODY = "".join(f"\n## {i}. Layer L{i}\n\nCopper, dielectric and the rules that apply to layer {i}.\n" for i in range(1, 7))
+
+
+@pytest.fixture
+def specs(tmp_path):
+    """Three specs at v0.1.0 (pinout, stackup, bom); each meets one fate in v0.2.0 and v0.3.0."""
+    git(tmp_path, "init", "-q", "-b", "main")
+    write(tmp_path, "board/docs/specs/pinout-v1.md", SPEC.format(v="1.0"))
+    write(tmp_path, "board/docs/specs/stackup-v3.md", "# Stackup v3\n\n- **Status:** Draft.\n- **Version:** 3.0\n" + BODY)
+    write(tmp_path, "board/docs/specs/bom.md", "# BOM\n\n- **Status:** Draft.\n- **Version:** 1.0\n")
+    _release(tmp_path, "v0.1.0", "Board: specs")
+    return tmp_path
+
+
+def test_a_renamed_spec_keeps_its_previous_version(specs):
+    git(specs, "mv", "board/docs/specs/pinout-v1.md", "board/docs/specs/pinout.md")
+    write(specs, "board/docs/specs/pinout.md", SPEC.format(v="1.1"))
+    _release(specs, "v0.2.0", "Board: pinout without its version in the name")
+    assert "- Pinout: version 1.1 (was 1.0)" in _specs(changelog.render(specs / "board"), "v0.2.0")
+
+
+def test_a_renamed_and_retitled_spec_keeps_it_and_shows_the_new_title(specs):
+    git(specs, "mv", "board/docs/specs/stackup-v3.md", "board/docs/specs/stackup.md")
+    write(specs, "board/docs/specs/stackup.md",
+          "# Stackup of the board\n\n- **Status:** Draft.\n- **Version:** 3.1\n" + BODY)
+    _release(specs, "v0.2.0", "Board: stackup renamed and retitled")
+    v2 = _specs(changelog.render(specs / "board"), "v0.2.0")
+    assert "- Stackup of the board: version 3.1 (was 3.0)" in v2 and "Stackup v3" not in v2
+
+
+def test_a_staged_rename_counts_in_unreleased(specs):
+    git(specs, "mv", "board/docs/specs/pinout-v1.md", "board/docs/specs/pinout.md")
+    write(specs, "board/docs/specs/pinout.md", SPEC.format(v="1.2"))
+    git(specs, "add", "board/docs/specs/pinout.md")
+    assert "- Pinout: version 1.2 (was 1.0)" in _specs(changelog.render(specs / "board"), "Unreleased")
+
+
+def test_a_spec_deleted_then_added_again_is_not_linked(specs):
+    git(specs, "rm", "-q", "board/docs/specs/bom.md")
+    _release(specs, "v0.2.0", "Board: BOM withdrawn")
+    write(specs, "board/docs/specs/bom.md", "# BOM\n\n- **Status:** Draft.\n- **Version:** 2.0\n")
+    _release(specs, "v0.3.0", "Board: a new BOM")
+    v3 = _specs(changelog.render(specs / "board"), "v0.3.0")
+    assert "- BOM: version 2.0\n" in v3 and "was" not in v3
+
+
+def test_a_rename_then_a_rewrite_in_one_release_keeps_the_version(specs):
+    git(specs, "mv", "board/docs/specs/pinout-v1.md", "board/docs/specs/pinout.md")
+    git(specs, "commit", "-q", "-m", "Board: pinout renamed")
+    write(specs, "board/docs/specs/pinout.md", "# Pinout\n\n- **Status:** Rewritten.\n- **Version:** 1.4\n\nAll new.\n")
+    _release(specs, "v0.2.0", "Board: pinout rewritten")  # end to end the two files share too little to pair
+    assert "- Pinout: version 1.4 (was 1.0)" in _specs(changelog.render(specs / "board"), "v0.2.0")
+
+
+def test_a_rename_chain_broken_by_a_deletion_does_not_link(specs):
+    git(specs, "mv", "board/docs/specs/pinout-v1.md", "board/docs/specs/pinout.md")
+    git(specs, "commit", "-q", "-m", "Board: pinout renamed")
+    git(specs, "rm", "-q", "board/docs/specs/pinout.md")
+    git(specs, "commit", "-q", "-m", "Board: pinout withdrawn")
+    write(specs, "board/docs/specs/pinout.md", "# Pinout\n\n- **Status:** New.\n- **Version:** 2.0\n\nOther.\n")
+    _release(specs, "v0.2.0", "Board: a new pinout")
+    v2 = _specs(changelog.render(specs / "board"), "v0.2.0")
+    assert "- Pinout: version 2.0\n" in v2 and "was" not in v2

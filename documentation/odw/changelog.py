@@ -6,6 +6,7 @@ added, the specs whose `Version` header item it changed, and the subject of ever
 touched the component. "Unreleased" lists the same for the working tree against the last tag, without commits:
 commits enter the changelog with the tag that releases them, so the file stays current between releases and
 changes only when an ADR, a spec version or a tag does. The output depends on the tree and the tags only.
+A spec is matched across releases by its path, following the renames git detects between the two refs.
 """
 import os
 import pathlib
@@ -83,13 +84,51 @@ def _adrs(files):
 
 
 def _versions(files):
-    """{spec title: version} of the specs with a `Version` header item."""
+    """{spec path: (title, version)} of the specs with a `Version` header item."""
     out = {}
     for path, text in files.items():
         m = re.match(r"\s*v?(\d+(?:\.\d+)*)", docs.header(text).get("version", ""))
         if m:  # the number only: an older header kept notes after it
-            out[docs._title(text) or path] = m.group(1)
+            out[path] = (docs._title(text) or path, m.group(1))
     return out
+
+
+def _pairs(text):
+    """{old path: new path} of the R lines of a `--name-status` listing."""
+    out = {}
+    for line in text.splitlines():
+        cols = line.split("\t")
+        if cols[0].startswith("R") and len(cols) == 3:
+            out[cols[1]] = cols[2]
+    return out
+
+
+def _deleted(text):
+    """The paths of the D lines of a `--name-status` listing."""
+    return {cols[1] for cols in (line.split("\t") for line in text.splitlines()) if cols[0] == "D" and len(cols) == 2}
+
+
+def renames(repo, old, new, folder):
+    """{new path: old path} of the files renamed under folder from ref old to ref new (None: the index, where a
+    commit's staged renames are). A spec is the same spec across releases when its path is the same or git pairs
+    the two paths as a rename (`git diff -M`): between old and new as a whole, and commit by commit in between,
+    since a file renamed in one commit and rewritten in another may no longer look like a rename end to end. A
+    file deleted and later added again is not paired."""
+    end = "HEAD" if new is None else new
+    chain = {}  # old path -> current path, composed commit by commit, oldest first
+    log = _git(repo, "log", "-M", "--reverse", "--name-status", "--format=%x00", f"{old}..{end}", "--", folder)
+    steps = [(_pairs(block), _deleted(block)) for block in log.split("\x00")]
+    if new is None:
+        staged = _git(repo, "diff", "-M", "--name-status", "--cached", "HEAD", "--", folder)
+        steps.append((_pairs(staged), _deleted(staged)))
+    for step, gone in steps:
+        for a, b in step.items():
+            origin = next((o for o, cur in chain.items() if cur == a), a)
+            chain[origin] = b
+        chain = {o: cur for o, cur in chain.items() if cur not in gone}  # deleted: a later file there is new
+    end_to_end = ["diff", "-M", "--name-status", old] + (["--cached"] if new is None else [new]) + ["--", folder]
+    chain.update(_pairs(_git(repo, *end_to_end)))
+    return {cur: o for o, cur in chain.items() if cur != o}
 
 
 def _plain(subject):
@@ -97,7 +136,7 @@ def _plain(subject):
     return re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", subject)
 
 
-def _section(adr_new, adr_old, ver_new, ver_old, commits):
+def _section(adr_new, adr_old, ver_new, ver_old, commits, moved=None):
     lines = []
     added = sorted(set(adr_new) - set(adr_old))
     if added:
@@ -107,7 +146,13 @@ def _section(adr_new, adr_old, ver_new, ver_old, commits):
             meta = ", ".join(x for x in (status, date) if x)
             lines.append(f"- ADR {n}: {title}" + (f" ({meta})" if meta else ""))
         lines.append("")
-    changed = [(t, ver_old.get(t), v) for t, v in sorted(ver_new.items()) if ver_old.get(t) != v]
+    moved = moved or {}
+    changed = []
+    for path, (title, v) in ver_new.items():
+        old = ver_old.get(moved.get(path, path), (None, None))[1]
+        if old != v:
+            changed.append((title, old, v))
+    changed.sort()
     if changed:
         lines += ["### Specs", ""]
         for t, old, v in changed:
@@ -137,15 +182,18 @@ def render(component):
     last = rel_tags[-1][0] if rel_tags else None
     adr_now, ver_now = state(None)
     adr_last, ver_last = state(last) if last else ({}, {})
-    out += ["## Unreleased", ""] + _section(adr_now, adr_last, ver_now, ver_last, [])
+    moved = renames(repo, last, None, spec_dir) if last else {}
+    out += ["## Unreleased", ""] + _section(adr_now, adr_last, ver_now, ver_last, [], moved)
     sections = []
     prev, adr_prev, ver_prev = None, {}, {}
     for tag, date in rel_tags:
         rng = f"{prev}..{tag}" if prev else tag
         commits = [_plain(c) for c in _git(repo, "log", "--format=%s", rng, "--", rel or ".").splitlines() if c]
         adr_t, ver_t = state(tag)
-        if commits or set(adr_t) - set(adr_prev) or ver_t != ver_prev:
-            sections.append([f"## {tag} ({date})", ""] + _section(adr_t, adr_prev, ver_t, ver_prev, commits))
+        moved = renames(repo, prev, tag, spec_dir) if prev else {}
+        body = _section(adr_t, adr_prev, ver_t, ver_prev, commits, moved)
+        if body != ["No change.", ""]:
+            sections.append([f"## {tag} ({date})", ""] + body)
         prev, adr_prev, ver_prev = tag, adr_t, ver_t
     for s in reversed(sections):
         out += s
