@@ -108,9 +108,10 @@ def discover(path):
         return os.path.dirname(path), [os.path.join(path, "checks.toml")]
     sim, studies = os.path.join(path, "sim"), os.path.join(path, "studies")
     if os.path.isdir(sim) or os.path.isdir(studies):
-        found = sorted(glob.glob(os.path.join(sim, "*", "checks.toml"))) + \
-            sorted(glob.glob(os.path.join(studies, "*", "*", "checks.toml")))
-        return (sim if os.path.isdir(sim) else studies), found
+        old = sorted(glob.glob(os.path.join(sim, "*", "checks.toml")))
+        new = sorted(glob.glob(os.path.join(studies, "*", "*", "checks.toml")))
+        # the report goes to sim/ only while it still holds checks: leftovers there never take it from studies/
+        return (sim if old or not os.path.isdir(studies) else studies), old + new
     return path, sorted(glob.glob(os.path.join(path, "*", "checks.toml"))
                         + glob.glob(os.path.join(path, "*", "*", "checks.toml")))
 

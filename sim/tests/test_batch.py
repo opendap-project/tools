@@ -84,6 +84,14 @@ class Discovery(unittest.TestCase):
         self.assertEqual([os.path.relpath(f, self.tmp) for f in found],
                          ["sim/old/checks.toml", "studies/spice/rc/checks.toml"])
 
+    def test_a_sim_folder_without_checks_does_not_take_the_report(self):
+        # leftovers of the old layout (ignored results/, models/) must not pull the report out of studies/
+        os.makedirs(os.path.join(self.tmp, "sim", "results"))
+        write(os.path.join(self.tmp, "studies", "spice", "rc", "checks.toml"), "version = 1\n")
+        base, found = simchecks.discover(self.tmp)
+        self.assertEqual(base, os.path.join(self.tmp, "studies"))
+        self.assertEqual([os.path.relpath(f, self.tmp) for f in found], ["studies/spice/rc/checks.toml"])
+
     def test_a_domain_folder(self):
         write(os.path.join(self.tmp, "studies", "spice", "rc", "checks.toml"), "version = 1\n")
         _, found = simchecks.discover(os.path.join(self.tmp, "studies", "spice"))
