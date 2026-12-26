@@ -74,105 +74,121 @@ def gmask(v):
 
 
 def explore(doc):
-    th = doc["thickness"]
     rows = []
-    zones = doc["zone"]
-    pair_max = doc.get("rules", {}).get("pair_max_um", 65)
-    laser_max = doc.get("rules", {}).get("laser_max_um", 150)
     for n in doc["layer_counts"]:
         for build in doc["builds"]:
-            base = {"layers": n, "build": build}
-            topo, fail = [], None
-            for z in zones:
-                vs = zone_vectors(n, build, z)
-                if not vs:
-                    fail = f"zone {z['name']}: {zone_failure(n, build, z)}"
-                    break
-                topo.append(vs)
-            seqs = dielectric_sequences(n, build, doc)
-            if not seqs:
-                rows.append({**base, "status": "pruned", "reason": "build needs more layers"})
-                continue
-            if fail:
-                rows.append({**base, "dielectrics": f"{len(seqs)} sequences", "status": "pruned",
-                             "reason": fail})
-                continue
-            for seq in seqs:
-                row = {**base, "dielectrics": "/".join(d["name"] for d in seq)}
-                lv = laser_levels(n, build)
-                if any(d["um"] > laser_max for d in seq[:lv] + seq[len(seq) - lv:]):
-                    rows.append({**row, "status": "pruned", "reason": "laser dielectric too thick"})
-                    continue
-                t_cu, ztop, total = geometry(n, build, seq, doc)
-                row["thickness_mm"] = round(total / 1000, 3)
-                if total / 1000 < th["min_mm"] or total / 1000 + th.get("tolerance_mm", 0) > th["max_mm"]:
-                    # the value is in the thickness column; one reason text groups the summary
-                    side = "under" if total / 1000 < th["min_mm"] else "over"
-                    rows.append({**row, "status": "pruned",
-                                 "reason": f"thickness {side} {th['min_mm']}-{th['max_mm']} mm "
-                                           f"(with ±{th.get('tolerance_mm', 0)} mm)"})
-                    continue
-                per_zone, why = [], None
-                slayers = make_layers(n, build, seq, doc)
-                for z, vs in zip(zones, topo):
-                    keep, fails = {}, {}
-                    zpair = z.get("pair_max_um", pair_max)
-                    inner_only = not z.get("outer_power_counts", True)
-                    for v in vs:
-                        if z.get("paired_power") and not any(seq[k]["um"] <= zpair for k in pair_candidates(v, inner_only)):
-                            fails["pair"] = fails.get("pair", 0) + 1
-                            continue
-                        if z.get("rf") and not any(rf_distance_ok(v, ztop, t_cu, n, doc["rf"], sd) is not None
-                                                   for sd in ("top", "bottom")):
-                            fails["rf"] = fails.get("rf", 0) + 1
-                            continue
-                        if gmask(v) in keep:
-                            # equal ground mask: keep the map with the thinner pairing
-                            if z.get("paired_power") and (_pair_um(v, seq, inner_only)
-                                                          < _pair_um(keep[gmask(v)], seq, inner_only)):
-                                keep[gmask(v)] = v
-                            continue
-                        if not fast_layers_ok(doc, slayers, n, v):
-                            fails["narrow"] = fails.get("narrow", 0) + 1
-                            continue
-                        keep[gmask(v)] = v
-                    if not keep:
-                        msg = {"pair": f"no power plane paired with a ground within {zpair} µm",
-                               "rf": f"no ground {doc['rf']['min_um']}-{doc['rf']['max_um']} µm from an outer layer",
-                               "narrow": f"every fast layer it could use is narrower than "
-                                         f"{doc['rules'].get('min_trace_um')} µm for "
-                                         f"{doc['rules'].get('width_gate_class')}"}
-                        why = f"zone {z['name']}: " + "; ".join(msg[k] for k in ("narrow", "rf", "pair") if k in fails)
-                        break
-                    per_zone.append([(v, m) for m, v in keep.items()])
-                if why:
-                    rows.append({**row, "status": "pruned", "reason": why})
-                    continue
-                res = best_assignment(per_zone, n)
-                if res is None:
-                    rows.append({**row, "status": "pruned", "reason": "no combination"})
-                    continue
-                chosen, full, local, allg = res
-                rf_um, pair_um = None, None
-                for z, v in zip(zones, chosen):
-                    if z.get("rf"):
-                        ds = [rf_distance_ok(v, ztop, t_cu, n, doc["rf"], s) for s in ("top", "bottom")]
-                        rf_um = min((d for d in ds if d is not None), default=None)
-                    if z.get("paired_power"):
-                        p = _pair_um(v, seq, not z.get("outer_power_counts", True))
-                        pair_um = p if pair_um is None else max(pair_um, p)
-                row.update({
-                    "status": "pass", "full_grounds": full, "zone_local_grounds": local,
-                    "cost_class": COST[build], "rf_um": None if rf_um is None else round(rf_um, 1),
-                    "pair_um": pair_um,
-                    "full_ground_layers": " ".join(f"L{i + 1}" for i in range(n) if allg >> i & 1) or "none",
-                    "zone_maps": "; ".join(f"{z['name']}: " + " ".join(v) for z, v in zip(zones, chosen)),
-                })
-                row.update({"_seq": seq, "_zones": zones, "_chosen": chosen})
-                rows.append(row)
+            rows += _build_rows(doc, n, build)
     impedance_stage(rows, doc)
     rank(rows, doc)
     return rows
+
+
+def _build_rows(doc, n, build):
+    """The rows of one layer count and build: one pruned row when a zone has no role map or the build no
+    dielectric sequence, else one row per dielectric sequence."""
+    base = {"layers": n, "build": build}
+    topo, fail = [], None
+    for z in doc["zone"]:
+        vs = zone_vectors(n, build, z)
+        if not vs:
+            fail = f"zone {z['name']}: {zone_failure(n, build, z)}"
+            break
+        topo.append(vs)
+    seqs = dielectric_sequences(n, build, doc)
+    if not seqs:
+        return [{**base, "status": "pruned", "reason": "build needs more layers"}]
+    if fail:
+        return [{**base, "dielectrics": f"{len(seqs)} sequences", "status": "pruned", "reason": fail}]
+    return [_candidate(doc, n, build, seq, topo, base) for seq in seqs]
+
+
+def _candidate(doc, n, build, seq, topo, base):
+    """One dielectric sequence: pruned by the laser levels, the thickness window or a zone with no usable map, else
+    the best assignment of zone maps with its scores."""
+    th = doc["thickness"]
+    zones = doc["zone"]
+    laser_max = doc.get("rules", {}).get("laser_max_um", 150)
+    row = {**base, "dielectrics": "/".join(d["name"] for d in seq)}
+    lv = laser_levels(n, build)
+    if any(d["um"] > laser_max for d in seq[:lv] + seq[len(seq) - lv:]):
+        return {**row, "status": "pruned", "reason": "laser dielectric too thick"}
+    t_cu, ztop, total = geometry(n, build, seq, doc)
+    row["thickness_mm"] = round(total / 1000, 3)
+    if total / 1000 < th["min_mm"] or total / 1000 + th.get("tolerance_mm", 0) > th["max_mm"]:
+        # the value is in the thickness column; one reason text groups the summary
+        side = "under" if total / 1000 < th["min_mm"] else "over"
+        return {**row, "status": "pruned",
+                "reason": f"thickness {side} {th['min_mm']}-{th['max_mm']} mm "
+                          f"(with ±{th.get('tolerance_mm', 0)} mm)"}
+    per_zone = []
+    slayers = make_layers(n, build, seq, doc)
+    for z, vs in zip(zones, topo):
+        keep, why = _zone_maps(doc, z, vs, seq, slayers, (n, ztop, t_cu))
+        if why:
+            return {**row, "status": "pruned", "reason": why}
+        per_zone.append([(v, m) for m, v in keep.items()])
+    res = best_assignment(per_zone, n)
+    if res is None:
+        return {**row, "status": "pruned", "reason": "no combination"}
+    return _scored(doc, row, build, seq, res, (n, ztop, t_cu))
+
+
+def _zone_maps(doc, z, vs, seq, slayers, geo):
+    """The zone's usable role maps, one per ground mask ({mask: map}), and None; or {} and why none is usable."""
+    n, ztop, t_cu = geo
+    keep, fails = {}, {}
+    zpair = z.get("pair_max_um", doc.get("rules", {}).get("pair_max_um", 65))
+    inner_only = not z.get("outer_power_counts", True)
+    for v in vs:
+        if z.get("paired_power") and not any(seq[k]["um"] <= zpair for k in pair_candidates(v, inner_only)):
+            fails["pair"] = fails.get("pair", 0) + 1
+            continue
+        if z.get("rf") and not any(rf_distance_ok(v, ztop, t_cu, n, doc["rf"], sd) is not None
+                                   for sd in ("top", "bottom")):
+            fails["rf"] = fails.get("rf", 0) + 1
+            continue
+        if gmask(v) in keep:
+            # equal ground mask: keep the map with the thinner pairing
+            if z.get("paired_power") and (_pair_um(v, seq, inner_only)
+                                          < _pair_um(keep[gmask(v)], seq, inner_only)):
+                keep[gmask(v)] = v
+            continue
+        if not fast_layers_ok(doc, slayers, n, v):
+            fails["narrow"] = fails.get("narrow", 0) + 1
+            continue
+        keep[gmask(v)] = v
+    if keep:
+        return keep, None
+    msg = {"pair": f"no power plane paired with a ground within {zpair} µm",
+           "rf": f"no ground {doc['rf']['min_um']}-{doc['rf']['max_um']} µm from an outer layer",
+           "narrow": f"every fast layer it could use is narrower than "
+                     f"{doc['rules'].get('min_trace_um')} µm for "
+                     f"{doc['rules'].get('width_gate_class')}"}
+    return {}, f"zone {z['name']}: " + "; ".join(msg[k] for k in ("narrow", "rf", "pair") if k in fails)
+
+
+def _scored(doc, row, build, seq, res, geo):
+    """A passing row: its grounds, cost class, RF distance, pairing and zone maps."""
+    n, ztop, t_cu = geo
+    zones = doc["zone"]
+    chosen, full, local, allg = res
+    rf_um, pair_um = None, None
+    for z, v in zip(zones, chosen):
+        if z.get("rf"):
+            ds = [rf_distance_ok(v, ztop, t_cu, n, doc["rf"], s) for s in ("top", "bottom")]
+            rf_um = min((d for d in ds if d is not None), default=None)
+        if z.get("paired_power"):
+            p = _pair_um(v, seq, not z.get("outer_power_counts", True))
+            pair_um = p if pair_um is None else max(pair_um, p)
+    row.update({
+        "status": "pass", "full_grounds": full, "zone_local_grounds": local,
+        "cost_class": COST[build], "rf_um": None if rf_um is None else round(rf_um, 1),
+        "pair_um": pair_um,
+        "full_ground_layers": " ".join(f"L{i + 1}" for i in range(n) if allg >> i & 1) or "none",
+        "zone_maps": "; ".join(f"{z['name']}: " + " ".join(v) for z, v in zip(zones, chosen)),
+    })
+    row.update({"_seq": seq, "_zones": zones, "_chosen": chosen})
+    return row
 
 
 def _pair_um(v, seq, inner_only=False):

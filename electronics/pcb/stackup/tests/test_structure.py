@@ -21,8 +21,6 @@ class Structure(unittest.TestCase):
         for name in sorted(os.listdir(ENGINE)):
             if name.endswith(".py"):
                 for fn, n in functions(name).items():
-                    if name in ("explore.py",):   # HL-130 splits explore()
-                        continue
                     self.assertLessEqual(n, 80, f"{name}: {fn}")
 
     def test_each_command_has_its_report(self):
