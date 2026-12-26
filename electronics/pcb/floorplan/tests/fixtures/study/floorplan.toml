@@ -1,0 +1,61 @@
+# A 20 x 10 mm test floorplan: two zones, one corridor, a rule area, a text, two parts, one hole.
+name = "fp-test"
+copper_layers = 4
+outline = [20.0, 10.0]
+origin = [100.0, 100.0]
+front_layers = ["F.Cu", "In1.Cu"]
+dru = "test.kicad_dru"
+hole_keepout = 1.0
+holes = [[-8.0, 3.0]]
+pocket = [-10.0, -3.0, 10.0, 3.0]
+zone_labels = { layer = "User.3", size = 1.0 }
+
+[zones]
+LEFT = [{ rect = [-10.0, -5.0, 0.0, 5.0] }]
+RIGHT = [{ rect = [0.0, -5.0, 10.0, 5.0] }, { rect = [0.0, 0.0, 4.0, 5.0], layers = "front" }]
+
+[corridors]
+left-right = [-1.0, -1.0, 1.0, 1.0]
+
+[[area]]
+name = "KEEP_BACK"
+rect = [2.0, -4.0, 6.0, -2.0]
+layers = ["B.Cu"]
+
+[[graphic]]
+kind = "text"
+x = 0.0
+y = 4.0
+text = "test"
+layer = "User.1"
+
+[[part]]
+ref = "U1"
+lib = "test"
+footprint = "QFN_4x4"
+x = -5.0
+y = 0.0
+side = "B"
+fields = { Block = "blk.core" }
+
+[[part]]
+ref = "J1"
+lib = "test"
+footprint = "Jack_Edge"
+x = 5.0
+edge = "bottom"
+side = "B"
+fields = {}
+
+[budget]
+factor = 1.5
+factor_edge = 1.0
+passives = 10.0
+passive_share = { LEFT = 0.5, RIGHT = 0.5 }
+
+[budget.zones]
+LEFT = [{ item = "chip", refs = ["U1"], class = "B" }]
+RIGHT = [{ item = "jack", refs = ["J1"], class = "E" }, { item = "estimate", area = 2.0, class = "F" }]
+
+[project.board.design_settings]
+rule_severities = { unconnected_items = "ignore" }

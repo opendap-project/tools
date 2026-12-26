@@ -1,0 +1,9 @@
+(footprint "Jack_Edge"
+	(version 20241229)
+	(generator "pcbnew")
+	(layer "F.Cu")
+	(attr smd)
+	(fp_rect (start -2 -3) (end 2 3) (stroke (width 0.05) (type solid)) (fill no) (layer "F.CrtYd"))
+	(pad "1" smd rect (at -1 -2) (size 0.8 0.8) (layers "F.Cu" "F.Paste" "F.Mask"))
+	(pad "2" smd rect (at 1 -2) (size 0.8 0.8) (layers "F.Cu" "F.Paste" "F.Mask"))
+)

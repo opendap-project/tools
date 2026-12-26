@@ -1,0 +1,48 @@
+#!/bin/sh
+# Generate PCB studies from data: a board's floorplan and area budget.
+#
+# Usage: odw pcb floorplan [--json] [--dry-run] [--out DIR] CONFIG.toml
+#
+# floorplan reads a study's floorplan configuration (zones, corridors, rule areas, fixed parts and the
+# area budget; format in docs/specs/floorplan-tool.md) and writes <name>.result.json, the area budget per
+# zone and side, and the study board <name>.kicad_pcb with its .kicad_pro and .kicad_dru, into DIR
+# (default: the configuration's folder). It runs pcb/floorplan/floorplan.py with KiCad's bundled Python
+# (pcbnew); footprints come from the libs release the component pins (ODAP_LIBS_DIR, set here from
+# component.toml when unset), or ODAP_KICAD_LIB_DIR. KiCad is found through $KICAD_PYTHON, then
+# KiCad.app ($KICAD_APP, default /Applications/KiCad/KiCad.app).
+#
+# Examples:
+#   odw pcb floorplan studies/layout/floorplan/floorplan.toml
+#   odw pcb floorplan --json --out /tmp/fp floorplan.toml
+#
+# Exit status: 0 written, 2 usage, configuration, libs or KiCad error.
+set -eu
+self="$(readlink -f "$0" 2>/dev/null || echo "$0")"
+here="$(cd "$(dirname "$self")/.." && pwd)"
+CLI_TOOL="odw pcb"
+. "$here/lib/cli.sh"
+case "${1:-}" in
+  -h|--help|help) cli_header "$self" 18; exit 0 ;;
+  "") cli_header "$self" 18; exit 2 ;;
+  floorplan) shift ;;
+  -*) cli_usage "unknown flag $1" ;;
+  *) cli_usage "unknown command $1 (floorplan)" ;;
+esac
+ODAPKIT_PYTHON3="${ODAPKIT_PYTHON3:-$(command -v python3 || echo python3)}"
+config=""
+for a in "$@"; do case "$a" in *.toml) config="$a" ;; esac; done
+if [ -z "${ODAP_KICAD_LIB_DIR:-}" ] && [ -z "${ODAP_LIBS_DIR:-}" ] && [ -n "$config" ] && [ -f "$config" ]; then
+  libs="$("$ODAPKIT_PYTHON3" "$here/pcb/consumes.py" libs-dir "$(dirname "$config")")" || exit 2
+  [ -n "$libs" ] && export ODAP_LIBS_DIR="$libs"
+fi
+app="${KICAD_APP:-/Applications/KiCad/KiCad.app}"
+py="${KICAD_PYTHON:-$app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3}"
+if [ ! -x "$py" ]; then
+  py="$(command -v python3 || true)"
+  if [ -z "$py" ] || ! "$py" -c 'import pcbnew' 2>/dev/null; then
+    cli_fail "kicad.not_found" "KiCad's Python (pcbnew) not found" "a floorplan runs with KiCad's bundled Python" \
+      "export KICAD_APP=/Applications/KiCad/KiCad.app" 2
+  fi
+fi
+export ODAPKIT_PYTHON3 KICAD_APP="$app"
+exec "$py" "$here/pcb/floorplan/floorplan.py" "$@"
