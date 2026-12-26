@@ -7,6 +7,7 @@ out here from where each net is used. Rails connect through power symbols named 
 
 from __future__ import annotations
 
+import posixpath
 import uuid
 
 from . import config, library
@@ -63,11 +64,14 @@ class Placed:
 class Sheet(Wiring):
     def __init__(self, project, name, role, title, purpose, paper="A4", block=None):
         self.project, self.name, self.role = project, name, role
+        # the file's name keys every uuid of the sheet, not its folder: a block moved into a folder of its own
+        # keeps its uuids (its name is relative to the project folder, with / between folders)
+        self.key = posixpath.basename(name)
         self.title, self.purpose, self.paper = title, purpose, paper
         self.block = block or (role if role.startswith("blk.") else None)
         project_name = config.get().project
-        self.uuid = uid(project_name, "sheet-file", name)
-        self.sheet_uuid = uid(project_name, "sheet-symbol", name)
+        self.uuid = uid(project_name, "sheet-file", self.key)
+        self.sheet_uuid = uid(project_name, "sheet-symbol", self.key)
         self.items, self.lib = [], {}
         self.points = []           # NetPoints
         self.children = []         # ChildSheet
@@ -92,40 +96,40 @@ class Sheet(Wiring):
             if (x1, y1) == (x2, y2):
                 continue
             self.add(f"(wire (pts (xy {n(x1)} {n(y1)}) (xy {n(x2)} {n(y2)})) (stroke (width 0) (type default)) "
-                     f"(uuid {q(uid(self.name, 'w', x1, y1, x2, y2))}))")
+                     f"(uuid {q(uid(self.key, 'w', x1, y1, x2, y2))}))")
 
     def bus(self, *pts):
         for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
             if (x1, y1) == (x2, y2):
                 continue
             self.add(f"(bus (pts (xy {n(x1)} {n(y1)}) (xy {n(x2)} {n(y2)})) (stroke (width 0) (type default)) "
-                     f"(uuid {q(uid(self.name, 'b', x1, y1, x2, y2))}))")
+                     f"(uuid {q(uid(self.key, 'b', x1, y1, x2, y2))}))")
 
     def junction(self, x, y):
         key = (round(x, 3), round(y, 3))
         if key in self.junctions:
             return
         self.junctions.add(key)
-        self.add(f"(junction (at {n(x)} {n(y)}) (diameter 0) (color 0 0 0 0) (uuid {q(uid(self.name, 'j', *key))}))")
+        self.add(f"(junction (at {n(x)} {n(y)}) (diameter 0) (color 0 0 0 0) (uuid {q(uid(self.key, 'j', *key))}))")
 
     def nc(self, x, y):
-        self.add(f"(no_connect (at {n(x)} {n(y)}) (uuid {q(uid(self.name, 'nc', x, y))}))")
+        self.add(f"(no_connect (at {n(x)} {n(y)}) (uuid {q(uid(self.key, 'nc', x, y))}))")
 
     def text(self, s, x, y, size=1.27, bold=False):
         self.add(f"(text {q(s)} (exclude_from_sim no) (at {n(x)} {n(y)} 0) {eff(size, justify='left bottom', bold=bold)} "
-                 f"(uuid {q(uid(self.name, 't', s[:60], x, y))}))")
+                 f"(uuid {q(uid(self.key, 't', s[:60], x, y))}))")
 
     def text_box(self, s, x, y, w, h=None):
         if h is None:
             h = G * -(-(len(s.split("\n")) * 2.2 + 3.81) // G)
         self.add(f"(text_box {q(s)} (exclude_from_sim no) (at {n(x)} {n(y)} 0) (size {n(w)} {n(h)}) "
                  "(margins 1.905 1.905 1.905 1.905) (stroke (width 0) (type default)) (fill (type none)) "
-                 f"{eff(justify='left top')} (uuid {q(uid(self.name, 'tb', s[:60]))}))")
+                 f"{eff(justify='left top')} (uuid {q(uid(self.key, 'tb', s[:60]))}))")
         return h
 
     def group_box(self, title, x, y, w, h):
         self.add(f"(rectangle (start {n(x)} {n(y)}) (end {n(x + w)} {n(y + h)}) (stroke (width 0) (type dash)) "
-                 f"(fill (type none)) (uuid {q(uid(self.name, 'r', title, x, y))}))")
+                 f"(fill (type none)) (uuid {q(uid(self.key, 'r', title, x, y))}))")
         self.text(title, x + G, y - G, size=2.54)
 
     def table(self, x, y, widths, rows, key, title=None):
@@ -142,7 +146,7 @@ class Sheet(Wiring):
                 w = widths[ci]
                 cells.append(f"(table_cell {q(cell)} (exclude_from_sim no) (at {n(cx)} {n(cy)} 0) (size {n(w)} {n(heights[r])}) "
                              f"(margins 0.9525 0.9525 0.9525 0.9525) (span 1 1) (fill (type none)) "
-                             f"{eff(justify='left top', bold=(r == 0))} (uuid {q(uid(self.name, key, r, ci))}))")
+                             f"{eff(justify='left top', bold=(r == 0))} (uuid {q(uid(self.key, key, r, ci))}))")
                 cx += w
             cy += heights[r]
         self.add(f"(table (column_count {len(widths)}) (border (external yes) (header yes) (stroke (width 0) (type solid))) "
@@ -232,14 +236,14 @@ class Sheet(Wiring):
                     if not hide and fa == 0]
         body = [f"(symbol (lib_id {q(sym.lib_id)}) (at {n(x)} {n(y)} {angle}) (unit {unit}) (body_style 1) "
                 f"(exclude_from_sim no) (in_bom {'yes' if in_bom else 'no'}) (on_board {'yes' if on_board else 'no'}) "
-                f"(dnp {'yes' if dnp else 'no'}) (uuid {q(uid(self.name, 's', ref, unit))})"]
+                f"(dnp {'yes' if dnp else 'no'}) (uuid {q(uid(self.key, 's', ref, unit))})"]
         for k, v, (px, py), hide in props:
             body.append(f"  (property {q(k)} {q(v)} (at {n(px)} {n(py)} {fa}) "
                         f"{eff(hide=hide, justify=None if fa else 'left')})")
         for k, v in f.items():
             body.append(f"  (property {q(k)} {q(v)} (at {n(x)} {n(y)} 0) {eff(hide=True)})")
         for p in sym.unit_pins(unit):
-            body.append(f"  (pin {q(p.number)} (uuid {q(uid(self.name, 'p', ref, unit, p.number))}))")
+            body.append(f"  (pin {q(p.number)} (uuid {q(uid(self.key, 'p', ref, unit, p.number))}))")
         body.append("  (instances (project {} (path @PATH@ (reference {}) (unit {}){})))".format(
             q(config.get().project), q(ref), unit, "".join(_variant(name, v) for name, v in (variants or {}).items())))
         body.append(")")
@@ -271,13 +275,13 @@ class Sheet(Wiring):
         just = "right" if angle == 90 else ("left" if angle == 270 else None)
         self.add("\n".join([
             f"(symbol (lib_id {q(sym.lib_id)}) (at {n(x)} {n(y)} {angle}) (unit 1) (body_style 1) (exclude_from_sim no) "
-            f"(in_bom yes) (on_board yes) (dnp no) (uuid {q(uid(self.name, 'pw', ref))})",
+            f"(in_bom yes) (on_board yes) (dnp no) (uuid {q(uid(self.key, 'pw', ref))})",
             f"  (property \"Reference\" {q(ref)} (at {n(x)} {n(y)} {fa}) {eff(hide=True)})",
             (f"  (property \"Value\" {q(value)} (at {n(x)} {n(y - 3.81)} 90) {eff(justify='left')})" if vertical and angle == 0 and up else
              f"  (property \"Value\" {q(value)} (at {n(vx)} {n(vy)} {(360 - angle) % 360 if angle in (90, 270) else 0}) {eff(justify=just)})"),
             f"  (property \"Footprint\" \"\" (at {n(x)} {n(y)} 0) {eff(hide=True)})",
             f"  (property \"Datasheet\" \"\" (at {n(x)} {n(y)} 0) {eff(hide=True)})",
-            f"  (pin \"1\" (uuid {q(uid(self.name, 'pwp', ref))}))",
+            f"  (pin \"1\" (uuid {q(uid(self.key, 'pwp', ref))}))",
             f"  (instances (project {q(config.get().project)} (path @PATH@ (reference {q(ref)}) (unit 1))))",
             ")"]))
 

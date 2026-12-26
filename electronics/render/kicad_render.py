@@ -18,6 +18,7 @@ sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "
 import consumes  # noqa: E402  the libs pin: ODAP_LIBS_DIR and the paths that use it (D-LIBS-PIN)
 import kicadcli  # noqa: E402  the one kicad-cli locator (HL-11)
 import normalize  # noqa: E402
+import sheettree  # noqa: E402  the sheets a root schematic reaches
 from normalize import read_bytes
 
 DEFAULT_LAYERS_EXTRA = ["F.Silkscreen", "B.Silkscreen", "F.Fab", "B.Fab"]
@@ -89,16 +90,9 @@ def theme_path(comp, theme):
 
 
 def sheet_files(root):
-    """The root sheet and every sheet it reaches (KiCad's `Sheetfile` property), relative to its folder."""
-    folder, todo, seen = os.path.dirname(root), [os.path.basename(root)], []
-    while todo:
-        f = todo.pop()
-        if f in seen or not os.path.isfile(os.path.join(folder, f)):
-            continue
-        seen.append(f)
-        with open(os.path.join(folder, f), encoding="utf-8") as fh:
-            todo += re.findall(r'\(property "Sheetfile" "([^"]+)"', fh.read())
-    return sorted(seen)
+    """The root sheet and every sheet it reaches, relative to its folder (core/kicad/sheettree.py: a Sheetfile
+    resolves against the folder of the sheet that holds it)."""
+    return sheettree.files(root)
 
 
 def _text_vars(pro):

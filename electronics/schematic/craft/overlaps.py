@@ -328,6 +328,12 @@ def zones(path):
     return found
 
 
+def sheets(root):
+    """The root sheet and every sheet it reaches, relative to its folder (core/kicad/sheettree.py: a block's
+    sheets may sit in a folder of their own)."""
+    return _core("sheettree").files(root)
+
+
 def main(argv):
     if len(argv) < 2 or not argv[1].endswith(".kicad_sch") or not os.path.isfile(argv[1]):
         print("usage: overlaps.py ROOT.kicad_sch [SVG_DIR]", file=sys.stderr)
@@ -341,9 +347,12 @@ def main(argv):
                        check=True, capture_output=True)
     total = 0
     # sheet names: KiCad sets them on the sheet box, they are not the generator's to move
+    folder = os.path.dirname(ROOT_SCH)
+    reached = sorted(sheets(ROOT_SCH))
     names = set()
-    for f in glob.glob(os.path.join(os.path.dirname(ROOT_SCH), "*.kicad_sch")):
-        names.update(re.findall(r'\(property "Sheetname" "([^"]*)"', open(f, encoding="utf-8").read()))
+    for rel in reached:
+        with open(os.path.join(folder, rel), encoding="utf-8") as fh:
+            names.update(re.findall(r'\(property "Sheetname" "([^"]*)"', fh.read()))
     for f in sorted(glob.glob(os.path.join(d, "*.svg"))):
         found = check(f, names)
         if found:
@@ -351,10 +360,10 @@ def main(argv):
             for x in found:
                 print("   ", x)
         total += len(found)
-    for f in sorted(glob.glob(os.path.join(os.path.dirname(ROOT_SCH), "*.kicad_sch"))):
-        found = zones(f)
+    for rel in reached:
+        found = zones(os.path.join(folder, rel))
         if found:
-            print(f"{os.path.basename(f)}: {len(found)}")
+            print(f"{rel}: {len(found)}")
             for x in found:
                 print("   ", x)
         total += len(found)

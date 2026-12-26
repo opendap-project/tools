@@ -1,12 +1,17 @@
 """overlaps.zones on a sheet the schematic generator wrote (fixtures/zones/clean.kicad_sch, a copy of
 electronics/schematic/gen's fixture golden) and on the same sheet with its notes moved onto the title block;
 importing overlaps leaves sys.path alone; the command line refuses a missing schematic."""
+import contextlib
+import io
 import os
+import shutil
 import sys
+import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ZONES = os.path.join(HERE, "fixtures", "zones")
+GEN_BOARD = os.path.join(HERE, "..", "..", "gen", "tests", "fixtures", "board", "hardware", "fixture-board")
 
 
 def load():
@@ -29,6 +34,26 @@ class Zones(unittest.TestCase):
         before = list(sys.path)
         load()
         self.assertEqual(sys.path, before)
+
+    def test_every_sheet_the_root_reaches_in_block_folders(self):
+        # the generator's fixture keeps blk.io and its sub-sheet in io/; a collision on the sub-sheet is found
+        # there, and a stray sheet the root does not reach is not read
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        for rel in ("fixture-board.kicad_sch", "power.kicad_sch", "io/io.kicad_sch"):
+            os.makedirs(os.path.dirname(os.path.join(tmp, rel)), exist_ok=True)
+            shutil.copy(os.path.join(GEN_BOARD, rel), os.path.join(tmp, rel))
+        shutil.copy(os.path.join(ZONES, "notes-in-title-block.kicad_sch"), os.path.join(tmp, "io", "io-pull.kicad_sch"))
+        shutil.copy(os.path.join(ZONES, "notes-in-title-block.kicad_sch"), os.path.join(tmp, "stray.kicad_sch"))
+        svg = os.path.join(tmp, "svg")
+        os.makedirs(svg)
+        mod, out = load(), io.StringIO()
+        self.assertEqual(sorted(mod.sheets(os.path.join(tmp, "fixture-board.kicad_sch"))),
+                         ["fixture-board.kicad_sch", "io/io-pull.kicad_sch", "io/io.kicad_sch", "power.kicad_sch"])
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(mod.main(["overlaps.py", os.path.join(tmp, "fixture-board.kicad_sch"), svg]), 1)
+        self.assertIn("io/io-pull.kicad_sch:", out.getvalue())
+        self.assertNotIn("stray", out.getvalue())
 
     def test_usage(self):
         self.assertEqual(load().main(["overlaps.py"]), 2)

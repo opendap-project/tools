@@ -24,6 +24,7 @@ import xml.etree.ElementTree as ET
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "core", "kicad"))
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "pcb"))
 import consumes  # noqa: E402  the libs pin: ${ODAP_LIBS_DIR} (D-LIBS-PIN)
+import sheettree  # noqa: E402  the sheets a root schematic reaches
 import kicadcli  # noqa: E402  the one kicad-cli locator (HL-11)
 
 NOISE = re.compile(r"^(Fontconfig warning|.*assert .* failed in Get\(\)).*$\n?", re.M)
@@ -38,6 +39,27 @@ def run(kcli, args, cwd=None, timeout=1800):
                        stdin=subprocess.DEVNULL)
     r.stdout, r.stderr = NOISE.sub("", r.stdout), NOISE.sub("", r.stderr)
     return r
+
+
+def sheet_files(root_sch):
+    """The root schematic and every sheet it reaches, relative to its folder (core/kicad/sheettree.py: KiCad resolves
+    a Sheetfile against the folder of the sheet that holds it)."""
+    return sheettree.files(root_sch)
+
+
+def sheet_data(root_sch):
+    """({sheet file: interface table rows}, {power net names}) over every sheet the root schematic reaches (sheet
+    files relative to its folder): the absent-state check's declarations and the rails its power symbols create."""
+    tables, power = {}, set()
+    folder = os.path.dirname(os.path.abspath(root_sch))
+    for fn in sheet_files(root_sch):
+        with open(os.path.join(folder, fn), encoding="utf-8") as fh:
+            text = fh.read()
+        rows = interface_tables(text)
+        if rows:
+            tables[fn] = rows
+        power |= power_nets(text)
+    return tables, power
 
 
 def project_paths(fn, text, project_dir):
@@ -92,8 +114,11 @@ def netlist(kcli, sch, out_xml, with_nets=False):
     shutil.rmtree(work, ignore_errors=True)
     os.makedirs(work)
     for f in os.listdir(src):
-        if f.endswith((".kicad_sch", ".kicad_pro")) and not f.startswith(("_autosave", "~")):
+        if f.endswith(".kicad_pro") and not f.startswith(("_autosave", "~")):
             shutil.copy(os.path.join(src, f), os.path.join(work, f))
+    for f in sheet_files(sch):                     # every sheet the root reaches, in its folder
+        os.makedirs(os.path.dirname(os.path.join(work, f)), exist_ok=True)
+        shutil.copy(os.path.join(src, f), os.path.join(work, f))
     try:
         comps = _netlist(kcli, os.path.join(work, os.path.basename(sch)), out_xml)
         return (comps, nets(out_xml)) if with_nets else comps

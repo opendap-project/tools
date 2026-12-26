@@ -3,6 +3,7 @@ sheet symbols, page numbers, instance paths and each sheet's .kicad_sch text."""
 
 from __future__ import annotations
 
+import posixpath
 import re
 
 from . import config
@@ -34,6 +35,10 @@ class Project:
         self.aliases = {}        # bus alias -> member nets (written to the project file)
 
     def sheet(self, name, role, title, purpose, paper="A4", block=None):
+        key = posixpath.basename(name)
+        if any(o.key == key for o in self.sheets):
+            raise SystemExit(f"schematic generator: two sheets named {key}: a sheet's file name keys its uuids, "
+                             "so every sheet file of a project has its own name, whatever its folder")
         s = Sheet(self, name, role, title, purpose, paper, block)
         self.sheets.append(s)
         if self.root is None:
@@ -197,7 +202,7 @@ class Project:
                    f"(dnp no) (fields_autoplaced yes) (stroke (width 0.1524) (type solid)) (fill (color 0 0 0 0.0000)) "
                    f"(uuid {q(c.sheet_uuid)})",
                    f"  (property \"Sheetname\" {q(c.title)} (at {n(x)} {n(y - 0.7116)} 0) {eff(justify='left bottom')})",
-                   f"  (property \"Sheetfile\" {q(c.name)} (at {n(x)} {n(y + h + 0.5884)} 0) {eff(justify='left top')})"]
+                   f"  (property \"Sheetfile\" {q(posixpath.relpath(c.name, posixpath.dirname(s.name) or '.'))} (at {n(x)} {n(y + h + 0.5884)} 0) {eff(justify='left top')})"]
             if c.block:
                 out.append(f"  (property \"Block\" {q(c.block)} (at {n(x)} {n(y + h + 3.1284)} 0) {eff(justify='left top', hide=True)})")
             for net, shape, side, off in cs.pins:
@@ -208,7 +213,7 @@ class Project:
                 else:
                     px, py, a, j, d = x + w, y + off, 0, "right", (1, 0)
                 out.append(f"  (pin {q(net)} {shape} (at {n(px)} {n(py)} {a}) {eff(justify=j)} "
-                           f"(uuid {q(uid(c.name, 'sp', net))}))")
+                           f"(uuid {q(uid(c.key, 'sp', net))}))")
                 ends.setdefault(net, []).append((px, py, d, cs))
             out.append(f"  (instances (project {q(config.get().project)} (path {q(s.inst_path)} (page {q(c.page)}))))")
             out.append(")")
@@ -370,12 +375,12 @@ class Project:
 
 def _label_at(self, net, x, y, direction):
     self.add(f"(label {q(net)} (at {n(x)} {n(y)} {LABEL_ANGLE[direction]}) "
-             f"{eff(justify=LABEL_JUST[direction] + ' bottom')} (uuid {q(uid(self.name, 'l', net, x, y))}))")
+             f"{eff(justify=LABEL_JUST[direction] + ' bottom')} (uuid {q(uid(self.key, 'l', net, x, y))}))")
 
 
 def _hlabel_at(self, net, shape, x, y, direction):
     self.add(f"(hierarchical_label {q(net)} (shape {shape}) (at {n(x)} {n(y)} {LABEL_ANGLE[direction]}) "
-             f"{eff(justify=LABEL_JUST[direction])} (uuid {q(uid(self.name, 'hl', net, x, y))}))")
+             f"{eff(justify=LABEL_JUST[direction])} (uuid {q(uid(self.key, 'hl', net, x, y))}))")
 
 
 Sheet.label_at = _label_at

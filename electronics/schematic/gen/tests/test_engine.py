@@ -25,8 +25,8 @@ from gen import config, files, library, sx  # noqa: E402
 
 BOARD = os.path.join(HERE, "fixtures", "board")
 CONFIG = os.path.join(BOARD, "hardware", "fixture-board", "schematic.toml")
-OUTPUTS = ["../lib/symbols/Fixture_Local.kicad_sym", "fixture-board.kicad_sch", "power.kicad_sch", "io.kicad_sch",
-           "io-pull.kicad_sch", "fixture-board.kicad_pro", "sym-lib-table", "fp-lib-table"]
+OUTPUTS = ["../lib/symbols/Fixture_Local.kicad_sym", "fixture-board.kicad_sch", "power.kicad_sch", "io/io.kicad_sch",
+           "io/io-pull.kicad_sch", "fixture-board.kicad_pro", "sym-lib-table", "fp-lib-table"]
 
 
 def run(*args):
@@ -36,10 +36,61 @@ def run(*args):
     return status, out.getvalue()
 
 
+def run_flat():
+    """The fixture drawn flat (options.flat in a scratch copy of its configuration): {sheet file: text}."""
+    import shutil
+    import subprocess
+    import tempfile
+    tmp = os.path.realpath(tempfile.mkdtemp())
+    try:
+        subprocess.run(["git", "init", "-q", tmp], check=True, capture_output=True)
+        board = os.path.join(tmp, "board")
+        shutil.copytree(BOARD, board, ignore=shutil.ignore_patterns("__pycache__"))
+        cfg = os.path.join(board, "hardware", "fixture-board", "schematic.toml")
+        with open(cfg, "a", encoding="utf-8") as fh:
+            fh.write("\n[options]\nflat = true\n")
+        status, out = run("generate", cfg)
+        assert status == 0, out
+        folder = os.path.dirname(cfg)
+        return {f: open(os.path.join(folder, f), encoding="utf-8").read()
+                for f in ("fixture-board.kicad_sch", "power.kicad_sch", "io.kicad_sch", "io-pull.kicad_sch")}
+    finally:
+        shutil.rmtree(tmp)
+
+
 def setup_fixture():
     """The fixture's configuration loaded, as a generate run leaves it (for the unit tests below)."""
     status, out = run("generate", CONFIG, "--check", "--json")
     assert status == 0, out
+
+
+def kicad_cli():
+    sys.path.insert(0, os.path.join(GEN, "..", "..", "..", "core", "kicad"))
+    try:
+        import kicadcli
+        return kicadcli.cli()
+    except Exception:                           # noqa: BLE001 no KiCad: the test is skipped
+        return None
+    finally:
+        sys.path.pop(0)
+
+
+class KiCadReadsTheFolders(unittest.TestCase):
+    @unittest.skipUnless(kicad_cli(), "kicad-cli (KiCad 10) not installed")
+    def test_every_sheet_and_part_in_the_netlist(self):
+        # KiCad resolves each Sheetfile against the folder of the sheet that holds it: the sub-sheet in io/ is read
+        import subprocess
+        import tempfile
+        import xml.etree.ElementTree as ET
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "n.xml")
+            subprocess.run([kicad_cli(), "sch", "export", "netlist", "--format", "kicadxml", "-o", out,
+                            os.path.join(os.path.dirname(CONFIG), "fixture-board.kicad_sch")],
+                           check=True, capture_output=True, timeout=120)
+            root = ET.parse(out).getroot()
+        sheets = sorted(c.find("sheetpath").get("names") for c in root.iter("comp"))
+        self.assertIn("/IO/IO pull-up/", sheets)
+        self.assertEqual(len(sheets), 11)
 
 
 class Golden(unittest.TestCase):
@@ -68,14 +119,40 @@ class Golden(unittest.TestCase):
 
     def test_nested_sheet_carries_the_bus_alias(self):
         folder = os.path.dirname(CONFIG)
-        with open(os.path.join(folder, "io.kicad_sch"), encoding="utf-8") as fh:
+        with open(os.path.join(folder, "io", "io.kicad_sch"), encoding="utf-8") as fh:
             io_ = fh.read()
-        with open(os.path.join(folder, "io-pull.kicad_sch"), encoding="utf-8") as fh:
+        with open(os.path.join(folder, "io", "io-pull.kicad_sch"), encoding="utf-8") as fh:
             pull = fh.read()
         self.assertIn('(property "Sheetfile" "io-pull.kicad_sch"', io_)
         self.assertIn('(pin "{CTRL}" bidirectional', io_)
         self.assertIn('(hierarchical_label "{CTRL}"', pull)
         self.assertIn('"Value" "100 nF"', pull)           # the catalog's compaction
+
+    def test_a_block_folder_names_its_sheets_from_their_parent_and_keeps_their_uuids(self):
+        # KiCad resolves a Sheetfile against the folder of the sheet that holds it: the root names io/io.kicad_sch,
+        # io.kicad_sch names its sibling io-pull.kicad_sch. Uuids derive from the file's name, not its folder, so
+        # moving a block into a folder changes only where its files are and the Sheetfile that points at them.
+        folder = os.path.dirname(CONFIG)
+        nested = {r: open(os.path.join(folder, r), encoding="utf-8").read() for r in OUTPUTS if r.endswith(".kicad_sch")}
+        self.assertIn('(property "Sheetfile" "io/io.kicad_sch"', nested["fixture-board.kicad_sch"])
+        self.assertIn('(property "Sheetfile" "io-pull.kicad_sch"', nested["io/io.kicad_sch"])
+        flat = run_flat()
+        self.assertEqual(nested["io/io.kicad_sch"], flat["io.kicad_sch"])
+        self.assertEqual(nested["io/io-pull.kicad_sch"], flat["io-pull.kicad_sch"])
+        self.assertEqual(nested["power.kicad_sch"], flat["power.kicad_sch"])
+        a, b = nested["fixture-board.kicad_sch"].splitlines(), flat["fixture-board.kicad_sch"].splitlines()
+        self.assertEqual(len(a), len(b))
+        diff = [(x, y) for x, y in zip(a, b) if x != y]
+        self.assertEqual([(x.strip()[:36], y.strip()[:36]) for x, y in diff],
+                         [('(property "Sheetfile" "io/io.kicad_s', '(property "Sheetfile" "io.kicad_sch"')])
+
+    def test_two_sheets_with_one_file_name_are_refused(self):
+        setup_fixture()
+        from gen import hierarchy
+        proj = hierarchy.Project()
+        proj.sheet("a/x.kicad_sch", "blk.a", "A", "a")
+        with self.assertRaises(SystemExit):
+            proj.sheet("b/x.kicad_sch", "blk.b", "B", "b")
 
 
 class Configuration(unittest.TestCase):

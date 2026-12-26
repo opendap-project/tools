@@ -124,7 +124,7 @@ def evaluate(arg, folder, project=None, schematic=False, absent_state=False):
         rows, f, mode = resolve.components(v, cat, comps)
         findings += f
         if absent_state:
-            v.absent_state, f = absent.check(v, cat, rows, comps, nets, *build.sheet_data(os.path.dirname(pro)))
+            v.absent_state, f = absent.check(v, cat, rows, comps, nets, *kicad.sheet_data(pro[:-len(".kicad_pro")] + ".kicad_sch"))
             findings += f
         pcb = pro[:-len(".kicad_pro")] + ".kicad_pcb"
         if mode == "kicad" and os.path.isfile(pcb):

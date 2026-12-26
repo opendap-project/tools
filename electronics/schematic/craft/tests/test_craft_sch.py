@@ -144,6 +144,34 @@ class SchematicCraft(unittest.TestCase):
             self.assertEqual(got[cid]["status"], "fail", cid)
         self.assertEqual(code, 1)
 
+    def test_a_block_in_a_folder_of_its_own_checks_as_the_flat_project(self):
+        # the generator's fixture keeps blk.io and its sub-sheet in io/ (a Sheetfile resolves against the folder
+        # of the sheet that holds it); the same project laid out flat gets the same results, rule by rule
+        board = os.path.join(HERE, "..", "..", "gen", "tests", "fixtures", "board", "hardware", "fixture-board")
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        nested, flat = os.path.join(tmp, "nested"), os.path.join(tmp, "flat")
+        shutil.copytree(board, nested)
+        shutil.copytree(board, flat)
+        for f in ("io.kicad_sch", "io-pull.kicad_sch"):
+            os.rename(os.path.join(flat, "io", f), os.path.join(flat, f))
+        root = os.path.join(flat, "fixture-board.kicad_sch")
+        with open(root, encoding="utf-8") as fh:
+            text = fh.read()
+        self.assertIn('"Sheetfile" "io/io.kicad_sch"', text)
+        with open(root, "w", encoding="utf-8") as fh:
+            fh.write(text.replace('"Sheetfile" "io/io.kicad_sch"', '"Sheetfile" "io.kicad_sch"'))
+        _, a = self.check(os.path.join(nested, "fixture-board.kicad_sch"), "--no-erc")
+        _, b = self.check(root, "--no-erc")
+        got_a, got_b = results(a), results(b)
+        self.assertEqual({k: (v["status"], v["findings"]) for k, v in got_a.items()},
+                         {k: (v["status"], v["findings"]) for k, v in got_b.items()})
+        # control: the nested sub-sheet is read, since the project without it checks differently
+        os.remove(os.path.join(nested, "io", "io-pull.kicad_sch"))
+        _, c = self.check(os.path.join(nested, "fixture-board.kicad_sch"), "--no-erc")
+        self.assertNotEqual({k: (v["status"], v["findings"]) for k, v in results(c).items()},
+                            {k: (v["status"], v["findings"]) for k, v in got_a.items()})
+
     def test_usage(self):
         self.assertEqual(run("check", "--target", "Q9", GOOD).returncode, 2)
         self.assertEqual(run("check", os.path.join(FIX, "missing.kicad_sch")).returncode, 2)

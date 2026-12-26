@@ -16,7 +16,7 @@
 )
 (sheet (at 38.1 60.96) (size 30.48 12.7) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (fields_autoplaced yes) (stroke (width 0.1524) (type solid)) (fill (color 0 0 0 0.0000)) (uuid "df7b6e79-31f2-5708-acc0-9db8d23dc95f")
   (property "Sheetname" "IO" (at 38.1 60.2484 0) (effects (font (size 1.27 1.27)) (justify left bottom)))
-  (property "Sheetfile" "io.kicad_sch" (at 38.1 74.2484 0) (effects (font (size 1.27 1.27)) (justify left top)))
+  (property "Sheetfile" "io/io.kicad_sch" (at 38.1 74.2484 0) (effects (font (size 1.27 1.27)) (justify left top)))
   (property "Block" "blk.io" (at 38.1 76.7884 0) (effects (font (size 1.27 1.27)) (justify left top)) (hide yes))
   (pin "{CTRL}" bidirectional (at 38.1 63.5 180) (effects (font (size 1.27 1.27)) (justify left)) (uuid "44d743e6-7122-5920-bb20-850043addad0"))
   (pin "PWR_GOOD" passive (at 38.1 66.04 180) (effects (font (size 1.27 1.27)) (justify left)) (uuid "7e1d4a80-2085-53eb-b09f-57a7c5db6d55"))

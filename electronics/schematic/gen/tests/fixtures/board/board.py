@@ -124,8 +124,9 @@ def build(proj, api):
     proj.aliases = {"CTRL": ["CTRL_A", "CTRL_B"]}
     root = proj.sheet(PROJECT + ".kicad_sch", "root", "Block diagram", "The fixture's blocks", "A3")
     power = proj.sheet("power.kicad_sch", "blk.power", "Power", "Regulator and decoupling")
-    io = proj.sheet("io.kicad_sch", "blk.io", "IO", "Control lines and the local part")
-    pull = proj.sheet("io-pull.kicad_sch", "blk.io-pull", "IO pull-up", "The pull-up of CTRL_B")
+    sub = "" if api.options.get("flat") else "io/"      # a block and its sub-sheet in a folder of their own
+    io = proj.sheet(sub + "io.kicad_sch", "blk.io", "IO", "Control lines and the local part")
+    pull = proj.sheet(sub + "io-pull.kicad_sch", "blk.io-pull", "IO pull-up", "The pull-up of CTRL_B")
     rows = [("Power", [power]), ("IO and its pull-up", [io])]
     proj.number([root, power, io, pull])
     for s in proj.sheets:

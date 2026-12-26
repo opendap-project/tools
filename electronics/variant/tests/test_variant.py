@@ -618,7 +618,7 @@ class KiCadFixture(unittest.TestCase):
         paths = {o["path"] for o in self.m["outputs"]}
         for p in ("bom.json", "bom.csv", "bom-kicad.csv", "sch/tiny.pdf", "sch/svg/tiny-Sensor.svg",
                   "pcb/fab-front.pdf", "pcb/fab-back.svg", "pcb/pos.csv", "checks/erc.json", "checks/drc.json",
-                  "design/tiny.kicad_sch", "design/tiny.kicad_pcb", "absent-state.json",
+                  "design/tiny.kicad_sch", "design/sensor/sensor.kicad_sch", "design/tiny.kicad_pcb", "absent-state.json",
                   "software/capabilities.json", "software/devicetree.json", "software/variant.dtso"):
             self.assertIn(p, paths)
         self.assertNotIn("design/tiny.kicad_prl", paths)
@@ -643,7 +643,7 @@ class KiCadFixture(unittest.TestCase):
         by = {n["net"]: n for n in rep["nets"]}
         self.assertEqual({k: (v["class"], v["expected"], v["declared"]["kind"]) for k, v in by.items()},
                          {"SENSOR_EN": ("single-pin", True, "pull"), "SENSOR_INT": ("defined", True, "pull")})
-        self.assertEqual(by["SENSOR_EN"]["declared"]["source"], "sensor.kicad_sch")
+        self.assertEqual(by["SENSOR_EN"]["declared"]["source"], "sensor/sensor.kicad_sch")   # its path in the project
         self.assertEqual(self.m["absent_state"]["counts"]["unexpected"], 0)
         self.assertNotIn("absent.", " ".join(f["code"] for f in self.m["findings"]))
 
@@ -673,7 +673,7 @@ class KiCadFixture(unittest.TestCase):
     def test_undeclared_net_is_reported(self):
         with tempfile.TemporaryDirectory() as tmp:
             shutil.copytree(BOARD, os.path.join(tmp, "board"))
-            sheet = os.path.join(tmp, "board", "hardware", "tiny", "sensor.kicad_sch")
+            sheet = os.path.join(tmp, "board", "hardware", "tiny", "sensor", "sensor.kicad_sch")
             text = read(sheet)
             with open(sheet, "w", encoding="utf-8") as f:
                 f.write(text.replace('(table_cell "SENSOR_EN"', '(table_cell "SENSOR_OTHER"'))

@@ -5,7 +5,7 @@ Run with KiCad's Python from any directory, then commit what it writes:
       variant/tests/fixtures/variant/make_fixture.py
 
 It writes board/hardware/tiny/: a root sheet with one hierarchical sheet per block (`blk.core`,
-`blk.sensor`, `blk.mem`), every symbol carrying a `Block` field, and a placed board. The symbols are
+`blk.sensor` in its own folder sensor/, `blk.mem`), every symbol carrying a `Block` field, and a placed board. The symbols are
 KiCad's own (Device:R, Device:C, power:+3V3, power:GND, power:PWR_FLAG), copied from the stock
 libraries of the KiCad that runs the script. What the variants select:
 
@@ -193,6 +193,14 @@ def table(rows, x, y, key):
     return out + "))\n"
 
 
+FOLDERS = {"sensor": "sensor"}     # blk.sensor in a folder of its own, as a board keeps a block (KiCad resolves a
+                                   # Sheetfile against the folder of the sheet that holds it)
+
+
+def sheet_file(name):
+    return f"{FOLDERS[name]}/{name}.kicad_sch" if name in FOLDERS else f"{name}.kicad_sch"
+
+
 def root_sheet():
     text = header("Tiny variant fixture", "root", "A4") + "(lib_symbols )\n"
     for i, (name, block, title, page) in enumerate(SHEETS):
@@ -201,7 +209,7 @@ def root_sheet():
                  f'(fields_autoplaced yes) (stroke (width 0.1524) (type solid)) (fill (color 0 0 0 0.0000)) '
                  f'(uuid {q(uid("sheet", name))})\n')
         text += prop("Sheetname", title, x, 49.3, hide=False)
-        text += prop("Sheetfile", f"{name}.kicad_sch", x, 65.6, hide=False)
+        text += prop("Sheetfile", sheet_file(name), x, 65.6, hide=False)
         text += prop("Block", block, x, 66.5)
         text += f'  (instances (project {q(PROJECT)} (path {q("/" + ROOT_UUID)} (page {q(page)}))))\n)\n'
     text += '(sheet_instances (path "/" (page "1")))\n)\n'
@@ -279,7 +287,9 @@ def main():
     with open(os.path.join(OUT, f"{PROJECT}.kicad_sch"), "w", encoding="utf-8") as f:
         f.write(root_sheet())
     for name, block, title, _ in SHEETS:
-        with open(os.path.join(OUT, f"{name}.kicad_sch"), "w", encoding="utf-8") as f:
+        path = os.path.join(OUT, *sheet_file(name).split("/"))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
             f.write(block_sheet(name, block, title))
     with open(os.path.join(OUT, f"{PROJECT}.kicad_pro"), "w", encoding="utf-8") as f:
         f.write(PROJECT_FILE)

@@ -93,16 +93,18 @@ def declarations(catalog, comps, tables):
     """block -> [(patterns, names cell, text, source)] from the sheets' interface tables and the records."""
     decl = {}
     parts = {}
+    # a part carries the Sheetfile its parent sheet wrote (a sub-sheet names its sibling), a table the sheet's path
+    # in the project: the two meet on the file's name, which the schematic generator keeps unique
     for c in comps:
         sf, bf = c.get("sheetfile") or "", (c.get("fields") or {}).get("Block")
         if sf and bf:
             o = catalog.owner(bf)[0]
             if o:
-                parts.setdefault(sf, Counter())[o] += 1
+                parts.setdefault(os.path.basename(sf), Counter())[o] += 1
     for sf in sorted(tables):
         o = catalog.owner("blk." + os.path.splitext(os.path.basename(sf))[0])[0]
-        if not o and sf in parts:
-            o = parts[sf].most_common(1)[0][0]
+        if not o and os.path.basename(sf) in parts:
+            o = parts[os.path.basename(sf)].most_common(1)[0][0]
         if not o:
             continue
         for names, text in tables[sf]:

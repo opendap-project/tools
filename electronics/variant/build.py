@@ -63,9 +63,19 @@ def tool_hash():
     return h.hexdigest()
 
 
-def design_files(project_dir):
-    return sorted(f for f in os.listdir(project_dir)
-                  if (f.endswith(DESIGN_EXT) or f in DESIGN_FILES) and not f.startswith(("_autosave", "~")))
+def design_files(project_dir, stem):
+    """The project's design files, relative to its folder (with / between folders): those beside the project
+    file, and every sheet the root schematic reaches, so a block's sheets in a folder of their own come along while
+    the board's tool folders do not (core/kicad/sheettree.py)."""
+    top = {f for f in os.listdir(project_dir)
+           if (f.endswith(DESIGN_EXT) or f in DESIGN_FILES) and not f.startswith(("_autosave", "~"))}
+    return sorted(top | set(kicad.sheet_files(os.path.join(project_dir, f"{stem}.kicad_sch"))))
+
+
+def _place(path):
+    """PATH's folder made, for a copied design file in a folder of its own; PATH returned."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    return path
 
 
 def anchor(path):
@@ -219,8 +229,8 @@ def snapshot(pro, dest):
     two states into one build."""
     project_dir = os.path.dirname(os.path.abspath(pro))
     os.makedirs(dest)
-    for fn in design_files(project_dir):
-        shutil.copy2(os.path.join(project_dir, fn), os.path.join(dest, fn))
+    for fn in design_files(project_dir, os.path.splitext(os.path.basename(pro))[0]):
+        shutil.copy2(os.path.join(project_dir, fn), _place(os.path.join(dest, fn)))
     return dest
 
 
@@ -244,7 +254,7 @@ def apply(variant, catalog, pro, out, kcli, checks=True, log=lambda s: None, sou
     rows, f, mode = resolve.components(variant, catalog, comps)
     findings += f
     log("absent state, software")
-    absent_rep, f = absent.check(variant, catalog, rows, comps, nets, *sheet_data(src))
+    absent_rep, f = absent.check(variant, catalog, rows, comps, nets, *kicad.sheet_data(sch))
     findings += f
     write_json(os.path.join(out, "absent-state.json"), absent_rep)
     root = anchor(variant.path)
@@ -267,7 +277,7 @@ def apply(variant, catalog, pro, out, kcli, checks=True, log=lambda s: None, sou
     # design/: the copy with this variant's KiCad data
     design = os.path.join(out, "design")
     os.makedirs(design)
-    files = design_files(src)
+    files = design_files(src, stem)
     for fn in files:
         with open(os.path.join(src, fn), encoding="utf-8") as fh:
             text = fh.read()
@@ -280,7 +290,7 @@ def apply(variant, catalog, pro, out, kcli, checks=True, log=lambda s: None, sou
             text = kicad.write_sch_variant(text, variant.name, plan)
         elif fn.endswith(".kicad_pcb"):
             text = kicad.write_pcb_variant(text, variant.name, variant.data.get("description", ""), plan)
-        with open(os.path.join(design, fn), "w", encoding="utf-8") as fh:
+        with open(_place(os.path.join(design, fn)), "w", encoding="utf-8") as fh:
             fh.write(text)
     dsch, dpcb = os.path.join(design, f"{stem}.kicad_sch"), os.path.join(design, f"{stem}.kicad_pcb")
     has_pcb = os.path.isfile(dpcb)
@@ -320,8 +330,9 @@ def apply(variant, catalog, pro, out, kcli, checks=True, log=lambda s: None, sou
     if checks:
         log("erc/drc")
         result_checks = run_checks(kcli, out, design, stem, files, variant, rows, plan, has_pcb, findings)
+    kept = {f.split("/")[0] for f in files}       # a design file's own name, or its folder's
     for fn in os.listdir(design):
-        if fn not in files:      # what KiCad left behind while plotting (.kicad_prl, caches)
+        if fn not in kept:       # what KiCad left behind while plotting (.kicad_prl, caches)
             p = os.path.join(design, fn)
             shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
     for p in sorted(glob.glob(os.path.join(out, "**", "*"), recursive=True)):
@@ -330,8 +341,8 @@ def apply(variant, catalog, pro, out, kcli, checks=True, log=lambda s: None, sou
     inputs = [variant.path] + ([os.path.join(catalog.path, f) for f in sorted(os.listdir(catalog.path))]
                                if os.path.isdir(catalog.path) else [catalog.path])
     inputs += [os.path.join(project_dir, fn) for fn in files]
-    hashed = {p: sha256(os.path.join(src, os.path.basename(p)) if p.startswith(project_dir + os.sep) else p)
-              for p in inputs}
+    hashed = {p: sha256(os.path.join(src, os.path.relpath(p, project_dir)) if p.startswith(project_dir + os.sep)
+                        else p) for p in inputs}
     manifest = {
         "schema": "opendap.variant-build/v1", "variant": variant.name, "board": variant.data.get("board"),
         "kind": variant.data.get("kind"), "status": variant.data.get("status"), "mode": mode,
@@ -358,20 +369,6 @@ def write_json(path, doc):
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(doc, fh, indent=2, ensure_ascii=False)
         fh.write("\n")
-
-
-def sheet_data(folder):
-    """({sheet file: interface table rows}, {power net names}) over every schematic sheet in folder: the absent-state
-    check's declarations and the rails its power symbols create."""
-    tables, power = {}, set()
-    for fn in sorted(os.listdir(folder)):
-        if fn.endswith(".kicad_sch") and not fn.startswith(("_autosave", "~")):
-            text = read(os.path.join(folder, fn))
-            rows = kicad.interface_tables(text)
-            if rows:
-                tables[fn] = rows
-            power |= kicad.power_nets(text)
-    return tables, power
 
 
 def _out(kcli, args):
@@ -437,10 +434,10 @@ def run_checks(kcli, out, design, stem, files, variant, rows, plan, has_pcb, fin
         if fn.endswith(".kicad_sch"):
             text, gone = kicad.drop_symbols(read(src), dnp)
             removed |= gone
-            with open(os.path.join(ercdir, fn), "w", encoding="utf-8") as fh:
+            with open(_place(os.path.join(ercdir, fn)), "w", encoding="utf-8") as fh:
                 fh.write(text)
         elif not fn.endswith(".kicad_pcb"):
-            shutil.copy(src, os.path.join(ercdir, fn))
+            shutil.copy(src, _place(os.path.join(ercdir, fn)))
     var, stripped = _check(kcli, "erc", os.path.join(ercdir, f"{stem}.kicad_sch"), os.path.join(chk, "erc.json"),
                            variant.name, strip=True)
     res["erc"] = _summary(base, var, len(removed), "erc", findings, os.path.join(chk, "erc.json"), stripped)
@@ -453,10 +450,10 @@ def run_checks(kcli, out, design, stem, files, variant, rows, plan, has_pcb, fin
         for fn in files:
             src = os.path.join(design, fn)
             if fn.endswith(".kicad_pcb"):
-                with open(os.path.join(drcdir, fn), "w", encoding="utf-8") as fh:
+                with open(_place(os.path.join(drcdir, fn)), "w", encoding="utf-8") as fh:
                     fh.write(_set_dnp_attr(read(src), plan))
             elif not fn.endswith(".kicad_sch"):
-                shutil.copy(src, os.path.join(drcdir, fn))
+                shutil.copy(src, _place(os.path.join(drcdir, fn)))
         var, _ = _check(kcli, "drc", os.path.join(drcdir, f"{stem}.kicad_pcb"), os.path.join(chk, "drc.json"),
                         variant.name)
         res["drc"] = _summary(base, var, None, "drc", findings, os.path.join(chk, "drc.json"))

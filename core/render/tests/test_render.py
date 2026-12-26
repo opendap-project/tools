@@ -334,6 +334,24 @@ class Stamps(unittest.TestCase):
         self.assertEqual(core.components(os.path.join(self.tmp, "repo", "c.txt")), [])
 
 
+class SheetFiles(unittest.TestCase):
+    """KiCad resolves a sheet's Sheetfile against the folder of the sheet that holds it (checked with kicad-cli
+    10: the grandchild's parts are in the netlist only when its Sheetfile names it from its parent's folder)."""
+
+    def test_nested_sheets_resolve_from_their_parents_folder(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        os.makedirs(os.path.join(tmp, "io"))
+        files = {"top.kicad_sch": '(property "Sheetfile" "io/io.kicad_sch") (property "Sheetfile" "power.kicad_sch")',
+                 "power.kicad_sch": "", "io/io.kicad_sch": '(property "Sheetfile" "io-pull.kicad_sch")',
+                 "io/io-pull.kicad_sch": "", "io-pull.kicad_sch": "a stray copy at the top is not the child"}
+        for rel, text in files.items():
+            with open(os.path.join(tmp, rel), "w", encoding="utf-8") as fh:
+                fh.write("(kicad_sch " + text + ")")
+        self.assertEqual(kicad.sheet_files(os.path.join(tmp, "top.kicad_sch")),
+                         ["io/io-pull.kicad_sch", "io/io.kicad_sch", "power.kicad_sch", "top.kicad_sch"])
+
+
 class Cli(unittest.TestCase):
     def test_check_with_no_components_passes_as_check_result(self):
         r = run("check", "--json", os.path.join(FIXTURE, "no-components"))

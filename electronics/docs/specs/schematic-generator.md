@@ -64,6 +64,10 @@ Anything else is refused before any plugin code runs: `input.invalid` for a miss
 | `settings`, `options`, `config_dir`, `check` | The parsed `CONFIG`, its `options` table, its folder, and whether this run is a check |
 | `sheet`, `hierarchy`, `drawparts`, `drawtables`, `layout`, `library`, `files`, `grid`, `sx`, `config` | The engine's modules, below |
 
+### Sheet files and block folders
+
+A sheet's name (`proj.sheet(name, …)`) is its path relative to `CONFIG`'s folder, with `/` between folders: a board may keep a block and its sub-sheets in a folder of their own (`io/io.kicad_sch`, `io/io-pull.kicad_sch`). The engine writes each sheet symbol's `Sheetfile` relative to the folder of the sheet that holds it, as KiCad resolves it (checked with kicad-cli 10: a grandchild's parts are in the netlist only when its parent names it from its own folder), so the root names `io/io.kicad_sch` and `io.kicad_sch` names `io-pull.kicad_sch`. Every uuid of a sheet derives from its file's name, not its folder, so moving a block into a folder changes only where its files are and the `Sheetfile` that points at them; two sheets of one project with the same file name are refused. The project's readers follow the same tree (`core/kicad/sheettree.py`): the craft check, `odw sch overlaps`, `odw render` and `odw variant`.
+
 ### Engine modules
 
 | Module | What it does |
@@ -82,4 +86,4 @@ Anything else is refused before any plugin code runs: `input.invalid` for a miss
 
 ## Tests
 
-`schematic/gen/tests` runs the engine on a fixture board (`tests/fixtures/board`: a plugin with three blocks, one nested, a bus alias, catalog parts, a local symbol, a second source and a board swap, and its committed outputs) with `--check`, and covers each refusal above in scratch repositories. `core/kicad/tests` checks the writer's round trip, `parse(write(x)) == x`, on a generated sheet. `schematic/craft/tests/test_overlaps.py` checks the zones on a generated sheet.
+`schematic/gen/tests` runs the engine on a fixture board (`tests/fixtures/board`: a plugin with three blocks, one nested and kept with its sub-sheet in a folder of their own, `io/`, a bus alias, catalog parts, a local symbol, a second source and a board swap, and its committed outputs) with `--check`, compares it with the same board drawn flat (only the root's `Sheetfile` differs), reads it with kicad-cli when installed, and covers each refusal above in scratch repositories. `core/kicad/tests` checks the writer's round trip, `parse(write(x)) == x`, on a generated sheet. `schematic/craft/tests/test_overlaps.py` checks the zones on a generated sheet.
