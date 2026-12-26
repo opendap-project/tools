@@ -134,3 +134,15 @@ def test_rows_read_the_public_list_then_each_overlay(tmp_path):
     assert rows[2].source == tmp_path / "private/overlay/repos.tsv"
     assert [r.name for r in workspace.rows(ws, overlays_only=True)] == ["notes"]
     assert workspace.lists(tmp_path / "nowhere") == []
+
+
+def test_a_private_repository_is_its_overlay_row(tmp_path, monkeypatch):
+    ws = ws_with(tmp_path, [("public/libs", "libs")])
+    (ws / "private/overlay").mkdir(parents=True)
+    (ws / "private/notes").mkdir()
+    (ws / "private/overlay/repos.tsv").write_text("path\trepository\nprivate/notes\topendap-project/notes\n")
+    assert workspace.repo_dir("notes", ws) == ws / "private/notes"
+    owner = workspace._owned
+    monkeypatch.setattr(workspace, "_owned", lambda p: p.parent == ws and owner(p))
+    assert workspace.repo_dir("notes", ws) is None  # an overlay list someone else wrote names nothing
+    assert workspace.repo_dir("libs", ws) is None  # (no public folder here either)

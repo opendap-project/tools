@@ -75,8 +75,9 @@ def state_dir(start=None):
 
 
 def repo_dir(name, start=None):
-    """Repository `name`'s checkout: ODAP_<NAME>_DIR, else its repos.tsv row when the folder exists inside the
-    workspace (after resolving symlinks); None otherwise."""
+    """Repository `name`'s checkout: ODAP_<NAME>_DIR, else its row in the workspace's lists (the public repos.tsv,
+    then an overlay's, such as a private repository's, when this user owns that list) when the folder exists inside
+    the workspace (after resolving symlinks); None otherwise."""
     env = os.environ.get("ODAP_" + name.upper().replace("-", "_") + "_DIR")
     if env:
         return pathlib.Path(env)
@@ -84,13 +85,12 @@ def repo_dir(name, start=None):
     if not ws:
         return None
     top = ws.resolve()
-    for line in (ws / "repos.tsv").read_text().splitlines()[1:]:
-        path, _, slug = line.partition("\t")
-        if slug.strip().split("/")[-1] != name:
+    for r in rows(ws):
+        if r.name != name or (r.source.parent != ws and not _owned(r.source)):
             continue
-        full = (ws / path).resolve()
+        full = (ws / r.path).resolve()
         if full.is_dir() and top in full.parents:
-            return ws / path
+            return ws / r.path
     return None
 
 
