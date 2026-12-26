@@ -27,7 +27,7 @@ SCHEMA = "opendap.rename-config/v1"
 HOISTED = ("LICENSES/", ".claude/", ".github/", ".markdownlint-cli2.jsonc")
 PRECOMMIT, MANIFEST, MODULES = ".pre-commit-config.yaml", ".pre-commit-hooks.yaml", ".gitmodules"
 ROOT_LICENCES = ("CC-BY-SA-4.0.txt", "MIT.txt")  # the licences of the REUSE.toml the step writes
-BLOCK = re.compile(r"\n?<!-- >>> odapkit sync:.*?<!-- <<< odapkit sync -->\n", re.S)
+BLOCK = re.compile(r"\n?<!-- >>> (?:odw|odapkit) sync:.*?<!-- <<< (?:odw|odapkit) sync -->\n", re.S)  # odapkit: legacy
 RFC = "https://github.com/opendap-project/rfcs/blob/main/text/0017-naming-and-topology.md"
 
 
@@ -70,10 +70,10 @@ def _rebased(text, folder):
 
 def _without_block(text):
     """A folder's pre-commit configuration without its managed block (odw sync renders the root's)."""
-    begin, end = sync.BLOCK_MARKERS
-    if begin in text and end in text:
-        i, j = text.index(begin), text.index(end) + len(end)
-        return text[:i].rstrip("\n") + "\n" + text[j:].lstrip("\n")
+    for begin, end in (sync.BLOCK_MARKERS, sync._legacy_markers({})):
+        if begin in text and end in text:
+            i, j = text.index(begin), text.index(end) + len(end)
+            return text[:i].rstrip("\n") + "\n" + text[j:].lstrip("\n")
     return text
 
 

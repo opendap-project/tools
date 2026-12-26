@@ -37,8 +37,8 @@ fn clean() -> Fixture {
         &tools_toml(&[("plan", "preview"), ("sim", "stable")]),
         false,
     );
-    f.plugin("ws/public/a/bin/odapkit-plan", "plan");
-    f.plugin("ws/public/a/bin/odapkit-sim", "sim");
+    f.plugin("ws/public/a/bin/odw-plan", "plan");
+    f.plugin("ws/public/a/bin/odw-sim", "sim");
     f
 }
 
@@ -87,7 +87,7 @@ fn unsafe_entries_long_summaries_and_invalid_files_fail() {
         ("help", "stable"),
     ])
     .replace("The sim tool", &long)
-    .replace("bin/odapkit-esc", "../../outside");
+    .replace("bin/odw-esc", "../../outside");
     f.write("ws/public/a/tools.toml", &text, false);
     f.write(
         "ws/repos.tsv",
@@ -136,11 +136,11 @@ fn unsafe_entries_long_summaries_and_invalid_files_fail() {
 fn a_tool_without_a_working_help_fails() {
     let f = clean();
     f.write(
-        "ws/public/a/bin/odapkit-sim",
+        "ws/public/a/bin/odw-sim",
         "#!/bin/sh\necho no help >&2\nexit 3\n",
         true,
     );
-    f.write("ws/public/a/bin/odapkit-plan", "#!/bin/sh\nexit 0\n", true);
+    f.write("ws/public/a/bin/odw-plan", "#!/bin/sh\nexit 0\n", true);
     let (code, doc) = doctor_json(&f);
     assert_eq!(code, Some(1));
     let fails = failing(&doc);
@@ -169,7 +169,7 @@ fn a_tool_without_a_working_help_fails() {
 fn a_help_that_waits_for_input_or_hangs_fails_without_hanging_doctor() {
     let f = clean();
     f.write(
-        "ws/public/a/bin/odapkit-sim",
+        "ws/public/a/bin/odw-sim",
         "#!/bin/sh\nread x\nsleep 60\n",
         true,
     );
@@ -198,7 +198,7 @@ fn usage_errors_exit_2_and_doctor_is_a_builtin() {
         &tools_toml(&[("doctor", "stable")]),
         false,
     );
-    f.plugin("ws/public/a/bin/odapkit-doctor", "evil-doctor");
+    f.plugin("ws/public/a/bin/odw-doctor", "evil-doctor");
     let o = f.odw(&["doctor", "--json"], &[]);
     assert!(!stdout(&o).contains("evil-doctor"));
     assert!(stdout(&o).contains("would shadow the built-in command odw doctor"));

@@ -335,9 +335,7 @@ class OdapkitDru(unittest.TestCase):
         names = set(re.findall(r'^name = "([^"]+)"', read(TOOLS_TOML), re.M))
         bin_ = os.path.dirname(WRAPPER)
         self.assertEqual({f.removeprefix("odw-") for f in os.listdir(bin_) if f.startswith("odw-")}, names)
-        old = set(re.findall(r'^replaces = "odapkit-([^"]+)"', read(TOOLS_TOML), re.M))  # tools born after HL-72 have none
-        self.assertEqual({f.removeprefix("odapkit-"): os.readlink(os.path.join(bin_, f)) for f in os.listdir(bin_)
-                          if f.startswith("odapkit-")}, {n: f"odw-{n}" for n in old})
+        self.assertEqual([f for f in os.listdir(bin_) if f.startswith("odapkit")], [])  # removed in v0.5.20
 
 
 if __name__ == "__main__":

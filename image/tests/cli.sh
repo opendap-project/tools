@@ -29,10 +29,8 @@ for t in cross deploy dev-key image security-check sysroot; do
   run "$exe" --help
   [ "$rc" = 0 ] || fail "$t --help: exit $rc"
   [ "$(printf '%s\n' "$out" | head -1)" = "odw $t: $summary" ] || fail "$t --help: first line '$(printf '%s\n' "$out" | head -1)'"
-  # The old name is a link to the plugin for one minor release (HL-72): it runs the same tool.
-  [ "$(readlink "$root/bin/odapkit-$t")" = "odw-$t" ] || fail "$t: bin/odapkit-$t is not a link to odw-$t"
-  run "$root/bin/odapkit-$t" --help
-  [ "$rc" = 0 ] && [ "$(printf '%s\n' "$out" | head -1)" = "odw $t: $summary" ] || fail "odapkit-$t --help: exit $rc"
+  # The odapkit-<tool> links were removed in tools v0.5.20 (HL-119).
+  [ ! -e "$root/bin/odapkit-$t" ] || fail "$t: bin/odapkit-$t is still there"
   run "$exe" --odw-no-such-flag
   [ "$rc" = 2 ] || fail "$t unknown flag: exit $rc"
   case "$err" in *"error input.invalid:"*"hint: "*"fix: "*) ;; *) fail "$t unknown flag: stderr '$err'" ;; esac

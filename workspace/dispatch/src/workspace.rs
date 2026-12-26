@@ -69,8 +69,7 @@ pub struct ResolvedRoot {
 }
 
 /// The roots of the workspace manifest, in manifest order. Outside a workspace, the tool folders whose
-/// `fallback` variables are set (`ODAP_TOOLS_DIR`, which the `odapkit` alias
-/// sets), in that order; a folder already listed, or directly below one listed, is read once.
+/// `fallback` variables are set (`ODAP_TOOLS_DIR`, set by a pinned or worktree run), in that order; a folder already listed, or directly below one listed, is read once.
 pub fn roots(host: &dyn Host, workspace: Option<&Path>, fallback: &[String]) -> Vec<ResolvedRoot> {
     let Some(text) = workspace.and_then(|ws| host.read_to_string(&ws.join("repos.tsv"))) else {
         return variable_roots(host, fallback);

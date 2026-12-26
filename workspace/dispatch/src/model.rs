@@ -21,12 +21,12 @@ impl Front {
         vec![crate::workspace::root_env_var("tools")]
     }
 
-    /// The maintainers' umbrella. Plugins are `odw-<tool>`; `PATH` discovery still accepts the former
-    /// `odapkit-` prefix after `odw-` (HL-72). Plugins find the shared helpers and each other through the
-    /// tools root (`ODAP_TOOLS_DIR`).
+    /// The maintainers' umbrella. Plugins are `odw-<tool>` (the former `odapkit-` prefix was dropped in
+    /// tools v0.5.20, HL-119). Plugins find the shared helpers and each other through the tools root
+    /// (`ODAP_TOOLS_DIR`).
     pub const ODW: Front = Front {
         name: "odw",
-        path_prefixes: &["odw-", "odapkit-"],
+        path_prefixes: &["odw-"],
         builtins: &["help", "check", "doctor"],
     };
 }

@@ -7,7 +7,7 @@ import textwrap
 from odw import audit
 
 TOP = pathlib.Path(__file__).resolve().parents[2]  # the tools root
-HOST = TOP / "host"  # the odapkit alias and the odw dispatch crate
+HOST = TOP / "workspace"  # the odw dispatch crate (workspace/dispatch)
 
 
 def git(args, cwd):

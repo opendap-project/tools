@@ -1,12 +1,12 @@
 # tools
 
-One folder per domain: `core/`, `documentation/`, `electronics/`, `env/`, `image/`, `measure/`, `mechanical/`, `parts/`, `schemas/`, `sim/` and `workspace/`. `host/` (the `odapkit` alias) is what is left of a former repository; `odap-inject` moved to Blackbird (`testing/inject`, HL-74).
+One folder per domain: `core/`, `documentation/`, `electronics/`, `env/`, `image/`, `measure/`, `mechanical/`, `parts/`, `schemas/`, `sim/` and `workspace/`. `odap-inject` moved to Blackbird (`testing/inject`, HL-74).
 
-<!-- >>> odapkit sync: managed block from the workspace templates; edit them, not this block -->
+<!-- >>> odw sync: managed block from the workspace templates; edit them, not this block -->
 Part of [OpenDAP](https://github.com/opendap-project). This repository is Open Source.
 
 Contributor rules (English, confirmed information only, REUSE licensing, the `docs/` layout and its skills): the [contributor guide](https://github.com/opendap-project/.github/blob/main/CONTRIBUTING.md).
-<!-- <<< odapkit sync -->
+<!-- <<< odw sync -->
 
 ## Working here
 

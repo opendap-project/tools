@@ -9,9 +9,9 @@ import pytest
 
 from odw import audit, rename, rename_config, rename_precommit as rp, schemas
 
-BLOCK = ("<!-- >>> odapkit sync: managed block from the workspace templates; edit them, not this block -->\n"
+BLOCK = ("<!-- >>> odw sync: managed block from the workspace templates; edit them, not this block -->\n"
          "Part of [OpenDAP](https://github.com/opendap-project). This repository is Open Source.\n"
-         "<!-- <<< odapkit sync -->\n")
+         "<!-- <<< odw sync -->\n")
 SHARED = """# Local checks for every commit. Install once per clone: pre-commit install
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
@@ -234,14 +234,14 @@ def test_config_hoists_the_shared_files_and_commits_once(tmp_path, capsys, root)
         assert not any(f.startswith(f"{d}/LICENSES/") or f.startswith(f"{d}/.claude/") for f in files)
         for kept in ("README.md", "CLAUDE.md", "REUSE.toml", ".gitignore"):
             assert f"{d}/{kept}" in files
-        assert ">>> odapkit sync" not in (top / d / "CLAUDE.md").read_text()  # one block: the root's
+        assert ">>> odw sync" not in (top / d / "CLAUDE.md").read_text()  # one block: the root's
         assert "## Working here" in (top / d / "CLAUDE.md").read_text()
     union = {pathlib.PurePosixPath(n).stem for f in landings.values() for n in f if n.startswith("LICENSES/")}
     assert {f[len("LICENSES/"):-4] for f in files if f.startswith("LICENSES/")} == union
     rules = {n for f in landings.values() for n in f if n.startswith(".claude/rules/")}
     assert rules <= files and {".claude/settings.json", ".markdownlint-cli2.jsonc", ".github/CODEOWNERS"} <= files
     claude = (top / "CLAUDE.md").read_text()
-    assert claude.count(">>> odapkit sync") == 1 and claude.startswith(f"# {root}\n")
+    assert claude.count(">>> odw sync") == 1 and claude.startswith(f"# {root}\n")
     readme = (top / "README.md").read_text()
     for d in landings:
         assert f"[`{d}/`]({d}/README.md)" in readme
@@ -537,3 +537,12 @@ def test_recorded_landings_keep_only_plain_folders(tmp_path):
     subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q",
                     "--allow-empty", "-m", msg], check=True)
     assert rename_map.recorded_landings(repo) == {"toolkit-a": "a", "toolkit-d": ""}
+
+
+def test_a_legacy_block_goes_like_a_current_one():
+    """HL-119: blocks odapkit sync wrote, in a folder's pre-commit configuration and its CLAUDE.md, go too."""
+    from odw import rename_config
+    cfg = "repos:\n# >>> odapkit sync: managed block from the workspace templates; edit them, not this block\n- x\n# <<< odapkit sync\n"
+    assert "odapkit" not in rename_config._without_block(cfg)
+    md = "# T\n" + BLOCK.replace("odw sync", "odapkit sync") + "rest\n"
+    assert rename_config.BLOCK.sub("\n", md) == "# T\nrest\n"

@@ -196,7 +196,7 @@ front = "odw"
 [[tool]]
 name = "plan"
 summary = "A programme as data"
-entry = "bin/odapkit-plan"
+entry = "bin/odw-plan"
 audience = "maintainer"
 stability = "preview"
 "#;

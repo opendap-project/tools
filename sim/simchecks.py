@@ -282,7 +282,7 @@ def execute(key, timeout):
     tmp = None
     try:
         if kind == "netlist":
-            tmp = os.path.join(d, f".odapkit-sim-{hashlib.sha256(what.encode()).hexdigest()[:12]}.cir")
+            tmp = os.path.join(d, f".odw-sim-{hashlib.sha256(what.encode()).hexdigest()[:12]}.cir")
             with open(tmp, "w") as f:
                 f.write(what)
             argv = [NGSPICE, "-b", os.path.basename(tmp)]

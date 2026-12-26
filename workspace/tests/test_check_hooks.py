@@ -130,7 +130,7 @@ def test_sync_appends_the_check_hooks_where_a_check_toml_is(ws):
     assert drift == [("public/a", ".pre-commit-config.yaml", "no-block")]  # b has no check.toml; c no config
     sync.apply(ws, ws / "templates")
     text = (ws / "public/a/.pre-commit-config.yaml").read_text()
-    assert text.startswith(CONFIG) and text.rstrip().endswith("# <<< odapkit sync")
+    assert text.startswith(CONFIG) and text.rstrip().endswith("# <<< odw sync")
     cfg = rp.parse(text)
     assert [h.get("id") for h in cfg.hooks()] == ["own", "odw-check-fast", "odw-check-full"]
     assert _config_drift(ws) == []
@@ -143,7 +143,7 @@ def test_sync_replaces_the_block_in_place_when_the_stages_change(ws):
     assert [d[2] for d in _config_drift(ws)] == ["differs"]
     sync.apply(ws, ws / "templates")
     text = (ws / "public/a/.pre-commit-config.yaml").read_text()
-    assert text.count(">>> odapkit sync") == 1 and "odw-check-fast" not in text and "odw-check-full" in text
+    assert text.count(">>> odw sync") == 1 and "odw-check-fast" not in text and "odw-check-full" in text
 
 
 @pytest.mark.skipif(shutil.which("pre-commit") is None, reason="pre-commit is not installed")
@@ -172,7 +172,7 @@ def test_rename_config_renders_one_block_for_the_cut_root(tmp_path, capsys, monk
     code, _, err = trc.run(capsys, "tools", ws, top)
     assert code == 0, err
     text = (top / ".pre-commit-config.yaml").read_text()
-    assert text.count(">>> odapkit sync") == 1 and text.rstrip().endswith("# <<< odapkit sync")
+    assert text.count(">>> odw sync") == 1 and text.rstrip().endswith("# <<< odw sync")
     cfg = rp.parse(text)
     ids = [h.get("id") for h in cfg.hooks()]
     assert [i for i in ids if i.startswith("odw-check")] == ["odw-check-fast-host", "odw-check-full-host",

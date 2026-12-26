@@ -7,8 +7,8 @@ from odw import cli_conformance, cli_inventory, cli_probe, cli_rules, schemas
 from clifixtures import HOST, by_name, repo
 
 
-# HL-102: the two umbrellas pass the conformance test: odapkit names --help and its error code in its own
-# source, and odw, a Cargo binary, is probed through the build its checkout made.
+# HL-102: the umbrella passes the conformance test: odw, a Cargo binary, is probed through the build its
+# checkout made (its alias odapkit was removed in tools v0.5.20, HL-119).
 UMBRELLA_BUILD = """\
 #!/bin/sh
 case "${1:-}" in
@@ -22,7 +22,6 @@ esac
 def _umbrella_ws(tmp_path):
     (tmp_path / "repos.tsv").write_text("path\trepository\npublic/tools\to/t\n")
     repo(tmp_path, "public/tools", {
-        "host/bin/odapkit": ((HOST / "bin" / "odapkit").read_text(), 0o755),
         "host/crates/odw-dispatch/Cargo.toml": ('[package]\nname = "odw-dispatch"\nversion = "0.1.0"\n'
                                                 '[[bin]]\nname = "odw"\npath = "src/main.rs"\n', 0o644),
         "host/crates/odw-dispatch/src/main.rs": ("fn main() { odw_dispatch::run(); }\n", 0o644),
@@ -31,13 +30,6 @@ def _umbrella_ws(tmp_path):
                                                 '// hint\n', 0o644),
     })
     return tmp_path
-
-
-def test_the_odapkit_alias_names_help_and_a_coded_error_in_its_source(tmp_path):
-    items = by_name(cli_inventory.inventory(_umbrella_ws(tmp_path)))
-    alias = items["odapkit"]
-    assert alias["kind"] == "umbrella" and alias["probe"], alias["probe_skipped"]
-    assert alias["facts"]["help"] and alias["facts"]["error_code"] and alias["facts"]["hint"]
 
 
 def test_an_unbuilt_odw_is_read_from_its_crate_and_never_fails_help(tmp_path):

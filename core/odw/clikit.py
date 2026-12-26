@@ -1,4 +1,4 @@
-"""odw clikit: the command-line behaviour every odapkit tool shares (command standard §5, §6).
+"""odw clikit: the command-line behaviour every odw tool shares (command standard §5, §6).
 
 - `CliError(code, message, hint, fix, status=1)`: an error an agent can act on: a stable dotted code, a hint and
   a fix (a command to run).

@@ -17,8 +17,8 @@ Roots are the paths of the workspace's `repos.tsv`; `--root` limits the run to s
 
 | Kind | Which executables | §5 row |
 | --- | --- | --- |
-| `umbrella` | `odapkit`, `odw`, `opendap` | `opendap` and `odw` plugins |
-| `plugin` | `odapkit-*`, `odw-*`, `opendap-*` | `opendap` and `odw` plugins |
+| `umbrella` | `odw`, `opendap` | `opendap` and `odw` plugins |
+| `plugin` | `odw-*`, `opendap-*` | `opendap` and `odw` plugins |
 | `device-binary` | Cargo binaries of a crate `odw deploy` installs (`[package.metadata.opendap.deploy]`) and of a HAT's `software/`; files an image installs (`mkosi.extra/`) | device binaries |
 | `host-binary` | every other Cargo binary, and other files in a `bin/` folder | device binaries |
 | `script` | everything else | repository scripts, generators, studies |
@@ -35,7 +35,7 @@ An executable is run only when its source handles `--help` and it is not a devic
 
 The probes are `--help`, an unknown flag (`--odw-no-such-flag`) and, for a tool whose `tools.toml` entry declares a `probe` (a read-only call, or a list of calls each run and each required to pass, a call being a table `{ call, reaches }` when it names the script it runs, which that call's result then verifies (`json_reaches`), `{root}` for the folder of that `tools.toml` and `{workspace}` for the workspace; inventoried as `json_probe`, a list of calls, with `declared_in`), those calls; an umbrella's is `help --json`. A tool with no public input to read from is probed on a fixture under `tests/fixtures/` (`odw plan list` on `tests/fixtures/programme`, `odw verify coverage` on `tests/fixtures/verification`; the hardware tools on that folder's own `tests/fixtures/`); `odw rename`, which has no public rename map, is probed on a refused call and its `opendap.error/v1` document. A script a tool runs has no `probe` of its own: the tool's call that runs it names it (`reaches`), and the script is verified through that call (`sch-craft-check.py` through `craft check --json` on a symbol library, `craftrules.py` through `craft rules render --check --json`). An executable that declares `--json` and that no call names is unverified (`pcb-craft-check.py`, which needs KiCad). `--jobs` (4 by default) runs that many executables at a time.
 
-`odw cli` passes its own test in the merged `tools` root, on the checkout itself and on a copy of its `core/`, `host/` and `schemas/` folders with the root's Python project (`core/tests/test_cli_conformance.py`).
+`odw cli` passes its own test in the merged `tools` root, on the checkout itself and on a copy of its `core/` and `schemas/` folders with the root's Python project (`core/tests/test_cli_conformance.py`).
 
 ## Rules
 
@@ -65,7 +65,7 @@ Every tool of this repository gets the plugin contract (command standard §6) fr
 | `odw.clikit` (`core/odw/clikit.py`) | Python tools | `CliError(code, message, hint, fix, status, details)`; `report()` (text on stderr, `opendap.error/v1` on stdout with `--json`, `details` added to its `error`); `load_toml(path, code, shown, fix, status)`, a TOML file that does not parse as `CliError(code)` with its file, line and column, never a traceback; `Parser`, an argparse whose `--help` starts `<front> <tool>: <summary>` and ends with examples, and whose usage errors are `input.invalid` with exit 2; `summary(name, tools_toml)` from a root's `tools.toml` (this one by default); the module loads on Python 3.9, KiCad's, while `summary` needs 3.11; `main()`, which maps `--help`, errors and results to exit status 0, 1, 2 |
 | `lib/cli.sh` (`core/lib/cli.sh`) | POSIX shell tools | `cli_fail CODE MSG HINT FIX [STATUS]`, `cli_usage`, `cli_json_str`, `cli_help` (first line from `tools.toml`), `cli_summary`, and `cli_interactive`, true only with a terminal on stdin and stdout and neither `CI` nor `ODAP_NONINTERACTIVE` set |
 
-The error text is `<front> <tool>: error <code>: <message>`, then an indented `hint: <hint>` line and an indented `fix: <command>` line. Codes are dotted, lower case, and stable once published (`input.invalid`, `workspace.not_found`, `tool.not_found`, `task.claimed`, …). A tool in another folder of the `tools` root finds the helpers as `core/` of the same repository, else as `$ODAP_TOOLS_DIR/core` (`odw` exports `ODAP_TOOLS_DIR` for the tools it runs, and so does the `odapkit` alias), else as `core/` of the `tools` row of the workspace's `repos.tsv`, as for any other repository.
+The error text is `<front> <tool>: error <code>: <message>`, then an indented `hint: <hint>` line and an indented `fix: <command>` line. Codes are dotted, lower case, and stable once published (`input.invalid`, `workspace.not_found`, `tool.not_found`, `task.claimed`, …). A tool in another folder of the `tools` root finds the helpers as `core/` of the same repository, else as `$ODAP_TOOLS_DIR/core` (`odw` exports `ODAP_TOOLS_DIR` for the tools it runs), else as `core/` of the `tools` row of the workspace's `repos.tsv`, as for any other repository.
 
 ## Output
 

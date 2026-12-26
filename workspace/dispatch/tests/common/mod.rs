@@ -49,7 +49,7 @@ impl Fixture {
     /// A plugin that prints its name, its arguments and ODAP_TOOLS_DIR, and exits with $EXIT_WITH.
     pub fn plugin(&self, rel: &str, label: &str) -> PathBuf {
         let body = format!(
-            "#!/bin/sh\n# odapkit {label}: the {label} fixture\necho \"{label} $*\"\necho \"tools=${{ODAP_TOOLS_DIR:-}}\"\nexit \"${{EXIT_WITH:-0}}\"\n"
+            "#!/bin/sh\n# odw {label}: the {label} fixture\necho \"{label} $*\"\necho \"tools=${{ODAP_TOOLS_DIR:-}}\"\nexit \"${{EXIT_WITH:-0}}\"\n"
         );
         self.write(rel, &body, true)
     }
@@ -86,7 +86,7 @@ pub fn tools_toml(entries: &[(&str, &str)]) -> String {
     let mut s = String::from("schema = \"opendap.tools/v1\"\nfront = \"odw\"\n");
     for (name, stability) in entries {
         s += &format!(
-            "\n[[tool]]\nname = \"{name}\"\nsummary = \"The {name} tool\"\nentry = \"bin/odapkit-{name}\"\naudience = \"maintainer\"\nstability = \"{stability}\"\n"
+            "\n[[tool]]\nname = \"{name}\"\nsummary = \"The {name} tool\"\nentry = \"bin/odw-{name}\"\naudience = \"maintainer\"\nstability = \"{stability}\"\n"
         );
     }
     s
@@ -105,15 +105,15 @@ pub fn workspace() -> Fixture {
         &tools_toml(&[("plan", "preview"), ("secret", "internal")]),
         false,
     );
-    f.plugin("ws/public/devtools/bin/odapkit-plan", "plan");
-    f.plugin("ws/public/devtools/bin/odapkit-secret", "secret");
+    f.plugin("ws/public/devtools/bin/odw-plan", "plan");
+    f.plugin("ws/public/devtools/bin/odw-secret", "secret");
     f.write(
         "ws/public/other/tools.toml",
         &tools_toml(&[("sim", "stable"), ("plan", "preview")]),
         false,
     );
-    f.plugin("ws/public/other/bin/odapkit-sim", "sim");
-    f.plugin("ws/public/other/bin/odapkit-plan", "other-plan");
+    f.plugin("ws/public/other/bin/odw-sim", "sim");
+    f.plugin("ws/public/other/bin/odw-plan", "other-plan");
     f
 }
 

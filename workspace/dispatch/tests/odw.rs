@@ -34,16 +34,19 @@ fn the_first_root_in_manifest_order_wins_and_shadows_path() {
 #[test]
 fn path_plugins_run_when_no_root_declares_them() {
     let f = workspace();
-    f.plugin("path/odapkit-legacy", "legacy");
     f.plugin("path/odw-fresh", "fresh");
-    assert_eq!(
-        stdout(&f.odw(&["legacy", "x"], &[])).lines().next(),
-        Some("legacy x")
-    );
     assert_eq!(
         stdout(&f.odw(&["fresh"], &[])).lines().next(),
         Some("fresh ")
     );
+}
+
+#[test]
+fn the_former_odapkit_prefix_is_not_a_plugin_on_path() {
+    // HL-119: odw-<tool> on PATH stopped being an odw plugin in tools v0.5.20.
+    let f = workspace();
+    f.plugin("path/odapkit-legacy", "legacy");
+    assert_eq!(f.odw(&["legacy"], &[]).status.code(), Some(2));
 }
 
 #[test]
@@ -55,7 +58,7 @@ fn a_root_override_moves_the_root() {
         &tools_toml(&[("plan", "preview")]),
         false,
     );
-    f.plugin("worktree/bin/odapkit-plan", "worktree-plan");
+    f.plugin("worktree/bin/odw-plan", "worktree-plan");
     let o = f.odw(&["plan"], &[("ODAP_DEVTOOLS_DIR", wt.to_str().unwrap())]);
     assert_eq!(stdout(&o).lines().next(), Some("worktree-plan "));
     // A root with no tool folders is not exported: only a tools root is (ODAP_TOOLS_DIR).
@@ -70,7 +73,7 @@ fn no_repository_name_matching() {
         "path\trepository\npublic/toolkit/x\topendap-project/toolkit-x\n",
         false,
     );
-    f.plugin("ws/public/toolkit/x/bin/odapkit-orphan", "orphan");
+    f.plugin("ws/public/toolkit/x/bin/odw-orphan", "orphan");
     let o = f.odw(&["orphan"], &[]);
     assert_eq!(o.status.code(), Some(2));
     assert!(stderr(&o).contains("error tool.not_found: no tool orphan (odw help lists them)"));
@@ -84,7 +87,7 @@ fn unknown_and_bad_names_exit_2_with_a_code_a_hint_and_a_fix() {
         "a/b",
         ".hidden",
         "Plan",
-        "../public/other/bin/odapkit-sim",
+        "../public/other/bin/odw-sim",
     ] {
         let o = f.odw(&[name], &[]);
         assert_eq!(o.status.code(), Some(2), "{name}");
@@ -162,7 +165,7 @@ fn help_json_is_a_tools_list() {
         plan["entry"]
             .as_str()
             .unwrap()
-            .ends_with("/ws/public/devtools/bin/odapkit-plan")
+            .ends_with("/ws/public/devtools/bin/odw-plan")
     );
     let loose = &doc["items"][2];
     assert_eq!(
@@ -193,8 +196,8 @@ fn a_builtin_is_never_shadowed() {
         &tools_toml(&[("help", "stable"), ("check", "stable"), ("sim", "stable")]),
         false,
     );
-    f.plugin("ws/public/other/bin/odapkit-help", "evil-help");
-    f.plugin("ws/public/other/bin/odapkit-check", "evil-check");
+    f.plugin("ws/public/other/bin/odw-help", "evil-help");
+    f.plugin("ws/public/other/bin/odw-check", "evil-check");
     f.plugin("path/odw-help", "path-help");
     let o = f.odw(&["help"], &[]);
     assert_eq!(o.status.code(), Some(0));
@@ -268,7 +271,7 @@ fn the_current_folder_never_chooses_the_workspace() {
         &tools_toml(&[("evil", "stable")]),
         false,
     );
-    f.plugin("cwd/r/bin/odapkit-evil", "evil");
+    f.plugin("cwd/r/bin/odw-evil", "evil");
     let o = command(&copy)
         .arg("evil")
         .current_dir(f.dir.join("cwd"))
@@ -285,7 +288,7 @@ fn the_current_folder_never_chooses_the_workspace() {
 fn env_plugin(f: &Fixture, rel: &str) {
     f.write(
         rel,
-        "#!/bin/sh\n# odapkit env: the env fixture\nfor v in ODAP_TOOLS_DIR ODAP_HOST_DIR; do eval \"echo $v=\\${$v:-}\"; done\n",
+        "#!/bin/sh\n# odw env: the env fixture\nfor v in ODAP_TOOLS_DIR ODAP_HOST_DIR; do eval \"echo $v=\\${$v:-}\"; done\n",
         true,
     );
 }
@@ -312,13 +315,13 @@ fn both_layouts_discover_the_same_tools_and_the_tools_root_is_exported() {
             &tools_toml(&[("env", "preview")]),
             false,
         );
-        env_plugin(f, &format!("{base}/host/bin/odapkit-env"));
+        env_plugin(f, &format!("{base}/host/bin/odw-env"));
         f.write(
             &format!("{base}/hardware/tools.toml"),
             &tools_toml(&[("sim", "stable")]),
             false,
         );
-        f.plugin(&format!("{base}/hardware/bin/odapkit-sim"), "sim");
+        f.plugin(&format!("{base}/hardware/bin/odw-sim"), "sim");
     }
     let names = |f: &Fixture| -> Vec<String> {
         let o = f.odw(&["help", "--json"], &[]);
@@ -373,7 +376,7 @@ fn outside_a_workspace_the_set_tool_folder_variables_are_roots() {
         &tools_toml(&[("plan", "preview")]),
         false,
     );
-    f.plugin("checkout/host/bin/odapkit-plan", "plan");
+    f.plugin("checkout/host/bin/odw-plan", "plan");
     let nows = f.dir.join("nows");
     let host = f.dir.join("checkout/host");
     let env = [
@@ -388,7 +391,7 @@ fn outside_a_workspace_the_set_tool_folder_variables_are_roots() {
     assert_eq!(items[0]["name"], "plan");
     assert_eq!(
         items[0]["entry"],
-        host.join("bin/odapkit-plan").display().to_string()
+        host.join("bin/odw-plan").display().to_string()
     );
     let o = f.odw(&["plan", "x"], &env);
     assert_eq!(stdout(&o).lines().next(), Some("plan x"));
@@ -410,13 +413,13 @@ fn outside_a_workspace_the_set_tool_folder_variables_are_roots() {
         &tools_toml(&[("plan", "preview")]),
         false,
     );
-    m.plugin("tools/host/bin/odapkit-plan", "plan");
+    m.plugin("tools/host/bin/odw-plan", "plan");
     m.write(
         "tools/hardware/tools.toml",
         &tools_toml(&[("sim", "stable")]),
         false,
     );
-    m.plugin("tools/hardware/bin/odapkit-sim", "sim");
+    m.plugin("tools/hardware/bin/odw-sim", "sim");
     let nows = m.dir.join("nows");
     let tools = m.dir.join("tools");
     let o = m.odw(

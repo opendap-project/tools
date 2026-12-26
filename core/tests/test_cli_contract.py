@@ -12,7 +12,6 @@ from odw import (audit, cli_conformance, clikit, docs, noindex, plan, rename, re
                  verify)
 
 TOP = pathlib.Path(__file__).resolve().parents[2]
-HOST = TOP / "host"
 # The folders whose tools.toml declares the odw package's tools (HL-71: core, then each domain as it moves).
 FOLDERS = ["core", "documentation", "env", "workspace"]
 TOOLS = {t["name"]: {**t, "folder": d} for d in FOLDERS
@@ -101,18 +100,20 @@ def test_vmnet_status_json_has_a_schema():
 
 
 def _umbrella(*args, env=None):
-    return subprocess.run([str(HOST / "bin" / "odapkit"), *args], capture_output=True, text=True, env=env)
+    """odw, pointed at this checkout's tools (ODAP_TOOLS_DIR), as a pinned or worktree run does."""
+    env = dict(os.environ if env is None else env, ODAP_TOOLS_DIR=str(TOP))
+    return subprocess.run([_odw(), *args], capture_output=True, text=True, env=env)
 
 
 def _odw():
-    """The odw the alias runs: this checkout's build, else the one on PATH."""
+    """This checkout's build of odw, else the one on PATH."""
     built = TOP / "workspace" / "target" / "release" / "odw"
     return str(built) if built.is_file() else shutil.which("odw")
 
 
 def test_umbrella_help_json_lists_the_tools_with_a_schema(tmp_path):
     """Run outside any workspace, so an odw on PATH built by another checkout (a worktree has no build of its
-    own) still lists this checkout's tools, through ODAP_TOOLS_DIR, which the alias sets (HL-102, HL-71)."""
+    own) still lists this checkout's tools, through ODAP_TOOLS_DIR (HL-102, HL-71, HL-119)."""
     if not _odw():
         pytest.skip("odw is not built and not on PATH (setup.sh builds it)")
     r = _umbrella("help", "--json", env=_outside(tmp_path))
@@ -129,7 +130,7 @@ def test_umbrella_help_json_lists_the_tools_with_a_schema(tmp_path):
 
 
 def _outside(tmp_path):
-    """No workspace: the odw that runs lists this checkout's tools (ODAP_TOOLS_DIR, set by the alias)."""
+    """No workspace: the odw that runs lists this checkout's tools (ODAP_TOOLS_DIR, set by _umbrella)."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("ODAP_")}
     env["ODAP_WORKSPACE_DIR"] = str(tmp_path)
     return env
@@ -143,17 +144,8 @@ def test_umbrella_runs_the_declared_entry(tmp_path):
 
 
 def test_umbrella_unknown_tool_is_an_error_with_a_code_and_a_fix():
+    if not _odw():
+        pytest.skip("odw is not built and not on PATH (setup.sh builds it)")
     r = _umbrella("no-such-tool")
     assert r.returncode == 2
     assert "error tool.not_found: no tool no-such-tool" in r.stderr and "fix: odw help" in r.stderr
-
-
-def test_umbrella_alias_without_odw_says_how_to_build_it(tmp_path):
-    """bin/odapkit runs odw; a copy of it with no build next to it and none on PATH fails with the fix."""
-    (tmp_path / "bin").mkdir()
-    alias = tmp_path / "bin" / "odapkit"
-    alias.write_text((HOST / "bin" / "odapkit").read_text())
-    alias.chmod(0o755)
-    r = subprocess.run([str(alias), "help"], capture_output=True, text=True, env={"PATH": "/usr/bin:/bin"})
-    assert r.returncode == 1
-    assert "error tool.not_found: odw is not built" in r.stderr and "cargo build --release" in r.stderr.split("fix: ")[1]

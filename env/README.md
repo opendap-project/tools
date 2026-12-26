@@ -8,7 +8,7 @@ Officially supported: UNIX / POSIX systems. Tested on macOS only (TK-010, TK-011
 public/tools/env/setup.sh
 ```
 
-The script is safe to run again. It installs the Homebrew packages in [`Brewfile`](Brewfile), enables Git LFS, adds the Rust targets, installs the cargo tools and Interactive HTML BOM (inside KiCad's Python), builds `odw` (from [`workspace/`](../workspace/README.md)) and links it and the `odapkit` alias into `~/.local/bin`, and checks the design applications, QEMU and socket_vmnet.
+The script is safe to run again. It installs the Homebrew packages in [`Brewfile`](Brewfile), enables Git LFS, adds the Rust targets, installs the cargo tools and Interactive HTML BOM (inside KiCad's Python), builds `odw` (from [`workspace/`](../workspace/README.md)) and links it into `~/.local/bin`, and checks the design applications, QEMU and socket_vmnet.
 
 ## Installed
 
@@ -28,7 +28,7 @@ Code is built and tested on the host; the build VM only builds images and the sy
 
 ## Command standard
 
-Every command-line surface, from the `opendap` and `odw` umbrellas and their plugins to device binaries, scripts, generators and hooks, follows the [command standard](../core/docs/specs/command-standard.md) (accepted with [RFC 0017](https://github.com/opendap-project/rfcs/blob/main/text/0017-naming-and-topology.md)): discovery through `tools.toml`, `--help`, `--json`, exit status 0, 1 or 2, and agents first, humans second. `odapkit` keeps working until the `tools` cut; the standard's §10 lists what changes.
+Every command-line surface, from the `opendap` and `odw` umbrellas and their plugins to device binaries, scripts, generators and hooks, follows the [command standard](../core/docs/specs/command-standard.md) (accepted with [RFC 0017](https://github.com/opendap-project/rfcs/blob/main/text/0017-naming-and-topology.md)): discovery through `tools.toml`, `--help`, `--json`, exit status 0, 1 or 2, and agents first, humans second. The standard's §10 lists what changes.
 
 ## Layout
 

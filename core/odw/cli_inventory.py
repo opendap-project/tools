@@ -22,8 +22,8 @@ from odw import audit
 SCHEMA = "opendap.cli-inventory/v1"
 KINDS = ("umbrella", "plugin", "device-binary", "host-binary", "script", "hook")
 FOLDERS = ("bin", "scripts", "tools", "hooks")
-UMBRELLAS = {"odapkit", "odw", "opendap"}
-PLUGIN = re.compile(r"^(odapkit|odw|opendap)-[a-z][a-z0-9-]*$")
+UMBRELLAS = {"odw", "opendap"}
+PLUGIN = re.compile(r"^(odw|opendap)-[a-z][a-z0-9-]*$")
 SKIP = re.compile(r"(^|/)(tests?|fixtures|vendor|__pycache__)/|(^|/)test_[^/]*$|(^|/)__init__\.py$")
 SCRIPT_SUFFIXES = {"", ".py", ".sh"}
 # Roots whose Cargo binaries run on the device, besides the crates odw deploy installs; every other runs on the host.
@@ -51,7 +51,7 @@ WRITES = {
 }
 NO_WRITE_TARGETS = re.compile(r">\s*/dev/null|>&2|2>&1|open\(os\.devnull")
 NETWORK = re.compile(r"\blimactl\b|qemu-syste[m]|\bssh\b|\bscp\b|\brsync\b|urllib\.request|\brequests\b|\bcurl\b|\bwget\b"
-                     r"|\bsudo\b|socket_vmne[t]|launchct[l]|\bodapkit-sysroot\b"
+                     r"|\bsudo\b|socket_vmne[t]|launchct[l]|\bodw-sysroot\b"
                      r"|\bhdiutil\b|\bdiskutil\b|\bosascript\b|\bpkill\b|\bkillall\b")
 BAD_EXIT = {
     "sh": re.compile(r"\bexit\s+([3-9]|[1-9]\d+)\b|\bdie\s+\"[^\"]*\"\s+([3-9]|[1-9]\d+)\b"),
@@ -349,7 +349,7 @@ def inventory(ws, roots=None):
         tool_dirs = {str(pathlib.PurePath(f).parent) for f in files if pathlib.PurePath(f).name == "tools.toml"}
         for rel, mode in modes.items():
             if mode == "120000":
-                continue  # a link is another name for an executable listed under its own (odapkit-x → odw-x)
+                continue  # a link is another name for an executable listed under its own (a link names an executable twice)
             parts = pathlib.PurePath(rel).parts
             # The odw package's modules and an engine's __main__.py run through their plugin, never as scripts.
             in_tool_dir = any("/".join(parts[:i]) in tool_dirs for i in range(1, len(parts))) \

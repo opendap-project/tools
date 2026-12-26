@@ -6,7 +6,6 @@ front = "odw"
 name = "craft"
 summary = "Check a KiCad board, schematic or symbol library against the OpenDAP craft standard, by level"
 entry = "bin/odw-craft"
-replaces = "odapkit-craft"
 audience = "maintainer"
 stability = "preview"
 # Each call names the script it runs, which the conformance test verifies through it (HL-105).
@@ -19,7 +18,6 @@ probe = [
 name = "variant"
 summary = "Board variants (RFC 0011): validate, diff, BOM and per-variant schematic and PCB builds"
 entry = "bin/odw-variant"
-replaces = "odapkit-variant"
 audience = "maintainer"
 stability = "preview"
 probe = ["get", "--dir", "{root}/variant/tests/fixtures/variant/board/variants", "--json", "variant-b"]
@@ -28,7 +26,6 @@ probe = ["get", "--dir", "{root}/variant/tests/fixtures/variant/board/variants",
 name = "stackup"
 summary = "Layer stack and impedance-controlled trace geometry of a PCB: a 2D quasi-static field solver"
 entry = "bin/odw-stackup"
-replaces = "odapkit-stackup"
 audience = "maintainer"
 stability = "preview"
 probe = [{ call = ["stack", "{root}/pcb/stackup/tests/fixtures/fixture.toml", "--json"], reaches = "pcb/stackup/stackup.py" }]
@@ -37,7 +34,6 @@ probe = [{ call = ["stack", "{root}/pcb/stackup/tests/fixtures/fixture.toml", "-
 name = "dru"
 summary = "Compose a KiCad project's .kicad_dru from its fab and product rule sources, or check it"
 entry = "bin/odw-dru"
-replaces = "odapkit-dru"
 audience = "maintainer"
 stability = "preview"
 probe = [{ call = ["check", "--json", "{root}/pcb/dru/tests/fixtures/dru/hardware/demo.dru.toml"], reaches = "pcb/dru/compose.py" }]

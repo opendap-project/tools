@@ -28,8 +28,8 @@ def run(*argv, env=None):
 
 
 class Plugin(unittest.TestCase):
-    def test_the_old_name_is_a_link_to_the_plugin(self):
-        self.assertEqual(os.readlink(os.path.join(ROOT, "bin", "odapkit-parts")), "odw-parts")
+    def test_no_odapkit_name_is_left(self):  # removed in tools v0.5.20 (HL-119)
+        self.assertEqual([f for f in os.listdir(os.path.join(ROOT, "bin")) if f.startswith("odapkit")], [])
 
     def test_help_first_line_is_front_tool_and_summary(self):
         r = run(TOOL, "--help")

@@ -21,7 +21,7 @@ OpenDAP has two umbrella commands, one per side of the audience boundary. Both d
 | Implementation | Rust (`host/cli`), reusing the dispatch crate | Rust: the dispatch crate `odw-dispatch` and its `odw` binary (`workspace/dispatch`) |
 | Environment prefix | `OPENDAP_*` | `ODAP_*` (`ODAP_<ROOT>_DIR`) |
 
-`odw` is built from `workspace/dispatch` (development workflow §3). `odapkit` (`bin/odapkit`) is its earlier name: an alias that runs `odw`, kept until the other roots' cuts rename their call sites. The plugins are `odw-<tool>` since tools v0.2.0; each `odapkit-<tool>` is a link to its plugin, declared as the entry's `replaces`, for one minor release (§10).
+`odw` is built from `workspace/dispatch` (development workflow §3). The plugins are `odw-<tool>` since tools v0.2.0. The earlier names, the `odapkit` alias and the `odapkit-<tool>` links, were removed in tools v0.5.20. A tool that takes over another's name declares it as the entry's `replaces`, a link kept for one minor release (§10).
 
 **Reuse by `opendap`.** The crate holds no front of its own: a front is data (`Front`: its name, its plugin prefixes on `PATH`, its built-in commands, the roots it exports to plugins), discovery runs behind a `Host` port (files, folders, environment), and the interface returns what to do (print, `exec`, fail) instead of doing it. The CLI depends on the crate (MPL-2.0), declares `Front { name: "opendap", path_prefixes: ["opendap-"], builtins: <its nouns>, export_roots: [] }`, and calls it when its own subcommand parser does not know a noun; outside a workspace discovery reads `PATH` only (§3).
 
@@ -46,7 +46,7 @@ summary = "Design and check the board stack-up"   # 1–100 characters, no trail
 entry = "electronics/pcb/bin/odw-stackup"           # path from the root, executable
 audience = "maintainer"       # maintainer | developer | user
 stability = "stable"          # internal | preview | stable | deprecated
-# replaces = "odapkit-stackup" # the name this tool takes over, kept as a deprecated alias
+# replaces = "odw-layers"      # the name this tool takes over, kept as a deprecated alias
 # probe = ["stack", "{root}/tests/fixtures/stackup/fixture.toml", "--json"]  # a read-only --json call (§8 item 5),
 #   or a list of calls, each naming the script it runs where that is not the entry itself:
 #   probe = [["check", "--json", "…"], { call = ["rules", "render", "…", "--json"], reaches = "tools/craft/craftrules.py" }]
@@ -55,7 +55,7 @@ stability = "stable"          # internal | preview | stable | deprecated
 Resolution order, first match wins:
 
 1. **Workspace roots.** The workspace manifest (`repos.tsv`) lists the roots; every root's `tools.toml` with this `front` is read, then the `tools.toml` of each folder directly below the root (sorted; hidden folders skipped). `ODAP_<ROOT>_DIR` overrides a root's path.
-   Outside a workspace (no manifest), the front's root variable, when set, is the root instead, read the same way: for `odw`, `ODAP_TOOLS_DIR`. Explicit configuration beats discovery: an `odw` installed outside a workspace, run through the `odapkit` alias (which sets `ODAP_TOOLS_DIR`), lists its checkout's tools.
+   Outside a workspace (no manifest), the front's root variable, when set, is the root instead, read the same way: for `odw`, `ODAP_TOOLS_DIR`. Explicit configuration beats discovery: an `odw` installed outside a workspace, run with `ODAP_TOOLS_DIR` set, lists that checkout's tools.
 2. **`PATH`.** An executable `<front>-<tool>` on `PATH`. A tool found only here has `audience` and `stability` unknown and is listed as such.
 
 Rules:
@@ -65,7 +65,6 @@ Rules:
 - Two entries with the same `name` for one front are an error reported by `odw doctor`; dispatch takes the first in manifest order, and `<front> help` also names it on stderr.
 - An entry is not dispatched when its name breaks the pattern, it names a built-in, its `entry` leaves the root or is not an executable file; `<front> help` reports why on stderr. Other schema problems (a summary over 100 characters, an `audience` that does not fit the front) are reported the same way and the tool still runs. A `tools.toml` that does not parse is reported and skipped; the other roots still work. Running a tool prints no such report.
 - `odw doctor [--json]` reports every one of these problems at once, with the `--help` of each tool a workspace root declares (a tool found only on `PATH` is listed as `skip`, never run; exit 0, usage on stdout, stdin closed, within `ODAP_DOCTOR_TIMEOUT` seconds, 10 by default), as `opendap.check-result/v1` with `--json` (rules `tools.invalid`, `tools.entry`, `tools.summary`, `tools.audience`, `tools.duplicate`, `tool.help`) or one line per problem; it is quiet and exits 0 when everything passes, 1 on a problem, 2 on a usage error.
-- Until the `tools` cut, `odw` also accepts `odapkit-<tool>` on `PATH`, after `odw-<tool>` in the same folder.
 - `odw` sets `ODAP_<ROOT>_DIR` for the tool it runs, when unset, for each root whose folders hold their `tools.toml`: `ODAP_TOOLS_DIR`. A tool finds another domain as `$ODAP_TOOLS_DIR/<domain>` and the shared helpers as `$ODAP_TOOLS_DIR/core` (one root variable, RFC 0017's `ODAP_<ROOT>_DIR`; the per-folder variables went in HL-71 phase 4).
 - `audience` follows the front: `odw` entries are `maintainer`; `opendap` entries are `developer` or `user`.
 - `opendap` outside a workspace reads only `PATH` (plugins installed by the devkit or a package manager put their executables there).
@@ -168,7 +167,7 @@ A test in `tools/workspace`, run in every root's `full` stage for the tools that
 
 | Item | Today | This standard |
 | --- | --- | --- |
-| Maintainers' command | `odw` (Rust, `workspace/dispatch`) since 2026-10-27, with `odapkit` an alias that runs it; plugins `odw-<tool>` since tools v0.2.0, each old `odapkit-<tool>` a link to it for one minor release | `odw`, plugins `odw-<tool>`, Rust, shared dispatch crate |
+| Maintainers' command | `odw` (Rust, `workspace/dispatch`) since 2026-10-27; plugins `odw-<tool>` since tools v0.2.0; the `odapkit` alias and `odapkit-<tool>` links removed in tools v0.5.20 | `odw`, plugins `odw-<tool>`, Rust, shared dispatch crate |
 | Discovery | `tools.toml` per root, then `PATH` (since 2026-10-27; before, `bin/` of the repositories whose `repos.tsv` entry matched `/toolkit-/`) | `tools.toml` per root, then `PATH` |
 | Help listing | name, summary, audience, stability, grouped by stability; `--json` (since 2026-10-27) | name, summary, audience, stability; `--json` |
 | `odw doctor` | built in (since 2026-10-28): discovery's problems and each tool's `--help`, `opendap.check-result/v1` | unchanged |
@@ -179,7 +178,7 @@ A test in `tools/workspace`, run in every root's `full` stage for the tools that
 | Conformance test | `odw cli check` ([command-line conformance](cli-conformance.md)): the inventory and the §5 rules, probed or read from source | §8, run in each root's `full` stage |
 | Other command-line surfaces | inventoried by `odw cli list` (generated) and graded by `odw cli check` | §5, checked by the conformance test |
 
-The 17 `odapkit-*` tools today (`toolkit-hardware`: component, craft, dru, parts, sim, stackup; `toolkit-host`: audit, noindex, plan, vmnet; `toolkit-image`: cross, deploy, dev-key, image, security-check, sysroot; `toolkit-verify`: motion), probed on 2026-10-26:
+The 17 tools as first probed, under their former `odapkit-*` names (`toolkit-hardware`: component, craft, dru, parts, sim, stackup; `toolkit-host`: audit, noindex, plan, vmnet; `toolkit-image`: cross, deploy, dev-key, image, security-check, sysroot; `toolkit-verify`: motion), probed on 2026-10-26:
 
 | Check | Pass | Fail |
 | --- | --- | --- |

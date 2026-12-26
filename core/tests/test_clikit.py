@@ -1,4 +1,4 @@
-"""odw clikit: the shared command-line behaviour (command standard §5, §6) every odapkit tool uses."""
+"""odw clikit: the shared command-line behaviour (command standard §5, §6) every odw tool uses."""
 import json
 import os
 import pathlib
@@ -12,8 +12,8 @@ CORE = pathlib.Path(__file__).resolve().parents[1]  # core/: lib/cli.sh and odw/
 
 
 def _parser():
-    ap = clikit.Parser(prog="odapkit demo", summary="A demo tool",
-                       examples=["odapkit demo --json", "odapkit demo --dry-run"])
+    ap = clikit.Parser(prog="odw demo", summary="A demo tool",
+                       examples=["odw demo --json", "odw demo --dry-run"])
     ap.add_argument("--json", action="store_true")
     return ap
 
@@ -23,8 +23,8 @@ def test_help_starts_with_front_tool_and_summary(capsys):
         _parser().parse_args(["--help"])
     assert e.value.code == 0
     out = capsys.readouterr().out
-    assert out.splitlines()[0] == "odapkit demo: A demo tool"
-    assert "Examples:\n  odapkit demo --json\n" in out
+    assert out.splitlines()[0] == "odw demo: A demo tool"
+    assert "Examples:\n  odw demo --json\n" in out
 
 
 def test_unknown_flag_is_a_usage_error_with_code_hint_and_fix():
@@ -33,23 +33,23 @@ def test_unknown_flag_is_a_usage_error_with_code_hint_and_fix():
     err = e.value
     assert (err.code, err.status) == ("input.invalid", 2)
     assert "--no-such-flag" in err.message
-    assert err.fix == "odapkit demo --help"
+    assert err.fix == "odw demo --help"
 
 
 def test_report_prints_text_on_stderr_and_an_error_document_with_json(capsys):
-    err = clikit.CliError("workspace.not_found", "no workspace", "run it in a workspace", "odapkit demo --workspace DIR")
-    assert clikit.report("odapkit demo", err, as_json=True) == 1
+    err = clikit.CliError("workspace.not_found", "no workspace", "run it in a workspace", "odw demo --workspace DIR")
+    assert clikit.report("odw demo", err, as_json=True) == 1
     out, errs = capsys.readouterr()
-    assert errs == ("odapkit demo: error workspace.not_found: no workspace\n  hint: run it in a workspace\n"
-                    "  fix: odapkit demo --workspace DIR\n")
+    assert errs == ("odw demo: error workspace.not_found: no workspace\n  hint: run it in a workspace\n"
+                    "  fix: odw demo --workspace DIR\n")
     doc = json.loads(out)
     assert doc == {"schema": "opendap.error/v1", "ok": False, "error": {
         "code": "workspace.not_found", "message": "no workspace", "hint": "run it in a workspace",
-        "fix": [{"command": "odapkit demo --workspace DIR"}]}}
+        "fix": [{"command": "odw demo --workspace DIR"}]}}
 
 
 def test_report_without_json_prints_nothing_on_stdout(capsys):
-    clikit.report("odapkit demo", clikit.CliError("a.b", "m", "h", "f"), as_json=False)
+    clikit.report("odw demo", clikit.CliError("a.b", "m", "h", "f"), as_json=False)
     assert capsys.readouterr().out == ""
 
 
@@ -59,20 +59,20 @@ def test_main_maps_help_errors_and_results_to_exit_status(capsys):
         if args.json:
             raise clikit.CliError("demo.refused", "refused", "h", "f")
         return 0
-    assert clikit.main("odapkit demo", body, []) == 0
-    assert clikit.main("odapkit demo", body, ["--help"]) == 0
-    assert clikit.main("odapkit demo", body, ["--bad"]) == 2
-    assert clikit.main("odapkit demo", body, ["--json"]) == 1
+    assert clikit.main("odw demo", body, []) == 0
+    assert clikit.main("odw demo", body, ["--help"]) == 0
+    assert clikit.main("odw demo", body, ["--bad"]) == 2
+    assert clikit.main("odw demo", body, ["--json"]) == 1
     assert json.loads(capsys.readouterr().out.splitlines()[-1])["error"]["code"] == "demo.refused"
 
 
 def test_no_workspace_names_the_flag_that_fixes_it():
-    err = clikit.no_workspace("odapkit demo")
+    err = clikit.no_workspace("odw demo")
     assert err.code == "workspace.not_found" and err.status == 2 and "--workspace" in err.fix
 
 
 def test_subcommand_usage_errors_are_cli_errors_too():
-    ap = clikit.Parser(prog="odapkit demo", summary="A demo tool")
+    ap = clikit.Parser(prog="odw demo", summary="A demo tool")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("list")
     with pytest.raises(clikit.CliError):
@@ -88,13 +88,13 @@ def _sh(script, *args, env=None):
 
 
 def test_shell_helper_fails_with_code_hint_fix_and_status():
-    r = _sh('CLI_TOOL="odapkit demo"; cli_fail tool.not_found "no tool x" "odapkit help lists them" "odapkit help" 2')
+    r = _sh('CLI_TOOL="odw demo"; cli_fail tool.not_found "no tool x" "odw help lists them" "odw help" 2')
     assert r.returncode == 2 and r.stdout == ""
-    assert r.stderr == "odapkit demo: error tool.not_found: no tool x\n  hint: odapkit help lists them\n  fix: odapkit help\n"
+    assert r.stderr == "odw demo: error tool.not_found: no tool x\n  hint: odw help lists them\n  fix: odw help\n"
 
 
 def test_shell_helper_prints_the_error_document_with_json():
-    r = _sh('CLI_TOOL="odapkit demo"; CLI_JSON=1; cli_fail a.b \'say "hi"\' "h\\\\x" "f"')
+    r = _sh('CLI_TOOL="odw demo"; CLI_JSON=1; cli_fail a.b \'say "hi"\' "h\\\\x" "f"')
     assert r.returncode == 1
     assert json.loads(r.stdout)["error"] == {"code": "a.b", "message": 'say "hi"', "hint": "h\\x",
                                              "fix": [{"command": "f"}]}
@@ -112,7 +112,7 @@ def test_shell_helper_never_prompts_without_a_tty():
 def test_summary_reads_another_roots_tools_toml(tmp_path):
     f = tmp_path / "tools.toml"
     f.write_text('schema = "opendap.tools/v1"\nfront = "odw"\n\n[[tool]]\nname = "x"\nsummary = "Does x"\n'
-                 'entry = "bin/odapkit-x"\naudience = "maintainer"\nstability = "preview"\n')
+                 'entry = "bin/odw-x"\naudience = "maintainer"\nstability = "preview"\n')
     assert clikit.summary("x", f) == "Does x" and clikit.summary("y", f) is None
 
 

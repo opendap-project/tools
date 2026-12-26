@@ -16,13 +16,13 @@ ROOT_PROJECT = ("pyproject.toml", "uv.lock", "conftest.py")  # the tools root's 
 
 GOOD = '''\
 #!/usr/bin/env python3
-"""odapkit good: a conforming fixture"""
+"""odw good: a conforming fixture"""
 import argparse, json, sys
 CODE = "input.invalid"
 if "--help" in sys.argv[1:] or "-h" in sys.argv[1:]:
-    print("odapkit good: a conforming fixture\\n\\nExample: odapkit good --json --dry-run")
+    print("odw good: a conforming fixture\\n\\nExample: odw good --json --dry-run")
     sys.exit(0)
-ap = argparse.ArgumentParser(prog="odapkit good", add_help=False)
+ap = argparse.ArgumentParser(prog="odw good", add_help=False)
 ap.add_argument("--json", action="store_true")
 ap.add_argument("--dry-run", action="store_true")
 args = ap.parse_args()
@@ -30,7 +30,7 @@ print("hint: none", file=sys.stderr)
 '''
 BAD = """\
 #!/bin/sh
-# odapkit-bad: ignores unknown flags and exits 5 on errors
+# odw-bad: ignores unknown flags and exits 5 on errors
 case "${1:-}" in
   -h|--help) echo "usage: bad"; exit 0 ;;
   ls) echo listing ;;
@@ -83,8 +83,8 @@ def ws(tmp_path, monkeypatch):
     monkeypatch.setenv("MARKER", str(tmp_path / "danger-ran"))
     (tmp_path / "repos.tsv").write_text("path\trepository\npublic/tools\to/t\npublic/system\to/s\npublic/os\to/o\n")
     repo(tmp_path, "public/tools", {
-        "bin/odapkit-good": (GOOD, 0o755),
-        "bin/odapkit-bad": (BAD, 0o755),
+        "bin/odw-good": (GOOD, 0o755),
+        "bin/odw-bad": (BAD, 0o755),
         "scripts/danger.sh": (DANGER, 0o755),
         "scripts/hang.sh": (HANG, 0o755),
         "scripts/prompt.sh": (PROMPT, 0o755),
@@ -94,10 +94,10 @@ def ws(tmp_path, monkeypatch):
         "tools/vendor/thing/tools/x.py": ("if __name__ == '__main__': pass\n", 0o644),
         "hooks/check.sh": (HOOK, 0o755),
         "lib/common.sh": ('case "${1:-}" in -h|--help) echo usage; exit 0 ;; esac\n', 0o644),
-        "bin/odapkit-lib": ('#!/bin/sh\n. "$(dirname "$0")/../lib/common.sh"\nimport getpass\n'
+        "bin/odw-lib": ('#!/bin/sh\n. "$(dirname "$0")/../lib/common.sh"\nimport getpass\n'
                             'awk \'NR > 1 { print }\' "$f"\n', 0o755),
         "tools.toml": ('schema = "opendap.tools/v1"\nfront = "odw"\n[[tool]]\nname = "good"\n'
-                       'summary = "a conforming fixture"\nentry = "bin/odapkit-good"\naudience = "maintainer"\n'
+                       'summary = "a conforming fixture"\nentry = "bin/odw-good"\naudience = "maintainer"\n'
                        'stability = "preview"\n', 0o644),
         "viewer/Cargo.toml": ('[package]\nname = "odap-view"\nversion = "0.1.0"\n', 0o644),
         "viewer/src/main.rs": (CLAP, 0o644),
@@ -114,8 +114,8 @@ def ws(tmp_path, monkeypatch):
 def test_inventory_finds_and_classes_every_executable(ws):
     items = by_name(cli_inventory.inventory(ws))
     assert {k: e["kind"] for k, e in items.items()} == {
-        "odapkit-good": "plugin", "odapkit-bad": "plugin", "danger.sh": "script", "hang.sh": "script",
-        "prompt.sh": "script", "gen.py": "script", "odapkit-lib": "plugin", "check.sh": "hook", "odap-view": "host-binary",
+        "odw-good": "plugin", "odw-bad": "plugin", "danger.sh": "script", "hang.sh": "script",
+        "prompt.sh": "script", "gen.py": "script", "odw-lib": "plugin", "check.sh": "hook", "odap-view": "host-binary",
         "odap-led": "device-binary", "odap-reboot": "device-binary"}
     assert schemas.errors(cli_inventory.document(list(items.values())), "cli-inventory") == []
 
@@ -183,7 +183,7 @@ def test_a_rust_method_named_input_is_not_a_prompt():
 
 def test_only_safe_executables_are_marked_to_run(ws):
     items = by_name(cli_inventory.inventory(ws))
-    assert items["odapkit-good"]["probe"] and items["hang.sh"]["probe"]
+    assert items["odw-good"]["probe"] and items["hang.sh"]["probe"]
     for name, why in [("danger.sh", "no --help"), ("check.sh", "hook"), ("odap-led", "device-binary"),
                       ("odap-view", "Cargo"), ("odap-reboot", "device-binary")]:
         assert not items[name]["probe"] and why in items[name]["probe_skipped"], name
@@ -193,10 +193,10 @@ def test_source_facts(ws):
     items = by_name(cli_inventory.inventory(ws))
     # A comparison is not a write, reading a socket is not a prompt, a sourced library's --help counts.
     assert items["odap-view"]["facts"]["writes"] == [] and not items["odap-view"]["facts"]["prompt"]
-    assert items["odapkit-lib"]["facts"]["help"] and items["odapkit-lib"]["facts"]["writes"] == []
-    assert not items["odapkit-lib"]["facts"]["prompt"]
-    assert items["odapkit-bad"]["facts"]["forbidden_verbs"] == ["ls"]
-    assert items["odapkit-bad"]["facts"]["bad_exits"][0]["code"] == 5
+    assert items["odw-lib"]["facts"]["help"] and items["odw-lib"]["facts"]["writes"] == []
+    assert not items["odw-lib"]["facts"]["prompt"]
+    assert items["odw-bad"]["facts"]["forbidden_verbs"] == ["ls"]
+    assert items["odw-bad"]["facts"]["bad_exits"][0]["code"] == 5
     assert items["prompt.sh"]["facts"]["prompt"]
     assert items["gen.py"]["facts"]["writes"] and not items["gen.py"]["facts"]["check"]
     assert items["odap-view"]["facts"]["parser"] == "clap"
@@ -222,14 +222,14 @@ def verdicts(m):
 
 def test_conforming_plugin_passes(matrix):
     m, _ = matrix
-    assert {k: v for k, v in cells(m, "odapkit-good").items() if v != "n/a"} == {
+    assert {k: v for k, v in cells(m, "odw-good").items() if v != "n/a"} == {
         "help": "pass", "help-first-line": "pass", "unknown-flag": "pass", "json": "unverified",
         "no-prompt": "pass", "exit-status": "pass", "error-code": "pass", "verbs": "pass", "tools-toml": "pass"}
 
 
 def test_failures_are_named(matrix):
     m, _ = matrix
-    bad = cells(m, "odapkit-bad")
+    bad = cells(m, "odw-bad")
     for c in ("unknown-flag", "exit-status", "verbs", "tools-toml", "json", "error-code", "help-first-line"):
         assert bad[c] == "fail", c
     assert cells(m, "hang.sh")["no-prompt"] == "fail"
@@ -239,7 +239,7 @@ def test_failures_are_named(matrix):
     assert cells(m, "check.sh")["hook-message"] == "pass"
     assert cells(m, "odap-led")["exit-status"] == "fail"
     assert cells(m, "odap-view")["help"] == "pass" and cells(m, "odap-view")["unknown-flag"] == "pass"
-    assert verdicts(m)["odapkit-bad"] == "fail"
+    assert verdicts(m)["odw-bad"] == "fail"
 
 
 def test_never_runs_what_it_may_not(matrix):
@@ -309,7 +309,7 @@ def _conforms(ws):
 
 def test_the_tool_passes_its_own_test(tmp_path):
     """odw cli, inventoried and probed in a workspace that holds this checkout, conforms. The checkout's
-    git root is linked, so host/ is a folder of the merged tools root (or, in a former checkout, the root itself)."""
+    git root is linked, the merged tools root."""
     top = pathlib.Path(_git(["rev-parse", "--show-toplevel"], HOST).strip()).resolve()
     root = "public/toolkit/host" if top == HOST else "public/tools"
     (tmp_path / "repos.tsv").write_text(f"path\trepository\n{root}\to/h\n")
@@ -319,11 +319,11 @@ def test_the_tool_passes_its_own_test(tmp_path):
 
 
 def test_the_tool_passes_its_own_test_on_a_copy(tmp_path):
-    """The same, on a copy of this checkout's tracked files: core/, documentation/, env/, host/, schemas/ and workspace/ of the tools root, with the
+    """The same, on a copy of this checkout's tracked files: core/, documentation/, env/, schemas/ and workspace/ of the tools root, with the
     root's Python project (pyproject.toml, uv.lock, conftest.py) that builds odw since HL-71."""
     repo = tmp_path / "public/tools"
     top = HOST.parent
-    files = [f for f in _git(["ls-files", "-z"], top).split("\0") if f.split("/")[0] in ("core", "documentation", "env", "host", "schemas", "workspace")]
+    files = [f for f in _git(["ls-files", "-z"], top).split("\0") if f.split("/")[0] in ("core", "documentation", "env", "schemas", "workspace")]
     files += list(ROOT_PROJECT)
     for f in files:
         if (top / f).is_file():
@@ -402,13 +402,13 @@ def test_closure_resolves_a_dotted_module_to_its_package_path(tmp_path):
 def test_closure_follows_modules_named_by_from_imports(tmp_path):
     (tmp_path / "bin").mkdir()
     (tmp_path / "src/pkg").mkdir(parents=True)
-    (tmp_path / "bin/odapkit-x").write_text('#!/bin/sh\nexec python3 -m pkg.tool "$@"\n')
+    (tmp_path / "bin/odw-x").write_text('#!/bin/sh\nexec python3 -m pkg.tool "$@"\n')
     (tmp_path / "src/pkg/tool.py").write_text("from pkg import helper, other as o\n")
     (tmp_path / "src/pkg/helper.py").write_text('import argparse\nCODE = "input.invalid"  # hint\n')
     (tmp_path / "src/pkg/__init__.py").write_text("")
-    files = ["bin/odapkit-x", "src/pkg/tool.py", "src/pkg/helper.py", "src/pkg/__init__.py"]
-    sources = cli_inventory._closure(tmp_path, files, "bin/odapkit-x")
-    assert [p for p, _ in sources] == ["bin/odapkit-x", "src/pkg/tool.py", "src/pkg/__init__.py", "src/pkg/helper.py"]
+    files = ["bin/odw-x", "src/pkg/tool.py", "src/pkg/helper.py", "src/pkg/__init__.py"]
+    sources = cli_inventory._closure(tmp_path, files, "bin/odw-x")
+    assert [p for p, _ in sources] == ["bin/odw-x", "src/pkg/tool.py", "src/pkg/__init__.py", "src/pkg/helper.py"]
     f = cli_inventory.facts(sources)
     assert f["parser"] == "argparse" and f["error_code"] and f["hint"]
 
@@ -424,19 +424,19 @@ def test_summaries_in_either_toolkit_layout(tmp_path, layout):
     folder = tmp_path / layout
     (folder / "bin").mkdir(parents=True)
     (folder / "tools.toml").write_text('schema = "opendap.tools/v1"\nfront = "odw"\n[[tool]]\nname = "good"\n'
-                                       'summary = "a conforming fixture"\nentry = "bin/odapkit-good"\n')
+                                       'summary = "a conforming fixture"\nentry = "bin/odw-good"\n')
     root = layout.rsplit("/", 1)[0] if layout.startswith("public/tools/") else layout
-    items = [{"root": root, "path": f"{layout}/bin/odapkit-good"}]
-    assert cli_conformance.summaries(tmp_path, items) == {f"{layout}/bin/odapkit-good": "a conforming fixture"}
+    items = [{"root": root, "path": f"{layout}/bin/odw-good"}]
+    assert cli_conformance.summaries(tmp_path, items) == {f"{layout}/bin/odw-good": "a conforming fixture"}
 
 
 # HL-63: the read-only --json call of each tool is declared in its tools.toml (`probe`), one metadata source.
 def test_a_probe_declared_in_tools_toml_is_attached_and_run(ws):
     toml = ws / "public/tools/tools.toml"
     toml.write_text(toml.read_text() + 'probe = ["--json"]\n')
-    good = by_name(cli_inventory.inventory(ws))["odapkit-good"]
+    good = by_name(cli_inventory.inventory(ws))["odw-good"]
     assert good["json_probe"] == [["--json"]] and good["declared_in"] == "public/tools"
-    assert "json_probe" not in by_name(cli_inventory.inventory(ws))["odapkit-bad"]
+    assert "json_probe" not in by_name(cli_inventory.inventory(ws))["odw-bad"]
     probes = cli_probe.probe_all([good], ws, timeout=10)
     assert probes[good["path"]]["json"]["argv"][-1] == "--json"
 
@@ -447,7 +447,7 @@ def test_probe_arguments_resolve_the_root_and_the_workspace(tmp_path):
     assert cli_probe.json_args(entry, tmp_path) == [[
         "get", f"{tmp_path}/public/tools/host/tests/fixtures/x", "--workspace", str(tmp_path), "--json"]]
     assert cli_probe.json_args({"kind": "umbrella", "name": "odw"}, tmp_path) == [["help", "--json"]]
-    assert cli_probe.json_args({"kind": "plugin", "name": "odapkit-x"}, tmp_path) is None
+    assert cli_probe.json_args({"kind": "plugin", "name": "odw-x"}, tmp_path) is None
     assert not hasattr(cli_probe, "JSON_PROBES")
 
 
@@ -491,7 +491,7 @@ def test_a_list_of_probe_calls_runs_each_and_fails_on_any(ws):
     """HL-105: every declared call is run; the json cell passes only when each prints a document with a schema."""
     toml = ws / "public/tools/tools.toml"
     toml.write_text(toml.read_text() + 'probe = [["--json"], ["--json", "--dry-run"]]\n')
-    good = by_name(cli_inventory.inventory(ws))["odapkit-good"]
+    good = by_name(cli_inventory.inventory(ws))["odw-good"]
     assert good["json_probe"] == [["--json"], ["--json", "--dry-run"]]
     probes = cli_probe.probe_all([good], ws, timeout=10)
     assert [j["argv"][-1] for j in probes[good["path"]]["json_calls"]] == ["--json", "--dry-run"]

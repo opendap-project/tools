@@ -305,7 +305,7 @@ mod tests {
         let mut s = String::from("schema = \"opendap.tools/v1\"\nfront = \"odw\"\n");
         for n in names {
             s += &format!(
-                "[[tool]]\nname = \"{n}\"\nsummary = \"{n} summary\"\nentry = \"bin/odapkit-{n}\"\naudience = \"maintainer\"\nstability = \"preview\"\n"
+                "[[tool]]\nname = \"{n}\"\nsummary = \"{n} summary\"\nentry = \"bin/odw-{n}\"\naudience = \"maintainer\"\nstability = \"preview\"\n"
             );
         }
         s
@@ -325,10 +325,10 @@ mod tests {
         let host = Fake::default()
             .file("/ws/repos.tsv", REPOS, false)
             .file("/ws/r/a/tools.toml", &tools_toml(&["plan"]), false)
-            .file("/ws/r/a/bin/odapkit-plan", "#!/bin/sh\n", true)
+            .file("/ws/r/a/bin/odw-plan", "#!/bin/sh\n", true)
             .file("/ws/r/b/tools.toml", &tools_toml(&["plan", "sim"]), false)
-            .file("/ws/r/b/bin/odapkit-plan", "#!/bin/sh\n", true)
-            .file("/ws/r/b/bin/odapkit-sim", "#!/bin/sh\n", true)
+            .file("/ws/r/b/bin/odw-plan", "#!/bin/sh\n", true)
+            .file("/ws/r/b/bin/odw-sim", "#!/bin/sh\n", true)
             .file("/p/odw-sim", "#!/bin/sh\n", true)
             .file(
                 "/p/odw-extra",
@@ -340,11 +340,11 @@ mod tests {
         assert_eq!(names, ["plan", "sim", "extra"]);
         assert_eq!(
             c.get("plan").unwrap().entry,
-            PathBuf::from("/ws/r/a/bin/odapkit-plan")
+            PathBuf::from("/ws/r/a/bin/odw-plan")
         );
         assert_eq!(
             c.get("sim").unwrap().entry,
-            PathBuf::from("/ws/r/b/bin/odapkit-sim")
+            PathBuf::from("/ws/r/b/bin/odw-sim")
         );
         assert!(
             c.warnings
@@ -361,15 +361,15 @@ mod tests {
         let host = Fake::default()
             .file("/ws/repos.tsv", REPOS, false)
             // A toolkit-named root with plugins in bin/ but no tools.toml offers nothing.
-            .file("/ws/r/a/bin/odapkit-plan", "#!/bin/sh\n", true)
+            .file("/ws/r/a/bin/odw-plan", "#!/bin/sh\n", true)
             .file("/elsewhere/tools.toml", &tools_toml(&["sim"]), false)
-            .file("/elsewhere/bin/odapkit-sim", "#!/bin/sh\n", true)
+            .file("/elsewhere/bin/odw-sim", "#!/bin/sh\n", true)
             .var("ODAP_B_DIR", "/elsewhere");
         let c = discover(&host, &Front::ODW, &search(&[]));
         assert!(c.get("plan").is_none());
         assert_eq!(
             c.get("sim").unwrap().entry,
-            PathBuf::from("/elsewhere/bin/odapkit-sim")
+            PathBuf::from("/elsewhere/bin/odw-sim")
         );
         assert_eq!(c.get("sim").unwrap().declared.as_ref().unwrap().root, "r/b");
     }
@@ -380,14 +380,14 @@ mod tests {
         let host = Fake::default()
             .file("/ws/repos.tsv", "path\trepository\nt\to/tools\n", false)
             .file("/ws/t/host/tools.toml", &tools_toml(&["plan"]), false)
-            .file("/ws/t/host/bin/odapkit-plan", "#!/bin/sh\n", true)
+            .file("/ws/t/host/bin/odw-plan", "#!/bin/sh\n", true)
             .file("/ws/t/hardware/tools.toml", &tools_toml(&["sim"]), false)
-            .file("/ws/t/hardware/bin/odapkit-sim", "#!/bin/sh\n", true)
+            .file("/ws/t/hardware/bin/odw-sim", "#!/bin/sh\n", true)
             // Hidden folders and deeper files are not read.
             .file("/ws/t/.git/tools.toml", &tools_toml(&["hidden"]), false)
-            .file("/ws/t/.git/bin/odapkit-hidden", "#!/bin/sh\n", true)
+            .file("/ws/t/.git/bin/odw-hidden", "#!/bin/sh\n", true)
             .file("/ws/t/host/src/tools.toml", &tools_toml(&["deep"]), false)
-            .file("/ws/t/host/src/bin/odapkit-deep", "#!/bin/sh\n", true);
+            .file("/ws/t/host/src/bin/odw-deep", "#!/bin/sh\n", true);
         let c = discover(&host, &Front::ODW, &search(&[]));
         let found: Vec<_> = c
             .tools
@@ -402,12 +402,12 @@ mod tests {
             [
                 (
                     "sim",
-                    "/ws/t/hardware/bin/odapkit-sim".into(),
+                    "/ws/t/hardware/bin/odw-sim".into(),
                     "t/hardware".into()
                 ),
                 (
                     "plan",
-                    "/ws/t/host/bin/odapkit-plan".into(),
+                    "/ws/t/host/bin/odw-plan".into(),
                     "t/host".into()
                 ),
             ]
@@ -420,22 +420,22 @@ mod tests {
         let host = Fake::default()
             .file("/ws/repos.tsv", REPOS, false)
             .file("/ws/r/a/tools.toml", &tools_toml(&["plan"]), false)
-            .file("/ws/r/a/bin/odapkit-plan", "#!/bin/sh\n", true)
+            .file("/ws/r/a/bin/odw-plan", "#!/bin/sh\n", true)
             .file(
                 "/ws/r/a/sub/tools.toml",
                 &tools_toml(&["plan", "sim"]),
                 false,
             )
-            .file("/ws/r/a/sub/bin/odapkit-plan", "#!/bin/sh\n", true)
-            .file("/ws/r/a/sub/bin/odapkit-sim", "#!/bin/sh\n", true);
+            .file("/ws/r/a/sub/bin/odw-plan", "#!/bin/sh\n", true)
+            .file("/ws/r/a/sub/bin/odw-sim", "#!/bin/sh\n", true);
         let c = discover(&host, &Front::ODW, &search(&[]));
         assert_eq!(
             c.get("plan").unwrap().entry,
-            PathBuf::from("/ws/r/a/bin/odapkit-plan")
+            PathBuf::from("/ws/r/a/bin/odw-plan")
         );
         assert_eq!(
             c.get("sim").unwrap().entry,
-            PathBuf::from("/ws/r/a/sub/bin/odapkit-sim")
+            PathBuf::from("/ws/r/a/sub/bin/odw-sim")
         );
         assert!(
             c.warnings
@@ -455,8 +455,8 @@ mod tests {
                 &tools_toml(&["help", "sim", "gone"]),
                 false,
             )
-            .file("/ws/r/b/bin/odapkit-help", "#!/bin/sh\n", true)
-            .file("/ws/r/b/bin/odapkit-sim", "", false);
+            .file("/ws/r/b/bin/odw-help", "#!/bin/sh\n", true)
+            .file("/ws/r/b/bin/odw-sim", "", false);
         let c = discover(&host, &Front::ODW, &search(&[]));
         assert!(c.tools.is_empty());
         let msgs: Vec<_> = c.warnings.iter().map(|w| w.message.as_str()).collect();
@@ -467,11 +467,11 @@ mod tests {
         );
         assert!(
             msgs.iter()
-                .any(|m| m.contains("odapkit-sim is not an executable"))
+                .any(|m| m.contains("odw-sim is not an executable"))
         );
         assert!(
             msgs.iter()
-                .any(|m| m.contains("odapkit-gone is not an executable"))
+                .any(|m| m.contains("odw-gone is not an executable"))
         );
     }
 
@@ -484,7 +484,7 @@ mod tests {
                 &tools_toml(&["plan"]).replace("\"odw\"", "\"opendap\""),
                 false,
             )
-            .file("/ws/r/a/bin/odapkit-plan", "#!/bin/sh\n", true);
+            .file("/ws/r/a/bin/odw-plan", "#!/bin/sh\n", true);
         let c = discover(&host, &Front::ODW, &search(&[]));
         assert!(c.tools.is_empty() && c.warnings.is_empty());
     }
@@ -492,7 +492,7 @@ mod tests {
     #[test]
     fn path_prefers_the_fronts_prefix_and_skips_builtins_and_bad_names() {
         let host = Fake::default()
-            .file("/p/odapkit-x", "", true)
+            .file("/p/odw-x", "", true)
             .file("/p/odw-x", "", true)
             .file("/p/odw-help", "", true)
             .file("/p/odw-Bad", "", true)
@@ -518,7 +518,7 @@ mod tests {
     fn header_summaries() {
         let f = Front::ODW;
         let host = Fake::default()
-            .file("/a", "#!/bin/sh\n# odapkit qemu: QEMU for devices\n", true)
+            .file("/a", "#!/bin/sh\n# odw qemu: QEMU for devices\n", true)
             .file(
                 "/b",
                 "#!/usr/bin/env python3\n\"\"\"Checks things.\"\"\"\n",

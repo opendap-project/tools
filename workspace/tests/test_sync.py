@@ -134,9 +134,9 @@ def test_missing_block_is_drift_then_apply_inserts_it_and_drops_duplicates(bws):
     assert states == {("public/r", "no-block"), ("public/py", "no-block")}
     sync.apply(bws, bws / "templates")
     text = (bws / "public/r/.gitignore").read_text()
-    assert text.startswith("# >>> odapkit sync")
+    assert text.startswith("# >>> odw sync")
     assert text.count(".DS_Store") == 1
-    outside = text.split("# <<< odapkit sync")[1]
+    outside = text.split("# <<< odw sync")[1]
     assert ".DS_Store" not in outside and "scratch/" in outside
     assert "target/" not in outside and "# Rust" not in outside
     assert sync.check(bws, bws / "templates") == []
@@ -193,17 +193,17 @@ def test_markdown_block_goes_after_the_intro_and_stays_in_place(mws):
     assert [(d.repo, d.state) for d in sync.check(mws, mws / "templates")] == [("public/r", "no-block")]
     sync.apply(mws, mws / "templates")
     text = (mws / "public/r/CLAUDE.md").read_text()
-    head, block = text.split("<!-- >>> odapkit sync")
+    head, block = text.split("<!-- >>> odw sync")
     assert head == "# R\n\nWhat R is,\non two lines.\n\n"
     assert block.split("\n", 1)[0].endswith(" -->")
-    assert "<!-- <<< odapkit sync -->\n\n## Working here\n\n- Own rule.\n" in text
+    assert "<!-- <<< odw sync -->\n\n## Working here\n\n- Own rule.\n" in text
     assert text.count("Part of OpenDAP.") == 1
     assert sync.check(mws, mws / "templates") == []
     (mws / "templates/claude/contributor.md").write_text("Part of OpenDAP.\n\nContributor rules: the new guide.\n")
     assert [d.state for d in sync.check(mws, mws / "templates")] == ["differs"]
     sync.apply(mws, mws / "templates")
     again = (mws / "public/r/CLAUDE.md").read_text()
-    assert again.startswith("# R\n\nWhat R is,") and "the new guide" in again and again.count(">>> odapkit sync") == 1
+    assert again.startswith("# R\n\nWhat R is,") and "the new guide" in again and again.count(">>> odw sync") == 1
     assert not (mws / "public/bare/CLAUDE.md").exists()
 
 
@@ -270,3 +270,43 @@ def test_apply_installs_both_hook_types(bws):
     assert ("public/r", ".git/hooks/pre-commit") in changed and ("public/r", ".git/hooks/pre-push") in changed
     assert (bws / "public/r/.git/hooks/pre-push").is_file() and (bws / "public/r/.git/hooks/pre-commit").is_file()
     assert _hooks(bws) == []
+
+
+# HL-119: the markers say odw sync; the blocks odapkit sync wrote are found, reported and rewritten in place.
+LEGACY_BEGIN = "{c} >>> odapkit sync: managed block from the workspace templates; edit them, not this block{e}"
+LEGACY_END = "{c} <<< odapkit sync{e}"
+
+
+def _legacy(text):
+    return text.replace("# >>> odw sync", "# >>> odapkit sync").replace("# <<< odw sync", "# <<< odapkit sync") \
+        .replace("<!-- >>> odw sync", "<!-- >>> odapkit sync").replace("<!-- <<< odw sync", "<!-- <<< odapkit sync")
+
+
+def test_a_legacy_block_is_drift_and_apply_rewrites_it_in_place(bws):
+    sync.apply(bws, bws / "templates")
+    path = bws / "public/r/.gitignore"
+    current = path.read_text()
+    path.write_text(_legacy(current) + "after/\n")
+    assert ("public/r", "differs") in {(d.repo, d.state) for d in sync.check(bws, bws / "templates")}
+    sync.apply(bws, bws / "templates")
+    text = path.read_text()
+    assert "odapkit" not in text and text.count(">>> odw sync") == 1
+    assert text.startswith("# >>> odw sync") and text.endswith("after/\n")
+    assert sync.check(bws, bws / "templates") == []
+    sync.apply(bws, bws / "templates")
+    assert path.read_text() == text  # idempotent
+
+
+def test_a_legacy_markdown_block_stays_where_it_is(mws):
+    sync.apply(mws, mws / "templates")
+    path = mws / "public/r/CLAUDE.md"
+    current = path.read_text()
+    path.write_text(_legacy(current))
+    assert [d.state for d in sync.check(mws, mws / "templates")] == ["differs"]
+    sync.apply(mws, mws / "templates")
+    assert path.read_text() == current
+
+
+def test_the_markers_name_odw():
+    assert sync.BLOCK_MARKERS == ("# >>> odw sync: managed block from the workspace templates; edit them, not this block",
+                                  "# <<< odw sync")

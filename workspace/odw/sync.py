@@ -43,8 +43,12 @@ def _entries(templates):
     return doc.get("file", [])
 
 
-BEGIN = "{c} >>> odapkit sync: managed block from the workspace templates; edit them, not this block"
-END = "{c} <<< odapkit sync"
+BEGIN = "{c} >>> odw sync: managed block from the workspace templates; edit them, not this block"
+END = "{c} <<< odw sync"
+# The markers odw sync wrote under its earlier name: still found, so a block they mark is reported and rewritten
+# in place with the markers above (HL-119).
+LEGACY = ("{c} >>> odapkit sync: managed block from the workspace templates; edit them, not this block",
+          "{c} <<< odapkit sync")
 
 
 def blocks(templates):
@@ -108,11 +112,18 @@ def render_block(ws, templates, repo, block):
     return b + "\n" + "\n\n".join(parts) + "\n" + e + "\n"
 
 
+def _legacy_markers(block):
+    c, e = block.get("comment", "#"), block.get("comment_end", "")
+    tail = f" {e}" if e else ""
+    return LEGACY[0].format(c=c) + tail, LEGACY[1].format(c=c) + tail
+
+
 def _split(text, block):
-    b, e = _markers(block)
-    if b in text and e in text:
-        i, j = text.index(b), text.index(e) + len(e)
-        return text[:i], text[i:j] + "\n", text[j:].lstrip("\n")
+    """(before, the block, after) of a file, its block marked by the current markers or the legacy ones."""
+    for b, e in (_markers(block), _legacy_markers(block)):
+        if b in text and e in text:
+            i, j = text.index(b), text.index(e) + len(e)
+            return text[:i], text[i:j] + "\n", text[j:].lstrip("\n")
     return None, None, text
 
 

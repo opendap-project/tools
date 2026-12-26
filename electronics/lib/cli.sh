@@ -2,10 +2,10 @@
 # The shared command-line helpers (core/lib/cli.sh) for this folder's shell tools, sourced (POSIX sh):
 # cli_fail CODE MSG HINT FIX [STATUS], cli_usage MSG, cli_json_str, cli_summary NAME FILE (command standard §6).
 # The helpers are core/ of this repository when this checkout is one of its folders (the merged tools root), else
-# $ODAP_TOOLS_DIR/core (odw and odapkit set ODAP_TOOLS_DIR), else core/ of the workspace's tools row in repos.tsv;
+# $ODAP_TOOLS_DIR/core (odw sets ODAP_TOOLS_DIR), else core/ of the workspace's tools row in repos.tsv;
 # without them, the same error format in its smallest form. cli_root is this checkout.
 cli_root="$(cd "$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")/.." && pwd)"
-cli_name="${0##*/}"; cli_name="${cli_name#odw-}"; cli_name="${cli_name#odapkit-}"
+cli_name="${0##*/}"; cli_name="${cli_name#odw-}"
 : "${CLI_TOOL:=odw $cli_name}"
 CLI_JSON="${CLI_JSON:-0}"
 

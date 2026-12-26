@@ -71,8 +71,8 @@ def _sibling_host(start):
 
 
 def _host_dir():
-    """The helpers: core/ of this repository (the merged tools root), else $ODAP_TOOLS_DIR/core (odw and odapkit
-    set ODAP_TOOLS_DIR), else core/ of the tools row in the workspace's repos.tsv."""
+    """The helpers: core/ of this repository (the merged tools root), else $ODAP_TOOLS_DIR/core (odw sets
+    ODAP_TOOLS_DIR), else core/ of the tools row in the workspace's repos.tsv."""
     d = HERE
     sibling = _sibling_host(os.path.join(HERE, ".."))
     if sibling:
