@@ -150,7 +150,7 @@ The report gives the peak |Z| in the band, its margin to the target and `f_cross
 |---|---|
 | `coverlay` | A polyimide film and its adhesive, pressed onto an outer copper layer: it fills the gaps between the traces to the copper top and lies its full thickness over them (a v1 `mask` is conformal instead). As a dielectric between a line and an upper reference it fills the line's layer like `fills`. |
 | `adhesive` | A dielectric (adhesive or bonding sheet), kept apart in the layer table. |
-| `shield` | An EMI shielding film: a conductor. It is a reference plane when a class names it in `reference`, and never a conductor layer for `conductor`. It does not count as an outer copper layer for the etch. |
+| `shield` | An EMI shielding film: a conductor. It is a reference plane when a class names it in `reference`, and never a conductor layer for `conductor`. It does not count as an outer copper layer for the etch. The coverlay between the line and the film is solid dielectric at its own Dk: closed between two planes, the line's effective Dk lies within the range of the Dk between them. |
 | `stiffener` | Outside the main stack, used only in `[[region]]` thicknesses. Any other layer with `region_only = true` (a stiffener's bonding tape) is too. |
 
 **Regions.** A `[[region]]` names the layers of one area of the circuit (`layers`, any of the file's layers, main or region-only), for the thickness at a bend, at a stiffened tail or in each zone of a rigid-flex board. `odw stackup stack` reports each region's thickness and checks `min_mm`, `max_mm` and `tolerance_mm` as for `[thickness]`. Impedance is solved on the main stack; a rigid-flex zone with its own stack is a file of its own.

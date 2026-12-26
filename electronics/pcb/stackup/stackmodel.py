@@ -179,10 +179,16 @@ class Geometry:
     hatch_offset: float = 0.0   # a hatched reference: centre of a hatch line from the line's centre, µm
 
 
+def is_dielectric(L):
+    """A dielectric band of the cross-section: a dielectric (v2 adhesive included) or a mask (v2 coverlay). A
+    coverlay between a line and a reference above it (an EMI film) is solid dielectric there, never a cut-out."""
+    return L.type in ("dielectric", "mask")
+
+
 def _er_of_cut(layers, i):
     """A copper layer cut out under the line is filled by the dielectrics around it."""
     ers = [layers[j].er for j in (i - 1, i + 1)
-           if 0 <= j < len(layers) and layers[j].type == "dielectric"]
+           if 0 <= j < len(layers) and is_dielectric(layers[j])]
     return sum(ers) / len(ers) if ers else 1.0
 
 
@@ -221,13 +227,13 @@ def build(doc, layers, cls, g: Geometry):
     boxes = []   # (y0, y1, er) bands, y upward
     y = 0.0
     if d:        # the lower plane's surface recedes into it: a band of the dielectric above it
-        boxes.append((0.0, d, layers[i_lo - 1].er if layers[i_lo - 1].type == "dielectric" else _er_of_cut(layers, i_lo - 1)))
+        boxes.append((0.0, d, layers[i_lo - 1].er if is_dielectric(layers[i_lo - 1]) else _er_of_cut(layers, i_lo - 1)))
         y = d
     cut_bands = []   # copper layers between the line and its plane, cut out under the line
     for j in range(i_lo - 1, i_sig, -1):
         L = layers[j]
-        h = L.t * (g.scale_h if L.type == "dielectric" else g.scale_t)
-        er = L.er if L.type == "dielectric" else _er_of_cut(layers, j)
+        h = L.t * (g.scale_h if is_dielectric(L) else g.scale_t)
+        er = L.er if is_dielectric(L) else _er_of_cut(layers, j)
         boxes.append((y, y + h, er * g.scale_er))
         if L.type == "copper":
             cut_bands.append((y, y + h))
@@ -247,8 +253,8 @@ def build(doc, layers, cls, g: Geometry):
     if i_hi is not None:
         for j in range(i_sig - 1, i_hi, -1):
             L = layers[j]
-            h = L.t * (g.scale_h if L.type == "dielectric" else g.scale_t)
-            er = L.er if L.type == "dielectric" else _er_of_cut(layers, j)
+            h = L.t * (g.scale_h if is_dielectric(L) else g.scale_t)
+            er = L.er if is_dielectric(L) else _er_of_cut(layers, j)
             boxes.append((y, y + h, er * g.scale_er))
             y += h
         if d:

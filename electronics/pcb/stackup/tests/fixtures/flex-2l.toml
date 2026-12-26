@@ -2,7 +2,8 @@
 # L2 plane under a pressed coverlay, the same plane hatched, and an EMI film over the top coverlay.
 # Thicknesses and Dk follow a fab's published standard 2-layer FPC stack-up (0.156 mm), the stack the T1
 # faceplate-flex study solved (t1 board/sim/flex-impedance: 99.9 ohm for w 85, gap 150, coverlay filling
-# the gaps). The adhesive Dk 3.5 is an assumption there; the hatch and film values are made up for the test.
+# the gaps). The adhesive Dk 3.5 is an assumption there; the hatch and film thickness are made up for the
+# test. The film case was solved with the same finite-difference solver: 56.0 ohm at a 1.5 um grid, 54.6 at 1 um.
 version = 2
 name = "fixture 2-layer flex"
 design_window_pct = 2.0

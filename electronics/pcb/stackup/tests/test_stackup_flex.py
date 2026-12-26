@@ -62,6 +62,28 @@ class FlexStackup(unittest.TestCase):
         film = self.z(F2, "D100-L1-film", rc=1)["z_ohm"]
         self.assertLess(film, 0.85 * self.z(F2, "D100-L1")["z_ohm"])
 
+    def test_film_over_a_pressed_coverlay_matches_the_reference_solver(self):
+        """The coverlay between the line and the film is dielectric, not a cut-out (air). Reference: the
+        independent finite-difference solver on this cross-section gives 56.0 ohm at a 1.5 um grid and 54.6 ohm
+        at 1 um; agreed value 55 ohm, tolerance 1 ohm. Before the fix this read 71.9 ohm, eps_eff 2.0."""
+        film = self.z(F2, "D100-L1-film", rc=1)
+        self.assertAlmostEqual(film["z_ohm"], 55.0, delta=1.0)
+        # Closed between the film and L2, the field sees only Dk 3.3 to 3.5: eps_eff lies in that range.
+        self.assertTrue(3.3 <= film["eps_eff"] <= 3.5, film)
+
+    def test_film_below_a_bottom_coverlay_is_dielectric_too(self):
+        """A line on L2 between L1 and a film under the bottom coverlay: every band between its references is
+        dielectric (Dk 3.3 to 3.5), so eps_eff lies in that range."""
+        path = self.variant(F2, '[[class]]',
+                            '[[class]]\nname = "D100-L2-film"\ntype = "diff"\ntarget_ohm = 100\ntolerance_pct = 50\n'
+                            'layer = "L2"\nreference = ["L1", "Film bottom"]\nsolve = "width"\ngap_um = 150\n'
+                            'width_um = 85\n\n[[class]]')
+        path = self.variant(path, 'name = "CL bottom"\ntype = "coverlay"\nthickness_um = 27.5\ner = 3.4\n',
+                            'name = "CL bottom"\ntype = "coverlay"\nthickness_um = 27.5\ner = 3.4\n\n'
+                            '[[layer]]\nname = "Film bottom"\ntype = "shield"\nthickness_um = 18\n')
+        c = self.z(path, "D100-L2-film", rc=1)
+        self.assertTrue(3.3 <= c["eps_eff"] <= 3.5, c)
+
     def test_hatch_bounds(self):
         hatched = 'name = "L2"\nhatch_pitch_um = 400\nhatch_line_um = %s\n'
         full = self.variant(F2, 'name = "L2"\n', hatched % 399)

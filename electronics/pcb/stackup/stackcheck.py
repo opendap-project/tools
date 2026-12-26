@@ -6,7 +6,7 @@ from __future__ import annotations
 import fnmatch
 import math
 
-from stackmodel import Geometry, StackupError, _er_of_cut, analytic, build, copper, fs, impedance
+from stackmodel import Geometry, StackupError, _er_of_cut, analytic, build, copper, fs, impedance, is_dielectric
 
 
 # ---------------------------------------------------------------- design and check
@@ -214,7 +214,7 @@ def coupling(doc, layers, case):
     y, bands, pos = 0.0, [], {}
     for j in range(i_lo - 1, i_hi, -1):           # bottom plane upward
         L = layers[j]
-        if L.type == "dielectric":
+        if is_dielectric(L):
             er = L.er
         else:
             er = _er_of_cut(layers, j)
