@@ -17,6 +17,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # electronics/ (HL-71)
 sys.path.insert(0, os.path.join(ROOT, "variant"))
 import absent  # noqa: E402
+import build  # noqa: E402
 import catalog  # noqa: E402
 import kicad  # noqa: E402
 import resolve  # noqa: E402
@@ -507,6 +508,22 @@ class SExpressions(unittest.TestCase):
         self.assertIn('(reference "R2") (unit 1))', out)                  # stale data of "v" removed
         self.assertIn('(reference "R9") (unit 1))', out)                  # not planned: untouched
         self.assertEqual(kicad.write_sch_variant(SCH, "v", {}), SCH)
+
+    def test_writing_nothing_keeps_every_byte(self):
+        # the fixture project's own files: a plan with no data, or no refs, is no edit (core/kicad/sexpr_span.py)
+        for name in sorted(os.listdir(os.path.join(BOARD, "hardware", "tiny"))):
+            path = os.path.join(BOARD, "hardware", "tiny", name)
+            if not name.endswith((".kicad_sch", ".kicad_pcb")):
+                continue
+            with open(path, encoding="utf-8") as fh:
+                text = fh.read()
+            if name.endswith(".kicad_sch"):
+                self.assertEqual(kicad.write_sch_variant(text, "v", {"R1": (None, {}), "nope": (True, {})}), text)
+                self.assertEqual(kicad.drop_symbols(text, set()), (text, set()), name)
+            else:
+                self.assertEqual(build._set_dnp_attr(text, {}), text, name)
+                once = kicad.write_pcb_variant(text, "v", "d", {})
+                self.assertEqual(kicad.write_pcb_variant(once, "v", "d", {}), once, name)
 
     def test_drop_symbols_needs_every_instance(self):
         out, gone = kicad.drop_symbols(SCH, {"R1", "R2"})

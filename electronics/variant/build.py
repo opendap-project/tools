@@ -204,7 +204,7 @@ def _set_dnp_attr(text, plan):
         if ref not in plan or plan[ref][0] is None:
             continue
         want = plan[ref][0]
-        attr = next((c for c in kicad.children(text, *span) if c[2] == "attr"), None)
+        attr = next((c for c in kicad.sx.children(text, span) if c[2] == "attr"), None)
         if attr:
             toks = text[attr[0] + 1:attr[1] - 1].split()
             toks = [t for t in toks if t != "dnp"] + (["dnp"] if want else [])

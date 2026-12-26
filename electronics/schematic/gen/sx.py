@@ -1,5 +1,5 @@
 """The engine's one S-expression import: core/kicad/sexpr.py reads (parse, kids, kid, val) and
-core/kicad/sexpr_write.py formats (q, n). Both are loaded from their files under private names, never through
+core/kicad/sexpr_write.py formats (q, n); core/kicad/sexpr_span.py finds spans. Both are loaded from their files under private names, never through
 sys.path, so a board plugin's own modules of the same name (sexpr, kicadcli) are neither shadowed nor shadow
 them. balanced() finds one form's end in a library file's text, which the reader has no call for."""
 
@@ -20,27 +20,11 @@ def _load(name):
 
 _reader = _load("sexpr")
 _writer = _load("sexpr_write")
+_span = _load("sexpr_span")
 parse, kids, kid, val = _reader.parse, _reader.kids, _reader.kid, _reader.val
 q, n = _writer.q, _writer.n
 
 
 def balanced(text, start):
-    """Return the end index (exclusive) of the S-expression that opens at text[start]."""
-    depth, i, instr = 0, start, False
-    while i < len(text):
-        c = text[i]
-        if instr:
-            if c == "\\":
-                i += 1
-            elif c == '"':
-                instr = False
-        elif c == '"':
-            instr = True
-        elif c == "(":
-            depth += 1
-        elif c == ")":
-            depth -= 1
-            if depth == 0:
-                return i + 1
-        i += 1
-    raise ValueError("unbalanced S-expression")
+    """Return the end index (exclusive) of the S-expression that opens at text[start] (core/kicad/sexpr_span.py)."""
+    return _span.end(text, start)

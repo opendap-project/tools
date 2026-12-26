@@ -12,7 +12,7 @@
 - `project_paths()` resolves ${KIPRJMOD} and ${ODAP_LIBS_DIR} in a copied project file or library table
   (pcb/consumes.py `expand()`).
 
-Edits are made on the text, by span, so everything else in the file stays byte-identical.
+Edits are made on the text, by span (core/kicad/sexpr_span.py), so everything else in the file stays byte-identical.
 """
 import os
 import re
@@ -26,6 +26,8 @@ sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "
 import consumes  # noqa: E402  the libs pin: ${ODAP_LIBS_DIR} (D-LIBS-PIN)
 import sheettree  # noqa: E402  the sheets a root schematic reaches
 import kicadcli  # noqa: E402  the one kicad-cli locator (HL-11)
+import sexpr_span as sx  # noqa: E402  S-expression spans in a file's text (core/kicad)
+from sexpr_write import q  # noqa: E402  a quoted string as KiCad writes it (core/kicad)
 
 NOISE = re.compile(r"^(Fontconfig warning|.*assert .* failed in Get\(\)).*$\n?", re.M)
 
@@ -143,17 +145,13 @@ def _netlist(kcli, sch, out_xml):
 # ------------------------------------------------------------------ S-expression spans
 
 
-def _unq(s):
-    return re.sub(r"\\(.)", lambda m: "\n" if m.group(1) == "n" else m.group(1), s)
-
-
 def interface_tables(text):
     """(net names cell, absent state cell) of every row of every table in a sheet whose header has a `Net` column
     and a column starting with `Absent state` (the interface tables of RFC 0011 block sheets)."""
     out = []
     for m in re.finditer(r"\(table \(column_count (\d+)\)", text):
-        span = (m.start(), _scan(text, m.start()))
-        cells = [_unq(c) for c in re.findall(r'\(table_cell "((?:[^"\\]|\\.)*)"', text[span[0]:span[1]])]
+        span = (m.start(), sx.end(text, m.start()))
+        cells = [sx.unq(c) for c in re.findall(r'\(table_cell "((?:[^"\\]|\\.)*)"', text[span[0]:span[1]])]
         n = int(m.group(1))
         rows = [cells[i:i + n] for i in range(0, len(cells) - n + 1, n)]
         if not rows:
@@ -165,63 +163,6 @@ def interface_tables(text):
             continue
         out += [(r[net], r[state]) for r in rows[1:] if r[net].strip()]
     return out
-
-
-def _scan(text, start):
-    """End index (exclusive) of the list opening at text[start] == '('."""
-    depth, i, n, in_str = 0, start, len(text), False
-    while i < n:
-        c = text[i]
-        if in_str:
-            if c == "\\":
-                i += 1
-            elif c == '"':
-                in_str = False
-        elif c == '"':
-            in_str = True
-        elif c == "(":
-            depth += 1
-        elif c == ")":
-            depth -= 1
-            if depth == 0:
-                return i + 1
-        i += 1
-    raise ValueError("unbalanced S-expression")
-
-
-def children(text, start, end, _head=None):
-    """(start, end, head) of every list directly inside the list text[start:end]."""
-    out, i, in_str = [], start + 1, False
-    while i < end - 1:
-        c = text[i]
-        if in_str:
-            if c == "\\":
-                i += 1
-            elif c == '"':
-                in_str = False
-        elif c == '"':
-            in_str = True
-        elif c == "(":
-            j = _scan(text, i)
-            m = re.match(r"\(([^\s()\"]+)", text[i:i + 64])
-            out.append((i, j, m.group(1) if m else ""))
-            i = j
-            continue
-        i += 1
-    return out
-
-
-def _first(text, span, head):
-    return next((c for c in children(text, *span) if c[2] == head), None)
-
-
-def _str_arg(text, span):
-    m = re.match(r'\(\S+\s+"((?:[^"\\]|\\.)*)"', text[span[0]:span[1]])
-    return m.group(1).replace('\\"', '"').replace("\\\\", "\\") if m else None
-
-
-def q(s):
-    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
 def _variant_sexpr(name, dnp, fields, indent="", desc=None):
@@ -241,10 +182,10 @@ def _apply(text, edits):
 
 
 def _drop_named_variant(text, span, name, edits):
-    for c in children(text, *span):
+    for c in sx.children(text, span):
         if c[2] == "variant":
-            n = _first(text, c, "name")
-            if n and _str_arg(text, n) == name:
+            n = sx.first(text, c, "name")
+            if n and sx.str_arg(text, n) == name:
                 s = c[0]
                 while s > span[0] and text[s - 1] in " \t\n":
                     s -= 1
@@ -252,23 +193,23 @@ def _drop_named_variant(text, span, name, edits):
 
 
 def symbol_spans(text):
-    root = (0, _scan(text, text.index("(")))
-    return [c for c in children(text, *root) if c[2] == "symbol"]
+    root = sx.root(text)
+    return [c for c in sx.children(text, root) if c[2] == "symbol"]
 
 
 def write_sch_variant(text, name, plan):
     """plan: ref -> (dnp or None, {field: value}); writes `name`'s data into every instance path of those refs."""
     edits = []
     for sym in symbol_spans(text):
-        inst = _first(text, sym, "instances")
+        inst = sx.first(text, sym, "instances")
         if not inst:
             continue
-        for proj in children(text, *inst):
-            for path in children(text, *proj):
+        for proj in sx.children(text, inst):
+            for path in sx.children(text, proj):
                 if path[2] != "path":
                     continue
-                ref_span = _first(text, path, "reference")
-                ref = _str_arg(text, ref_span) if ref_span else None
+                ref_span = sx.first(text, path, "reference")
+                ref = sx.str_arg(text, ref_span) if ref_span else None
                 if ref not in plan:
                     continue
                 _drop_named_variant(text, path, name, edits)
@@ -282,23 +223,23 @@ def write_sch_variant(text, name, plan):
 def power_nets(text):
     """The net names a sheet's power symbols create: the Value of every placed symbol whose library symbol carries
     the `(power …)` flag."""
-    root = (0, _scan(text, text.index("(")))
-    libs = _first(text, root, "lib_symbols")
+    root = sx.root(text)
+    libs = sx.first(text, root, "lib_symbols")
     power = set()
-    for c in children(text, *libs) if libs else []:
-        if c[2] == "symbol" and any(k[2] == "power" for k in children(text, *c)):
+    for c in sx.children(text, libs) if libs else []:
+        if c[2] == "symbol" and any(k[2] == "power" for k in sx.children(text, c)):
             name = re.match(r'\(symbol\s+"((?:[^"\\]|\\.)*)"', text[c[0]:c[1]])
             if name:
-                power.add(_unq(name.group(1)))
+                power.add(sx.unq(name.group(1)))
     out = set()
     for sym in symbol_spans(text):
-        lib = _first(text, sym, "lib_id")
-        if lib and _str_arg(text, lib) in power:
-            for p in children(text, *sym):
+        lib = sx.first(text, sym, "lib_id")
+        if lib and sx.str_arg(text, lib) in power:
+            for p in sx.children(text, sym):
                 m = re.match(r'\(property\s+"Value"\s+"((?:[^"\\]|\\.)*)"', text[p[0]:p[1]]) if p[2] == "property" \
                     else None
                 if m:
-                    out.add(_unq(m.group(1)))
+                    out.add(sx.unq(m.group(1)))
     return out
 
 
@@ -306,15 +247,15 @@ def drop_symbols(text, refs):
     """Remove the symbols whose every instance reference is in `refs`; returns (text, removed refs)."""
     edits, removed = [], set()
     for sym in symbol_spans(text):
-        inst = _first(text, sym, "instances")
+        inst = sx.first(text, sym, "instances")
         if not inst:
             continue
         sym_refs = set()
-        for proj in children(text, *inst):
-            for path in children(text, *proj):
-                r = _first(text, path, "reference") if path[2] == "path" else None
+        for proj in sx.children(text, inst):
+            for path in sx.children(text, proj):
+                r = sx.first(text, path, "reference") if path[2] == "path" else None
                 if r:
-                    sym_refs.add(_str_arg(text, r))
+                    sym_refs.add(sx.str_arg(text, r))
         if sym_refs and sym_refs <= refs:
             edits.append((sym[0], sym[1], ""))
             removed |= sym_refs
@@ -322,13 +263,13 @@ def drop_symbols(text, refs):
 
 
 def footprint_refs(text):
-    root = (0, _scan(text, text.index("(")))
+    root = sx.root(text)
     out = []
-    for c in children(text, *root):
+    for c in sx.children(text, root):
         if c[2] != "footprint":
             continue
         ref = None
-        for p in children(text, *c):
+        for p in sx.children(text, c):
             if p[2] == "property" and text[p[0]:p[0] + 32].startswith('(property "Reference"'):
                 m = re.match(r'\(property "Reference" "((?:[^"\\]|\\.)*)"', text[p[0]:p[1]])
                 ref = m.group(1) if m else None
@@ -357,7 +298,7 @@ def write_pcb_variant(text, name, description, plan):
             continue
         _append(text, span, "\n" + _variant_sexpr(name, dnp, fields, "\t\t") + "\n\t", edits)
     entry = _variant_sexpr(name, None, {}, "\t\t", desc=description)
-    vs = _first(text, root, "variants")
+    vs = sx.first(text, root, "variants")
     if vs:
         _drop_named_variant(text, vs, name, edits)
         _append(text, vs, "\n" + entry + "\n\t", edits)
@@ -368,8 +309,8 @@ def write_pcb_variant(text, name, description, plan):
 
 
 def pcb_variant_names(text):
-    root = (0, _scan(text, text.index("(")))
-    vs = _first(text, root, "variants")
+    root = sx.root(text)
+    vs = sx.first(text, root, "variants")
     if not vs:
         return []
-    return [_str_arg(text, _first(text, c, "name")) for c in children(text, *vs) if c[2] == "variant"]
+    return [sx.str_arg(text, sx.first(text, c, "name")) for c in sx.children(text, vs) if c[2] == "variant"]

@@ -82,7 +82,7 @@ A sheet's name (`proj.sheet(name, …)`) is its path relative to `CONFIG`'s fold
 | `drawparts` | IC units wired to nets (`ic`, `put_unit`, `flow_units`), catalog parts (`two_pin_h`, `two_pin_v`, `vpart`, `hpart`, `part`), decoupling groups, dividers, side collectors, deferred PWR_FLAGs |
 | `drawtables` | Rail and interface tables, the Notes box above the title block, the frame and title block geometry |
 | `layout` | Rows of passives (`prow`), titled groups (`Group`), the left-to-right flow of groups (`Flow`), sheet symbols in reading order on a parent (`layout_rows`, `layout_column`, `check_reading`, `draw_root`) |
-| `sx` | The S-expression reader (core/kicad/sexpr.py) and writer (core/kicad/sexpr_write.py: `q`, `n`), loaded from their files |
+| `sx` | The S-expression reader (core/kicad/sexpr.py) and writer (core/kicad/sexpr_write.py: `q`, `n`), and `balanced` from core/kicad/sexpr_span.py, loaded from their files |
 
 ## Tests
 
