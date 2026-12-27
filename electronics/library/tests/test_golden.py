@@ -94,6 +94,25 @@ class Golden(unittest.TestCase):
             self.assertIn("outside the library root", r.stderr)
             self.assertFalse(os.path.exists(os.path.join(d, "escaped.kicad_sym")))
 
+    def test_manifest_product_content(self):
+        with tempfile.TemporaryDirectory() as d:
+            manifest = os.path.join(d, "manifest.toml")
+            with open(manifest, "w", encoding="utf-8") as fh:
+                fh.write('[[part]]\nmpn = "TPS3808G01DBVR"\nnote = "supervisor, SOT-23-6"\n')
+            r = run("kigen", "--data", DATA, "--out", EXPECTED, "--check", "--manifest", manifest)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            with open(manifest, "a", encoding="utf-8") as fh:
+                fh.write('note2 = "the T1 uses it as the reset supervisor"\n')
+            r = run("kigen", "--data", DATA, "--out", EXPECTED, "--check", "--manifest", manifest)
+            self.assertEqual(r.returncode, 1)
+            self.assertIn(manifest + ":4: product content", r.stderr)
+            r = run("kigen", "--data", DATA, "--out", EXPECTED, "--check", "--manifest", os.path.join(d, "none.toml"))
+            self.assertEqual(r.returncode, 2)
+            self.assertIn("--manifest", r.stderr)
+            r = run("bga", "--data", DATA, "--out", EXPECTED, "--check", "--manifest", manifest)
+            self.assertEqual(r.returncode, 2)
+            self.assertIn("--manifest is a kigen option", r.stderr)
+
     def test_unknown_command(self):
         r = run("render")
         self.assertEqual(r.returncode, 2)

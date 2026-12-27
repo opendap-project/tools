@@ -218,10 +218,7 @@ SECOND_SOURCES_EXPECTED = {"70-9258-001-120-006", "LBES5PL2EL-923", "NSC5083D-22
                            "TPS6286910CRQYR", "MT53E1G32D2FW-046 IT:C"}
 
 
-# Product content the library data must not carry: BOM lines and versions, product ADRs, the
-# T1's use of a part, a BOM's chosen alternative, a read of a board's files.
-PRODUCT_CONTENT = re.compile(r"\bBOM v\d|\bBOM line|\bboard ADR\b|\bthe T1\b|\bOpenDAP T1\b|\bT1 (board|main board|pinout)"
-                             r"|^second_source\s*=|\bboard_pinout\b")
+from productcontent import PRODUCT_CONTENT  # noqa: E402,F401  the product-content pattern (kigen --manifest)
 
 
 def part_record_errors(pt):

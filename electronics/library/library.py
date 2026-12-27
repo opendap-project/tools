@@ -17,12 +17,14 @@ GENERATORS = ("kigen", "bga", "generic", "fpctail")
 FREECADCMD = "/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd"
 
 USAGE = """usage: odw library <kigen|bga|generic|fpctail> --data DIR --out DIR [--check] [FILE.toml ...]
+       odw library kigen --data DIR --out DIR [--check] --manifest FILE
        odw library test --data DIR --out DIR [SUITE ...]
        odw library models --out DIR
 
 kigen, bga, generic and fpctail write their part of the library under --out from the data under --data; --check
 writes nothing and exits 1 naming each file that is not what the data gives. FILE.toml limits kigen, bga or
-fpctail to those parts. test runs the generator test suites (test_library, test_symbols, test_footprints,
+fpctail to those parts. --manifest FILE (kigen) first checks that file for product content (BOM lines, product
+ADRs, the T1's use of a part) and exits 1 naming each line. test runs the generator test suites (test_library, test_symbols, test_footprints,
 test_bga, test_lands, test_symlib, test_fpctail, test_craftlimits; KiCad 10 for the load and plot checks) on that
 data and library. models builds the STEP models from generator/models/ and generator/bga/ under --out with FreeCAD
 ($FREECADCMD, default """ + FREECADCMD + """).
@@ -50,7 +52,7 @@ def _take(args, flag):
         return None
     i = args.index(flag)
     if i + 1 >= len(args) or args[i + 1].startswith("--"):
-        raise ValueError(f"{flag} needs a folder")
+        raise ValueError(f"{flag} needs a value")
     value = args[i + 1]
     del args[i:i + 2]
     return value
@@ -70,6 +72,18 @@ def _folders(args, need_data=True):
 
 def _generate(name, args):
     data, out = _folders(args)
+    manifest = _take(args, "--manifest")
+    if manifest is not None:
+        if name != "kigen":
+            raise ValueError("--manifest is a kigen option")
+        if not os.path.isfile(manifest):
+            raise ValueError(f"--manifest {manifest}: no such file")
+        import productcontent
+        found = productcontent.findings(manifest)
+        for line in found:
+            print(f"odw library: {line}", file=sys.stderr)
+        if found:
+            return 1
     import libconfig
     libconfig.configure(data, out)
     sys.path.insert(0, HERE)
