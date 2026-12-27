@@ -164,48 +164,11 @@ def seg_seg(a, b, c, d):
     return min(seg_point(a, c, d), seg_point(b, c, d), seg_point(c, a, b), seg_point(d, a, b))
 
 
-# ---------------------------------------------------------------- datasheet pin tables
+# ---------------------------------------------------------------- datasheet pin tables and part records (datacheck.py)
 
-PIN_TABLE_KEYS = {"datasheet_rev", "cite", "pins"}
-
-
-def pin_table_path(part):
-    """generator/parts/<key>/pins/<part>.toml, next to the part's own data file."""
-    d, f = os.path.split(part["_path"])
-    return os.path.join(d, "pins", f)
-
-
-def pin_table_errors(data, part):
-    """Schema of a pin table file: datasheet_rev (the part's), cite (a page, table or drawing
-    sheet), and [pins] mapping each pin number to its name, both non-empty strings."""
-    errs = []
-    if set(data) != PIN_TABLE_KEYS:
-        errs.append("keys %s, expected %s" % (sorted(data), sorted(PIN_TABLE_KEYS)))
-    if data.get("datasheet_rev") != part["part"].get("datasheet_rev"):
-        errs.append("datasheet_rev differs from the part's")
-    cite = data.get("cite")
-    if not isinstance(cite, str) or not re.search(r"\bpp?\. \d|\bsheet \d|SCHEMATIC", cite):
-        errs.append("cite names no page, table or drawing sheet: %r" % cite)
-    pins = data.get("pins")
-    if not isinstance(pins, dict) or not pins:
-        errs.append("no [pins]")
-    else:
-        for n, name in pins.items():
-            if not (n.strip() and isinstance(name, str) and name.strip()):
-                errs.append("pin %r: empty number or name" % n)
-    return errs
-
-
-def load_pin_table(part):
-    path = pin_table_path(part)
-    if not os.path.exists(path):
-        return None, path
-    with open(path, "rb") as fh:
-        return tomllib.load(fh), path
-
-
-def norm(s):
-    return re.sub(r"\s+", "", s.replace("~{", "").replace("}", "").replace("−", "-")).upper()
+from datacheck import (  # noqa: E402,F401  the engine's data checks, run by kigen --check (HL-138)
+    PIN_TABLE_KEYS, load_pin_table, norm, part_record_errors, pin_table_errors, pin_table_path,
+)
 
 
 # ---------------------------------------------------------------- lifecycle and second sources (PLIB-003)
@@ -219,33 +182,6 @@ SECOND_SOURCES_EXPECTED = {"70-9258-001-120-006", "LBES5PL2EL-923", "NSC5083D-22
 
 
 from productcontent import PRODUCT_CONTENT  # noqa: E402,F401  the product-content pattern (kigen --manifest)
-
-
-def part_record_errors(pt):
-    """Schema of [part] lifecycle = {status, source, read, note?} (source and read may be left out
-    only with status "Not stated") and second_sources = [{part, note?}, ...] ([] = none found)."""
-    errs = []
-    lc = pt.get("lifecycle")
-    if lc is not None:
-        if not isinstance(lc, dict) or not set(lc) <= {"status", "source", "read", "note"}:
-            errs.append("lifecycle: keys status, source, read, note")
-        else:
-            if not str(lc.get("status", "")).strip():
-                errs.append("lifecycle: no status")
-            if lc.get("status") != "Not stated":
-                if not str(lc.get("source", "")).strip():
-                    errs.append("lifecycle: no source")
-                if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(lc.get("read", ""))):
-                    errs.append("lifecycle: read is not a YYYY-MM-DD date")
-    ss = pt.get("second_sources")
-    if ss is not None:
-        if not isinstance(ss, list):
-            errs.append("second_sources: a list")
-        else:
-            for e in ss:
-                if not isinstance(e, dict) or not set(e) <= {"part", "note"} or not str(e.get("part", "")).strip():
-                    errs.append("second_sources: entries are {part, note?}: %r" % (e,))
-    return errs
 
 
 def all_part_records():

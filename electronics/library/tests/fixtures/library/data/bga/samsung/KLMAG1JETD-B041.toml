@@ -1,5 +1,5 @@
-# KLMAG1JETD-B041 eMMC 5.1, 16 GB, 153FBGA 11.5 x 13 x 0.8 mm. Read by generator/bga.py; checked
-# by generator/test_bga.py. DS = Samsung KLMxGxJETD-B041 eMMC datasheet, Rev. 1.0, Nov. 2016,
+# KLMAG1JETD-B041 eMMC 5.1, 16 GB, 153FBGA 11.5 x 13 x 0.8 mm. Read by odw library bga; checked
+# by test_bga (odw library test). DS = Samsung KLMxGxJETD-B041 eMMC datasheet, Rev. 1.0, Nov. 2016,
 # 26 pages (parts/manifest.toml, sha256 f9d8f6f8...306ab06d250673ace45067d52d9058ca;
 # distributor copy from LCSC, not redistributable, fetched into the local cache; LCSC's copy
 # for this part, sha256 015be236...7eb784bd0, has the same 26 pages and text). The same datasheet

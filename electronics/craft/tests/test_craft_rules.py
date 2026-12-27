@@ -33,8 +33,8 @@ SCRIPTS = {"pcb-craft-check": os.path.join(ROOT, "pcb", "craft", "pcb-craft-chec
            "sch-craft-check": os.path.join(ROOT, "schematic", "craft", "sch-craft-check.py")}
 SPEC = os.path.join(HERE, "fixtures", "craft-rules", "pcb-craft-standard.md")
 TOOL = os.path.join(ROOT, "bin", "odw-craft")
-# sha256 of kicad/docs/specs/pcb-craft-standard.md at libs 62cacd4 (after v0.3.16: odw replaces odapkit, HL-119)
-SPEC_SHA256 = "739f0d9d8b0880a37b418e86696717a73ec65ed85eaf6c555f560d1aedda8985"
+# sha256 of kicad/docs/specs/pcb-craft-standard.md at libs d8c9e4d, unmarked (the library tests named as odw library test, HL-19)
+SPEC_SHA256 = "86a5b84f0630d64ca958a00621c36e19a36f4fc639b1a826b1e79c16b8944a2f"
 
 sys.path.insert(0, os.path.join(ROOT, "craft"))
 sys.path.insert(0, os.path.join(ROOT, "pcb", "craft"))

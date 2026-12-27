@@ -94,6 +94,46 @@ class Golden(unittest.TestCase):
             self.assertIn("outside the library root", r.stderr)
             self.assertFalse(os.path.exists(os.path.join(d, "escaped.kicad_sym")))
 
+    def _broken(self, d, rel, old, new):
+        """A copy of the fixture data under d with `old` replaced by `new` in data/rel (or rel written when old is
+        None); returns the data folder."""
+        data = os.path.join(d, "data")
+        shutil.copytree(DATA, data)
+        path = os.path.join(data, rel)
+        if old is None:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(new)
+            return data
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        self.assertIn(old, text)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text.replace(old, new, 1))
+        return data
+
+    def test_check_runs_the_data_checks(self):
+        """kigen --check refuses data the library tests would refuse, without KiCad (HL-138)."""
+        pins = "parts/texas-instruments/pins/TPS3808G01DBVR.toml"
+        cases = {
+            "pin table cite": (pins, "cite = ", 'cite = "Table 2" #', "cite names no page"),
+            "pin table name": (pins, None, None, None),
+            "orphan pin table": ("parts/texas-instruments/pins/NOPART.toml", None,
+                                 'datasheet_rev = "x"\ncite = "p. 1"\n[pins]\n"1" = "A"\n', "pin table without a part"),
+            "part record": ("parts/same-sky/SJ2-35954D-SMT-TR.toml", 'second_sources = [{ part = "SJ2-35894D-SMT-TR" }]',
+                            'second_sources = "SJ2-35894D-SMT-TR"', "second_sources: a list"),
+            "land": ("lands/abracon/L_Abracon_AOTA-B201610.toml", "polarised = true\n", "", "polarised must be true or false"),
+        }
+        with open(os.path.join(DATA, pins), encoding="utf-8") as fh:
+            first = next(line for line in fh.read().splitlines() if line.startswith('"'))
+        cases["pin table name"] = (pins, first, first.split(" = ")[0] + ' = "WRONG"', "pin " + first.split(" = ")[0].strip('"'))
+        for name, (rel, old, new, expect) in cases.items():
+            with self.subTest(case=name), tempfile.TemporaryDirectory() as d:
+                data = self._broken(d, rel, old, new)
+                r = run("kigen", "--data", data, "--out", EXPECTED, "--check")
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn(expect, r.stdout + r.stderr)
+
     def test_manifest_product_content(self):
         with tempfile.TemporaryDirectory() as d:
             manifest = os.path.join(d, "manifest.toml")

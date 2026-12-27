@@ -39,6 +39,7 @@ import sys
 import tempfile
 import tomllib
 
+import datacheck
 import libconfig
 import custom_pads  # noqa: F401  kigen.custom_pads: test_library's pad fixtures
 import lands
@@ -147,6 +148,9 @@ def main(argv):
         for w in build(out, parts):
             print(os.path.relpath(w, out))
         return 0
+    found = datacheck.findings(parts, libconfig.data(), everything=not args)
+    for f in found:
+        print("data: " + f)
     tmp = tempfile.mkdtemp()
     try:
         bad = []
@@ -157,7 +161,7 @@ def main(argv):
                 bad.append(rel)
         for b in bad:
             print("out of date: " + b)
-        return 1 if bad else 0
+        return 1 if bad or found else 0
     finally:
         shutil.rmtree(tmp)
 
