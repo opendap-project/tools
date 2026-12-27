@@ -165,8 +165,8 @@ GOOD_LIMITS = ('"CRAFT-02" = { text_set_mm = [[0.8, 0.15], [1.0, 0.15], [1.6, 0.
 
 
 class Limits(unittest.TestCase):
-    """A consumer's copy of CRAFT limits (opendap.craft-limits/v1) against the rules data: the libs generator's data
-    file, checked by the craft-limits-current shared hook at the pinned tools release."""
+    """A consumer's copy of CRAFT limits (opendap.craft-limits/v1) against the rules data: `odw craft rules limits`,
+    run by hand (the library generators read rules.toml itself since HL-137)."""
 
     def setUp(self):
         self.rules = craftrules.load()

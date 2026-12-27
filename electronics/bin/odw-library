@@ -7,7 +7,7 @@
 #
 # The engine is library/library.py in this folder, the script the kigen-current, bga-current, generic-current and
 # fpctail-current pre-commit hooks run, so the tool and the hooks never disagree. The generators read only --data
-# (parts/, bga/, lands/, tails/, envelopes.toml, craft-limits.toml) and --out (the library root); see its help.
+# (parts/, bga/, lands/, tails/, envelopes.toml) and --out (the library root); see its help.
 #
 # Examples:
 #   odw library kigen --data kicad/generator --out kicad --check

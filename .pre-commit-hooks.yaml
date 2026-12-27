@@ -76,13 +76,6 @@
   language: script
   pass_filenames: false
   always_run: true
-- id: craft-limits-current
-  name: CRAFT limits copied from the pinned rules (odw craft rules limits)
-  description: Every CRAFT limit in the data file given in args (opendap.craft-limits/v1) equals the limit in that rule's row of this release's electronics/craft/rules.toml; fails naming the CRAFT id and limit that differ.
-  entry: electronics/bin/odw-craft rules limits
-  language: script
-  pass_filenames: false
-  always_run: true
 - id: kigen-current
   name: KiCad library kigen outputs current (odw library kigen --check)
   description: The library files odw library kigen writes from the parts, lands and envelopes (symbols, footprints, generator/models/) equal the committed ones; the data folder and library root come in args (--data DIR --out DIR), nothing else is read.
