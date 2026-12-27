@@ -1,10 +1,12 @@
 """Build a DRC test board for a kicad/ rule set.
 
-Shared by every `design-rules/<set>/test/make_test_board.py`. It reads the
-rule set's `.kicad_dru`, takes each rule's value from it, and places one
-object just past the limit (FAIL column) and one just inside it (PASS column)
-per rule. `check_drc.py` then runs KiCad's DRC and compares the result with
-the `.expected.json` written here.
+Used by `odw dru board` (boardbuild.py, from a rule set's test/testboard.toml) and by
+product rule tests that subclass TestBoard. It reads the rule set's `.kicad_dru`,
+takes each rule's value from it, and places one object just past the limit (FAIL
+column) and one just inside it (PASS column) per rule. drctest.py then runs
+KiCad's DRC and compares the result with the `.expected.json` written here.
+The drawing helpers (net, pad, track, via, ...) and the fixture rows
+(testrows.py) are public API; tests/test_testboard_surface.py pins them.
 
 Runs under the Python bundled with KiCad (it needs the `pcbnew` module).
 Keep it compatible with Python 3.9, the version KiCad 10 ships on macOS.
@@ -25,11 +27,11 @@ except ImportError:  # pragma: no cover
         "  /Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/"
         "Versions/Current/bin/python3 make_test_board.py")
 
-# Margin between a rule's limit and the test objects on either side of it.
-DELTA = 0.01  # mm
+# DELTA: the margin (mm) between a rule's limit and the test objects on either side of it.
+from testrows import DELTA, FixtureRows  # noqa: E402,F401  the fixture rows; DELTA stays importable from here
 
 # Layout (mm). Labels on the left, failing objects in the middle, passing
-# objects on the right. check_drc.py rejects any violation right of PASS_EDGE.
+# objects on the right. drctest.py rejects any violation right of PASS_EDGE.
 LABEL_X = 2.0
 FAIL_X = 40.0
 PASS_X = 54.0
@@ -117,7 +119,7 @@ def read_rules(path: str) -> dict:
 
 # --- Board builder -------------------------------------------------------
 
-class TestBoard:
+class TestBoard(FixtureRows):
     """A board with one row per rule: label, failing object, passing object."""
 
     def __init__(self, name: str, dru_path: str, copper_layers: int,
@@ -139,22 +141,25 @@ class TestBoard:
         self._refs = 0
         self._cutouts = []
         self._net_classes = []
-        self._label(FAIL_X, TOP - 4.0, "FAIL", 1.0)
-        self._label(PASS_X, TOP - 4.0, "PASS", 1.0)
+        self.label(FAIL_X, TOP - 4.0, "FAIL", 1.0)
+        self.label(PASS_X, TOP - 4.0, "PASS", 1.0)
 
     # helpers -------------------------------------------------------------
     def rule(self, name: str) -> Rule:
+        """The rule of that name in the rules file (KeyError when it is not there)."""
         if name not in self.rules:
             raise KeyError(f"rule '{name}' is not in the rule set")
         return self.rules[name]
 
-    def _net(self, prefix="N"):
+    def net(self, prefix="N"):
+        """A new net, named prefix plus a running number."""
         self._nets += 1
         net = pcbnew.NETINFO_ITEM(self.board, f"{prefix}{self._nets}")
         self.board.Add(net)
         return net
 
-    def _label(self, x, y, text, size=0.6):
+    def label(self, x, y, text, size=0.6):
+        """A left-aligned comment-layer note at (x, y) mm, which DRC ignores."""
         t = pcbnew.PCB_TEXT(self.board)
         t.SetText(text)
         t.SetLayer(pcbnew.Cmts_User)
@@ -164,7 +169,8 @@ class TestBoard:
         t.SetPosition(pt(x, y))
         self.board.Add(t)
 
-    def _footprint(self, x, y, attr):
+    def footprint(self, x, y, attr):
+        """An empty board-only footprint at (x, y) mm with attributes attr (pcbnew.FP_SMD, FP_THROUGH_HOLE)."""
         self._refs += 1
         fp = pcbnew.FOOTPRINT(self.board)
         fp.SetReference(f"T{self._refs}")
@@ -176,8 +182,10 @@ class TestBoard:
         self.board.Add(fp)
         return fp
 
-    def _pad(self, fp, x, y, size, kind="smd", drill=0.0, bga=False, net=None,
+    def pad(self, fp, x, y, size, kind="smd", drill=0.0, bga=False, net=None,
              shape=None):
+        """A pad of footprint fp at (x, y) mm: size a number or (w, h), kind "smd", "pth" or "npth" (with
+        drill), bga marks it a BGA pad (round), net its net, shape a pcbnew pad shape for an SMD pad."""
         pad = pcbnew.PAD(fp)
         pad.SetNumber("1")
         pad.SetPosition(pt(x, y))
@@ -204,17 +212,20 @@ class TestBoard:
         fp.Add(pad)
         return pad
 
-    def _track(self, x1, y1, x2, y2, width, layer, net=None):
+    def track(self, x1, y1, x2, y2, width, layer, net=None):
+        """A track segment in mm on layer, on net or on a new one."""
         t = pcbnew.PCB_TRACK(self.board)
         t.SetStart(pt(x1, y1))
         t.SetEnd(pt(x2, y2))
         t.SetWidth(mm(width))
         t.SetLayer(layer)
-        t.SetNet(net if net is not None else self._net())
+        t.SetNet(net if net is not None else self.net())
         self.board.Add(t)
         return t
 
-    def _via(self, x, y, drill, diameter, vtype=None, layers=None, net=None):
+    def via(self, x, y, drill, diameter, vtype=None, layers=None, net=None):
+        """A via at (x, y) mm: vtype a pcbnew via type (through by default), layers its layer pair, on net or on
+        a new one."""
         v = pcbnew.PCB_VIA(self.board)
         v.SetViaType(vtype if vtype is not None else pcbnew.VIATYPE_THROUGH)
         v.SetPosition(pt(x, y))
@@ -222,12 +233,13 @@ class TestBoard:
         v.SetWidth(mm(diameter))
         if layers:
             v.SetLayerPair(*layers)
-        v.SetNet(net if net is not None else self._net())
+        v.SetNet(net if net is not None else self.net())
         self.board.Add(v)
         return v
 
-    def _text(self, x, y, layer, height, thickness, text="Ab", width=None,
+    def text(self, x, y, layer, height, thickness, text="Ab", width=None,
               angle=0.0, italic=False, mirrored=False):
+        """A text at (x, y) mm on layer, height and thickness in mm (width defaults to the height)."""
         t = pcbnew.PCB_TEXT(self.board)
         t.SetText(text)
         t.SetLayer(layer)
@@ -241,7 +253,8 @@ class TestBoard:
         self.board.Add(t)
         return t
 
-    def _silk_line(self, x1, y1, x2, y2, width, layer=None):
+    def silk_line(self, x1, y1, x2, y2, width, layer=None):
+        """A graphic segment in mm on layer (F.SilkS by default)."""
         s = pcbnew.PCB_SHAPE(self.board)
         s.SetShape(pcbnew.SHAPE_T_SEGMENT)
         s.SetStart(pt(x1, y1))
@@ -251,7 +264,7 @@ class TestBoard:
         self.board.Add(s)
         return s
 
-    def _rule_area(self, name, x1, y1, x2, y2):
+    def rule_area(self, name, x1, y1, x2, y2):
         """A keepout-free rule area, used only to scope rules by its name."""
         z = pcbnew.ZONE(self.board)
         z.SetIsRuleArea(True)
@@ -269,7 +282,7 @@ class TestBoard:
 
     def _row(self, label, builder, expect_rule=None, expect_check=None, count=1):
         y = TOP + self.row * ROW_H
-        self._label(LABEL_X, y, label)
+        self.label(LABEL_X, y, label)
         builder(FAIL_X, y, True)
         builder(PASS_X, y, False)
         if expect_rule:
@@ -283,153 +296,20 @@ class TestBoard:
         object. count is how many violations the failing object raises."""
         self._row(label, builder, expect_rule, expect_check, count)
 
-    @staticmethod
-    def _v(limit, fail, kind="min"):
-        """A value just past the limit (fail) or just inside it (pass)."""
-        if kind == "min":
-            return limit - DELTA if fail else limit + DELTA
-        return limit + DELTA if fail else limit - DELTA
-
-    # fixtures ------------------------------------------------------------
-    # Each takes the rule name and draws a failing and a passing object
-    # sized from the rule's own value, so the board follows the rules file.
-
-    def track_width(self, name, layer):
-        w = self.rule(name).value("track_width")
-
-        def build(x, y, fail):
-            self._track(x, y, x + 3, y, self._v(w, fail), layer)
-        self._row(name, build, name)
-
-    def track_clearance(self, name, layer, width):
-        gap = self.rule(name).value("clearance")
-
-        def build(x, y, fail):
-            g = self._v(gap, fail)
-            self._track(x, y, x + 3, y, width, layer)
-            self._track(x, y + width + g, x + 3, y + width + g, width, layer)
-        self._row(name, build, name)
-
-    def bga_pad_to_track(self, name, pad, width):
-        gap = self.rule(name).value("clearance")
-
-        def build(x, y, fail):
-            fp = self._footprint(x, y, pcbnew.FP_SMD)
-            self._pad(fp, x, y, pad, bga=True, net=self._net())
-            ty = y + pad / 2 + self._v(gap, fail) + width / 2
-            self._track(x - 1, ty, x + 2, ty, width, pcbnew.F_Cu)
-        self._row(name, build, name)
-
-    def bga_pad_size(self, name, limit):
-        def build(x, y, fail):
-            fp = self._footprint(x, y, pcbnew.FP_SMD)
-            self._pad(fp, x, y, self._v(limit, fail), bga=True, net=self._net())
-        self._row(name, build, name)
-
-    def pad_size_pth(self, name, limit, drill):
-        def build(x, y, fail):
-            fp = self._footprint(x, y, pcbnew.FP_THROUGH_HOLE)
-            self._pad(fp, x, y, self._v(limit, fail), kind="pth", drill=drill,
-                      net=self._net())
-        self._row(name, build, name)
-
-    def via_drill(self, name, ring, vtype=None, layers=None):
-        drill = self.rule(name).value("hole_size")
-
-        def build(x, y, fail):
-            d = self._v(drill, fail)
-            self._via(x, y, d, d + 2 * ring, vtype, layers)
-        self._row(name, build, name)
-
-    def via_ring(self, name, drill, vtype=None, layers=None):
-        ring = self.rule(name).value("annular_width")
-
-        def build(x, y, fail):
-            self._via(x, y, drill, drill + 2 * self._v(ring, fail), vtype, layers)
-        self._row(name, build, name)
-
-    def via_diameter(self, name, drill):
-        dia = self.rule(name).value("via_diameter")
-
-        def build(x, y, fail):
-            self._via(x, y, drill, self._v(dia, fail))
-        self._row(name, build, name)
-
-    def via_hole_to_hole(self, name, drill, diameter):
-        h2h = self.rule(name).value("hole_to_hole")
-
-        def build(x, y, fail):
-            net = self._net()  # same net: overlapping copper is no short
-            self._via(x, y, drill, diameter, net=net)
-            self._via(x + drill + self._v(h2h, fail), y, drill, diameter, net=net)
-        self._row(name, build, name)
-
-    def hole_to_copper(self, name, layer, hole, width):
-        gap = self.rule(name).value("hole_clearance")
-
-        def build(x, y, fail):
-            fp = self._footprint(x, y, pcbnew.FP_THROUGH_HOLE)
-            self._pad(fp, x, y, hole, kind="npth", drill=hole)
-            ty = y + hole / 2 + self._v(gap, fail) + width / 2
-            self._track(x - 1, ty, x + 2, ty, width, layer)
-        self._row(name, build, name)
-
-    def edge_clearance(self, name, width):
-        gap = self.rule(name).value("edge_clearance")
-
-        def build(x, y, fail):
-            # a 1 x 1 mm internal cutout, with a track below it
-            self._cutouts.append((x, y - 0.5, x + 1, y + 0.5))
-            ty = y + 0.5 + self._v(gap, fail) + width / 2
-            self._track(x - 1, ty, x + 2, ty, width, pcbnew.F_Cu)
-        self._row(name, build, name)
-
-    def silk_thickness(self, name, height):
-        limit = self.rule(name).value("text_thickness")
-
-        def build(x, y, fail):
-            self._text(x, y, pcbnew.F_SilkS, height, self._v(limit, fail))
-        self._row(name, build, name)
-
-    def silk_height(self, name, thickness):
-        limit = self.rule(name).value("text_height")
-
-        def build(x, y, fail):
-            self._text(x, y, pcbnew.F_SilkS, self._v(limit, fail), thickness)
-        self._row(name, build, name)
-
-    def disallowed_via(self, name, vtype, layers, drill, diameter):
-        def build(x, y, fail):
-            if fail:
-                self._via(x, y, drill, diameter, vtype, layers)
-            else:
-                self._via(x, y, drill, diameter)
-        self._row(name, build, name)
-
-    def mask_web(self, label, pad):
-        """Board Setup check, not a custom rule: solder mask minimum web."""
-        web, exp = self.mask_min_web, self.mask_expansion
-
-        def build(x, y, fail):
-            gap = self._v(web, fail) + 2 * exp  # copper gap for that web
-            for dx in (0.0, pad + gap):
-                fp = self._footprint(x + dx, y, pcbnew.FP_SMD)
-                self._pad(fp, x + dx, y, pad, net=self._net())
-        self._row(label, build, expect_check="solder_mask_bridge")
-
-    # output --------------------------------------------------------------
     def add_net_class(self, name, pattern):
         """A net class assigned by net-name pattern in the project file."""
         self._net_classes.append((name, pattern))
 
     def save(self, out_dir: str, ignore_checks=()):
+        """Write <name>.kicad_pcb, .kicad_pro and .expected.json into out_dir; ignore_checks are KiCad checks the
+        project ignores. Returns the board's path."""
         height = TOP + self.row * ROW_H + 2.0
         self._rect(0, 0, BOARD_W, height)
         for c in self._cutouts:
             self._rect(*c)
         pcb = os.path.join(out_dir, f"{self.name}.kicad_pcb")
         pcbnew.SaveBoard(pcb, self.board)
-        self._write_project(out_dir, ignore_checks)
+        self.write_project(out_dir, ignore_checks)
         expected = {
             "rules": self.expected_rules,
             "board_setup_checks": self.expected_checks,
@@ -450,7 +330,9 @@ class TestBoard:
         r.SetWidth(mm(0.05))
         self.board.Add(r)
 
-    def _write_project(self, out_dir, ignore_checks):
+    def write_project(self, out_dir, ignore_checks):
+        """Write <name>.kicad_pro beside the board: net classes, ignored checks and Board Setup values. A product
+        board overrides it to add its own settings."""
         # Board Setup minimums at zero, so only the custom rules decide.
         zero = {k: 0.0 for k in (
             "min_clearance", "min_connection", "min_copper_edge_clearance",
@@ -490,6 +372,54 @@ class TestBoard:
 
 # Checks that only concern how the test board is drawn (footprints made in
 # code, objects deliberately left unconnected), never a fab limit.
+
+    # Deprecated private names: t1 calls them until it moves to the public names (HL-20). Removed in a later tag.
+    def _net(self, *args, **kwargs):
+        """deprecated: TestBoard.net."""
+        return self.net(*args, **kwargs)
+
+    def _label(self, *args, **kwargs):
+        """deprecated: TestBoard.label."""
+        return self.label(*args, **kwargs)
+
+    def _footprint(self, *args, **kwargs):
+        """deprecated: TestBoard.footprint."""
+        return self.footprint(*args, **kwargs)
+
+    def _pad(self, *args, **kwargs):
+        """deprecated: TestBoard.pad."""
+        return self.pad(*args, **kwargs)
+
+    def _track(self, *args, **kwargs):
+        """deprecated: TestBoard.track."""
+        return self.track(*args, **kwargs)
+
+    def _via(self, *args, **kwargs):
+        """deprecated: TestBoard.via."""
+        return self.via(*args, **kwargs)
+
+    def _text(self, *args, **kwargs):
+        """deprecated: TestBoard.text."""
+        return self.text(*args, **kwargs)
+
+    def _silk_line(self, *args, **kwargs):
+        """deprecated: TestBoard.silk_line."""
+        return self.silk_line(*args, **kwargs)
+
+    def _rule_area(self, *args, **kwargs):
+        """deprecated: TestBoard.rule_area."""
+        return self.rule_area(*args, **kwargs)
+
+    @staticmethod
+    def _v(limit, fail, kind="min"):
+        """deprecated: TestBoard.v."""
+        return TestBoard.v(limit, fail, kind)
+
+    def _write_project(self, *args, **kwargs):
+        """deprecated: TestBoard.write_project."""
+        return self.write_project(*args, **kwargs)
+
+
 TEST_BOARD_IGNORED_CHECKS = (
     "lib_footprint_issues",
     "lib_footprint_mismatch",

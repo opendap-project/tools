@@ -38,7 +38,7 @@
   description: Every rule set's test/testboard.toml (opendap.dru-testboard/v1) is valid, names only rules of its rules file and gives every rule a row, and its committed expected.json is what the rows give; never runs KiCad (odw dru test does, by hand).
   entry: electronics/pcb/dru/boards.py board --check
   language: script
-  files: (^|/)design-rules/
+  files: ^kicad/design-rules/.*\.(kicad_dru|toml|json)$
   pass_filenames: false
 - id: outputs-current
   name: Visual outputs current (RFC 0021)

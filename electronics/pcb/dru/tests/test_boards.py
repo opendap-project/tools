@@ -97,6 +97,8 @@ class Data(unittest.TestCase):
             "unknown layer": (lambda t: t.replace('layer = "F.Cu"', 'layer = "F.Copper"', 1), "unknown layer 'F.Copper'"),
             "schema": (lambda t: t.replace("opendap.dru-testboard/v1", "opendap.other/v1"), "opendap.dru-testboard/v1"),
             "no board": (lambda t: t.replace("[[board]]", "[[boards]]"), "no [[board]]"),
+            "name not a file stem": (lambda t: t.replace('name = "demo-test"', 'name = "../demo-test"'),
+                                     "a board's name is a file stem"),
         }
         for name, (edit, message) in cases.items():
             with self.subTest(case=name), Copy(edit) as c:

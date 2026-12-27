@@ -179,6 +179,8 @@ def _board(b, data, path):
     where = f"{path} board {b.get('name')!r}"
     if not isinstance(b.get("name"), str) or not isinstance(b.get("copper_layers"), int):
         raise BoardError(f"{where}: a board needs name and copper_layers")
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", b["name"]):
+        raise BoardError(f"{where}: a board's name is a file stem (letters, digits, '.', '_', '-')")
     extra = set(b) - {"name", "prefix", "copper_layers", "mask_expansion", "mask_min_web", "net_classes"}
     if extra:
         raise BoardError(f"{where}: a board takes no {', '.join(sorted(extra))}")

@@ -21,7 +21,8 @@ def test_ids_entries_and_files():
     assert got["no-stray-files"] == ("workspace/hooks/no-stray-files.sh", r"\.(pdf|html?)$")
     assert got["kicad-dru-composed"][0] == "electronics/pcb/dru/compose.py check"
     # Rule-set test boards as data, without KiCad, only when a rule set changes (HL-20).
-    assert got["dru-testboards"] == ("electronics/pcb/dru/boards.py board --check", "(^|/)design-rules/")
+    assert got["dru-testboards"] == ("electronics/pcb/dru/boards.py board --check",
+                                     r"^kicad/design-rules/.*\.(kicad_dru|toml|json)$")
     # The craft standard's tables against this release's rules (HL-43); the library generators read the rules
     # themselves since HL-137, so no copy of the limits is checked.
     assert got["craft-rules-current"][0] == "electronics/bin/odw-craft rules render --check"

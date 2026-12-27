@@ -79,34 +79,34 @@ def draw(tb, shapes, x, y):
         if k is None:
             return None
         if k not in nets:
-            nets[k] = tb._net(s.get("net_prefix", "N"))
+            nets[k] = tb.net(s.get("net_prefix", "N"))
         return nets[k]
 
     for s in shapes:
         kind = s["shape"]
         if kind == "text":
             kw = {k: s[k] for k in ("text", "width", "angle", "italic", "mirrored") if k in s}
-            tb._text(x + s["at"][0], y + s["at"][1], LAYER[s["layer"]], s["height"], s["thickness"], **kw)
+            tb.text(x + s["at"][0], y + s["at"][1], LAYER[s["layer"]], s["height"], s["thickness"], **kw)
         elif kind == "line":
             layer = LAYER[s["layer"]] if "layer" in s else None
-            tb._silk_line(x + s["from"][0], y + s["from"][1], x + s["to"][0], y + s["to"][1], s["width"], layer)
+            tb.silk_line(x + s["from"][0], y + s["from"][1], x + s["to"][0], y + s["to"][1], s["width"], layer)
         elif kind == "track":
-            tb._track(x + s["from"][0], y + s["from"][1], x + s["to"][0], y + s["to"][1], s["width"],
+            tb.track(x + s["from"][0], y + s["from"][1], x + s["to"][0], y + s["to"][1], s["width"],
                       LAYER[s["layer"]], net(s))
         elif kind == "via":
             layers = tuple(LAYER[v] for v in s["layers"]) if "layers" in s else None
-            tb._via(x + s["at"][0], y + s["at"][1], s["drill"], s["diameter"], VTYPE.get(s.get("vtype")), layers,
+            tb.via(x + s["at"][0], y + s["at"][1], s["drill"], s["diameter"], VTYPE.get(s.get("vtype")), layers,
                     net(s))
         elif kind == "footprint":
-            fp = tb._footprint(x + s["at"][0], y + s["at"][1], ATTR[s["attr"]])
+            fp = tb.footprint(x + s["at"][0], y + s["at"][1], ATTR[s["attr"]])
             for p in s.get("pads", []):
-                tb._pad(fp, x + p["at"][0], y + p["at"][1], p["size"], kind=p.get("kind", "smd"),
+                tb.pad(fp, x + p["at"][0], y + p["at"][1], p["size"], kind=p.get("kind", "smd"),
                         drill=p.get("drill", 0.0), bga=p.get("bga", False), net=net(p))
             if "courtyard" in s:
                 (x1, y1), (x2, y2) = s["courtyard"]
                 courtyard(fp, x + x1, y + y1, x + x2, y + y2)
         elif kind == "rule_area":
-            tb._rule_area(s["name"], x + s["from"][0], y + s["from"][1], x + s["to"][0], y + s["to"][1])
+            tb.rule_area(s["name"], x + s["from"][0], y + s["from"][1], x + s["to"][0], y + s["to"][1])
 
 
 def build(spec):
