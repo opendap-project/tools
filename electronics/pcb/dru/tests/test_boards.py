@@ -106,6 +106,19 @@ class Data(unittest.TestCase):
                 self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
                 self.assertIn(message, r.stdout + r.stderr)
 
+    def test_check_walks_the_repository(self):
+        """With no file, every tracked */test/testboard.toml; none found is a failure, so a moved or renamed test/
+        folder cannot pass silently."""
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run(["git", "init", "-q", tmp], check=True)
+            r = subprocess.run([sys.executable, ENGINE, "board", "--check"], cwd=tmp, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("no testboard.toml found", r.stderr)
+            shutil.copytree(DEMO, os.path.join(tmp, "kicad", "design-rules", "demo"), symlinks=True)
+            subprocess.run(["git", "-C", tmp, "add", "."], check=True)
+            r = subprocess.run([sys.executable, ENGINE, "board", "--check"], cwd=tmp, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
     def test_usage(self):
         self.assertEqual(run("board").returncode, 2)
         self.assertEqual(run("frobnicate").returncode, 2)

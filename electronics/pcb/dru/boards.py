@@ -21,6 +21,7 @@ Usage:
     boards.py board --check [TESTBOARD.toml...]   the data, without KiCad: schema, every rule name in the rules file
                                                   and every rule with a row, expected.json as the rows give it; with
                                                   no file, every tracked */test/testboard.toml in the git repository
+                                                  (none found fails)
     boards.py board TESTBOARD.toml...             write the boards (KiCad's Python: $KICAD_PYTHON, else KiCad.app's)
     boards.py test TESTBOARD.toml...              regenerate each board in a temporary folder, compare it byte for
                                                   byte with the committed files, and run its DRC check (drctest.py:
@@ -299,7 +300,14 @@ def cmd_board(args):
     if not paths and not check:
         return usage()
     bad = []
-    for path in paths or tracked():
+    if not paths:
+        paths = tracked()
+        if not paths:
+            print("odw dru: error data.missing: no testboard.toml found (no tracked */test/testboard.toml in this "
+                  "repository)\n  fix: name the files, or check where the rule sets' test/ folders went",
+                  file=sys.stderr)
+            return 1
+    for path in paths:
         try:
             boards = load(path)
             found = [f for b in boards for f in findings(b, written=not check)]
