@@ -1,0 +1,69 @@
+# Flex tail mating the Hirose FH12-6S-0.5SH(55) (bottom contact): 6 fingers at 0.5 mm pitch.
+# Source: FH12 cat. = Hirose FH12 Series catalog, Jan. 1, 2021 stamp (the copy cached for FH12-20S-0.5SH, libs parts
+#   manifest), p. 10 "Recommended FPC/FFC dimensions", 0.5 mm pitch bottom contact type (figure and table, n = 6:
+#   A 2.5, B 3.5); p. 2 (FPC t = 0.3 +/- 0.05, gold plated). Read from a 450 dpi render.
+# Geometry, tip at y = 0, the tail running toward +y:
+#   Outline width B = 3.5 +/- 0.07; no corner radius given (square drawn).
+#   Fingers 0.35 +/- 0.03 wide (FPC) at 0.5 +/- 0.05, span A = 2.5 +/- 0.05, 0.5 +/- 0.1 from each side to the
+#     outer finger centre; exposed length 3.5 min (coverlay edge drawn at 3.5).
+#   Stiffener on the back, 4.5 min from the tip (drawn at 4.5); thickness 0.188 (7.5 mil) min (p. 10 note).
+#   Hirose draws the fingers to the tip. They start 0.2 mm back from it here, the gold-finger-to-outline figure the
+#     second flex fab publishes (libs design-rules/jlcpcb-capabilities.md); the prototype fab's figure is an
+#     ask-the-fab item. They run to 4.0, 0.5 under the coverlay.
+# UNVERIFIED: the 0.2 pull-back against Hirose's contact point; contact numbering (contact 1 at -x, as on the
+#   connector footprint, seen from the contact face) until Hirose's drawing is read.
+
+[tail]
+name = "FPC-Tail_Hirose_FH12-6S_P0.5mm"
+mates = "FH12-6S-0.5SH(55)"
+description = "Flex tail for the Hirose FH12-6S-0.5SH (bottom contact): 6 fingers, 0.5 mm pitch, PI stiffener on the back (FH12 catalog p. 10)"
+tags = "FPC tail fingers Hirose FH12 0.5mm 6 flex"
+datasheet = "https://www.hirose.com/en/product/series/FH12"
+width = 3.5
+corner_radius = 0.0
+length = 5.0
+coverlay_edge = 3.5
+back_copper_keepout = 0.0
+thickness = { value = 0.3, tolerance = 0.05, cite = "FH12 cat. p. 2, p. 10" }
+stiffener = { material = "PI", side = "B", length = 4.5, cite = "FH12 cat. p. 10: 4.5 min from the tip; 0.188 (7.5 mil) min thick" }
+
+[[tail.rows]]
+first = 1
+count = 6
+step = 1
+start = [-1.25, 2.1]
+pitch = 0.5
+size = [0.35, 3.8]
+cite = "FH12 cat. p. 10: 0.35 +/- 0.03 wide (FPC) at 0.5 +/- 0.05, A = 2.5; 0.2 to 4.0 from the tip (see header)"
+
+[[checks]]
+kind = "pitch"
+a = "1"
+b = "2"
+value = 0.5
+cite = "FH12 cat. p. 10: 0.5 +/- 0.05"
+
+[[checks]]
+kind = "dx"
+a = "1"
+b = "6"
+value = 2.5
+cite = "FH12 cat. p. 10 table: A = 2.5 for 6 contacts"
+
+[[checks]]
+kind = "edge"
+a = "1"
+to = "centre"
+value = 0.5
+cite = "FH12 cat. p. 10: 0.5 +/- 0.1, outer finger centre to the side"
+
+[[checks]]
+kind = "pad_size"
+a = "1"
+value = [0.35, 3.8]
+cite = "FH12 cat. p. 10: 0.35 +/- 0.03 (FPC); 0.2 to 4.0 from the tip"
+
+[[checks]]
+kind = "pad_count"
+value = 6
+cite = "FH12 cat. p. 10: 6 contacts"

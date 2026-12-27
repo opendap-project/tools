@@ -39,3 +39,11 @@ path = ["schematic/craft/tests/fixtures/good/**", "schematic/craft/tests/fixture
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 The OpenDAP Project"
 SPDX-License-Identifier = "CERN-OHL-W-2.0"
+
+# Library generator fixture: part, land, tail and BGA data copied from libs' kicad/generator (CERN-OHL-W-2.0),
+# and the library odw library writes from it.
+[[annotations]]
+path = "library/tests/fixtures/library/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "CERN-OHL-W-2.0"

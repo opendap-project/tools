@@ -1,0 +1,28 @@
+#!/bin/sh
+# Generate a KiCad library's symbols, footprints and 3D model data from its data files, or check them.
+#
+# Usage: odw library <kigen|bga|generic|fpctail> --data DIR --out DIR [--check] [FILE.toml ...]
+#        odw library test --data DIR --out DIR [SUITE ...]
+#        odw library models --out DIR
+#
+# The engine is library/library.py in this folder, the script the kigen-current, bga-current, generic-current and
+# fpctail-current pre-commit hooks run, so the tool and the hooks never disagree. The generators read only --data
+# (parts/, bga/, lands/, tails/, envelopes.toml, craft-limits.toml) and --out (the library root); see its help.
+#
+# Examples:
+#   odw library kigen --data kicad/generator --out kicad --check
+#   odw library test --data kicad/generator --out kicad
+#
+# Exit status: 0 written or current, 1 stale or invalid data, 2 usage error.
+set -eu
+self="$(readlink -f "$0" 2>/dev/null || echo "$0")"
+here="$(cd "$(dirname "$self")/.." && pwd)"
+CLI_TOOL="odw library"
+. "$here/lib/cli.sh"
+case "${1:-}" in
+  -h|--help|help) cli_header "$self" 16; exit 0 ;;
+  "") cli_header "$self" 16; exit 2 ;;
+esac
+command -v python3 >/dev/null 2>&1 || cli_fail "tool.missing" "python3 not found" \
+  "the library generators run with Python 3.11 or later" "\"\${ODAP_TOOLS_DIR:-<tools>}/env/setup.sh\""
+exec "${ODAP_PYTHON:-python3}" "$here/library/library.py" "$@"

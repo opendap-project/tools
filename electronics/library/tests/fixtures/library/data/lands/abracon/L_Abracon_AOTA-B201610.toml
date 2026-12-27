@@ -1,0 +1,48 @@
+# L_Abracon_AOTA-B201610: Abracon AOTA-B201610 molded power inductor, 2.0 x 1.6 mm, polarity dot at pad 1; land per Rev A p. 4
+# Sources: Abracon AOTA-B201610 data sheet Rev A p. 4 (Recommended Land Pattern), p. 1 (dimensions)
+
+[land]
+datasheet = "https://abracon.com/Magnetics/power/AOTA-B201610.pdf"
+polarised = true
+notes = ["Two pads 1.0 x 1.6 mm, 1.0 mm apart, 3.0 mm overall (p. 4); body 2.0 x 1.6 x 1.0 mm (p. 1).", "Polarised: pad 1 is the polarity-dot terminal, marked by the pin-1 triangle (CRAFT-13)."]
+
+[footprint]
+name = "L_Abracon_AOTA-B201610"
+description = "Abracon AOTA-B201610 molded power inductor, 2.0 x 1.6 mm, polarity dot at pad 1; land per Rev A p. 4"
+tags = "inductor Abracon AOTA"
+attr = "smd"
+courtyard_class = "default"
+land_pattern = "manufacturer"
+land_pattern_cite = "Abracon AOTA-B201610 data sheet Rev A p. 4 (Recommended Land Pattern), p. 1 (dimensions)"
+body = { x = 2.0, y = 1.6, z = 1.0, standoff = 0.0, cite = "Abracon AOTA-B201610 data sheet Rev A p. 4 (Recommended Land Pattern), p. 1 (dimensions)" }
+envelope = "L_Abracon_AOTA-B201610"
+
+[[footprint.pads]]
+number = "1"
+at = [-1.0, 0.0]
+size = [1.0, 1.6]
+shape = "rect"
+type = "smd"
+
+[[footprint.pads]]
+number = "2"
+at = [1.0, 0.0]
+size = [1.0, 1.6]
+shape = "rect"
+type = "smd"
+
+[[checks]]
+kind = "pad_count"
+value = 2
+
+[[checks]]
+kind = "dx"
+a = "1"
+b = "2"
+value = 2.0
+# 1.0 mm gap + 1.0 mm pad = 2.0 mm between pad centres
+
+[[checks]]
+kind = "pad_size"
+a = "1"
+value = [1.0, 1.6]

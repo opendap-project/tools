@@ -83,3 +83,31 @@
   language: script
   pass_filenames: false
   always_run: true
+- id: kigen-current
+  name: KiCad library kigen outputs current (odw library kigen --check)
+  description: The library files odw library kigen writes from the parts, lands and envelopes (symbols, footprints, generator/models/) equal the committed ones; the data folder and library root come in args (--data DIR --out DIR), nothing else is read.
+  entry: electronics/bin/odw-library kigen --check
+  language: script
+  pass_filenames: false
+  always_run: true
+- id: bga-current
+  name: KiCad library bga outputs current (odw library bga --check)
+  description: The library files odw library bga writes from the BGA parts (symbols, footprints, generator/bga/ model data) equal the committed ones; the data folder and library root come in args (--data DIR --out DIR), nothing else is read.
+  entry: electronics/bin/odw-library bga --check
+  language: script
+  pass_filenames: false
+  always_run: true
+- id: generic-current
+  name: KiCad library generic outputs current (odw library generic --check)
+  description: The library files odw library generic writes from the generic symbols (symbols/opendap-generic.kicad_sym) equal the committed ones; the data folder and library root come in args (--data DIR --out DIR), nothing else is read.
+  entry: electronics/bin/odw-library generic --check
+  language: script
+  pass_filenames: false
+  always_run: true
+- id: fpctail-current
+  name: KiCad library fpctail outputs current (odw library fpctail --check)
+  description: The library files odw library fpctail writes from the FPC tails (footprints/fpc-tail.pretty/) equal the committed ones; the data folder and library root come in args (--data DIR --out DIR), nothing else is read.
+  entry: electronics/bin/odw-library fpctail --check
+  language: script
+  pass_filenames: false
+  always_run: true

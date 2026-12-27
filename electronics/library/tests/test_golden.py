@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""Golden tests of odw library on a small fixture of its own (fixtures/library/data: four parts covering units, custom
+pads and a mating side, a land with its envelope, a tail, one BGA and the CRAFT limits), with the library each
+generator writes from it (fixtures/library/expected). They need no consumer library and no KiCad.
+
+- each generator writes exactly the expected files, byte for byte, into an empty library root;
+- --check passes on the expected library and names the file a changed limit makes stale;
+- a missing data folder or limits file stops the run; there are no defaults.
+"""
+from __future__ import annotations
+
+import filecmp
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+LIBRARY = os.path.join(HERE, "..", "library.py")
+DATA = os.path.join(HERE, "fixtures", "library", "data")
+EXPECTED = os.path.join(HERE, "fixtures", "library", "expected")
+GENERATORS = ("kigen", "bga", "generic", "fpctail")
+
+# Tests never inherit a hook's GIT_* variables (HL-64).
+for _k in [k for k in os.environ if k.startswith("GIT_")]:
+    del os.environ[_k]
+
+
+def run(*args):
+    return subprocess.run([sys.executable, LIBRARY, *args], capture_output=True, text=True)
+
+
+def files(root):
+    return sorted(os.path.relpath(os.path.join(d, f), root) for d, _, fs in os.walk(root) for f in fs)
+
+
+class Golden(unittest.TestCase):
+    def test_every_generator_writes_the_expected_library(self):
+        with tempfile.TemporaryDirectory() as out:
+            for g in GENERATORS:
+                r = run(g, "--data", DATA, "--out", out)
+                self.assertEqual(r.returncode, 0, g + ": " + r.stderr)
+            self.assertEqual(files(out), files(EXPECTED))
+            _, diff, missing = filecmp.cmpfiles(out, EXPECTED, files(EXPECTED), shallow=False)
+            self.assertEqual((diff, missing), ([], []))
+
+    def test_check_passes_on_the_expected_library(self):
+        for g in GENERATORS:
+            r = run(g, "--data", DATA, "--out", EXPECTED, "--check")
+            self.assertEqual(r.returncode, 0, g + ": " + r.stdout + r.stderr)
+
+    def test_a_changed_limit_makes_the_library_stale(self):
+        with tempfile.TemporaryDirectory() as d:
+            data = os.path.join(d, "data")
+            shutil.copytree(DATA, data)
+            path = os.path.join(data, "craft-limits.toml")
+            with open(path, encoding="utf-8") as fh:
+                text = fh.read()
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(text.replace("silk_stroke_mm = 0.15", "silk_stroke_mm = 0.12"))
+            r = run("kigen", "--data", data, "--out", EXPECTED, "--check")
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("out of date: footprints/texas-instruments.pretty/", r.stdout)
+
+    def test_no_defaults(self):
+        r = run("kigen", "--out", EXPECTED, "--check")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("--data DIR and --out DIR", r.stderr)
+        with tempfile.TemporaryDirectory() as d:
+            data = os.path.join(d, "data")
+            shutil.copytree(DATA, data)
+            os.remove(os.path.join(data, "craft-limits.toml"))
+            r = run("kigen", "--data", data, "--out", EXPECTED, "--check")
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("craft-limits.toml: cannot read the CRAFT limits", r.stderr)
+
+    def test_a_name_never_writes_outside_the_library(self):
+        with tempfile.TemporaryDirectory() as d:
+            data, out = os.path.join(d, "data"), os.path.join(d, "out")
+            shutil.copytree(DATA, data)
+            os.makedirs(out)
+            path = os.path.join(data, "parts", "texas-instruments", "TPS3808G01DBVR.toml")
+            with open(path, encoding="utf-8") as fh:
+                text = fh.read()
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(text.replace('library = "texas-instruments"', 'library = "../../escaped"', 1))
+            r = run("kigen", "--data", data, "--out", out)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("outside the library root", r.stderr)
+            self.assertFalse(os.path.exists(os.path.join(d, "escaped.kicad_sym")))
+
+    def test_unknown_command(self):
+        r = run("render")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("unknown command render", r.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

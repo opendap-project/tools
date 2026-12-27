@@ -1,0 +1,116 @@
+# TPS3808G01DBVR - TI low-quiescent-current supervisor, adjustable threshold, DBV0006A (SOT-23-6)
+# Sources: SBVS050N (TPS3808 datasheet, rev. Aug 2026), p. 4 (Table 5-1, pin functions, SOT-23),
+# p. 36 (DBV0006A outline, drawing 4214840/G 08/2024), p. 37 (example board layout), p. 38
+# (example stencil design).
+
+[part]
+mpn = "TPS3808G01DBVR"
+manufacturer = "Texas Instruments"
+library = "texas-instruments"
+symbol = "TPS3808G01DBVR"
+reference = "U"
+description = "Voltage supervisor, adjustable threshold (0.405 V SENSE), programmable reset delay (CT), manual reset, open-drain active-low RESET, 1.7-6.5 V, SOT-23-6 (DBV0006A)"
+keywords = "supervisor reset voltage monitor TPS3808 adjustable delay SOT-23-6 DBV"
+datasheet = "https://www.ti.com/lit/ds/symlink/tps3808.pdf"
+datasheet_rev = "SBVS050N"
+notes = [
+  "Land pattern = TI example board layout DBV0006A (SBVS050N p. 37, 4214840/G 08/2024): 6X (1.1) x 6X (0.6) pads, 2X (0.95) pitch, (2.6) between pad-row centres, (R0.05) TYP corners; non-solder-mask-defined preferred (0.07 mm max mask clearance); stencil p. 38.",
+  "Pin 1 RESET is active low (overbar in Table 5-1); the symbol names it RESET as its pin table does (pins/TPS3808G01DBVR.toml), its type open_collector (open-drain output).",
+  "CT is passive: open, a resistor to VDD or a capacitor to GND sets the delay (Table 5-1).",
+]
+
+[[pins]]
+number = "5"
+name = "SENSE"
+type = "input"
+side = "left"
+
+[[pins]]
+number = "3"
+name = "MR"
+type = "input"
+side = "left"
+
+[[pins]]
+number = "4"
+name = "CT"
+type = "passive"
+side = "left"
+
+[[pins]]
+number = "1"
+name = "RESET"
+type = "open_collector"
+side = "right"
+
+[[pins]]
+number = "6"
+name = "VDD"
+type = "power_in"
+side = "top"
+
+[[pins]]
+number = "2"
+name = "GND"
+type = "power_in"
+side = "bottom"
+
+[footprint]
+name = "Texas_DBV0006A_SOT-23-6_1.6x2.9mm_P0.95mm"
+description = "Texas Instruments DBV0006A SOT-23-6, 1.6 x 2.9 mm body, 0.95 mm pitch, TI example land pattern (drawing 4214840)"
+tags = "SOT-23-6 DBV0006A DBV Texas"
+attr = "smd"
+courtyard_class = "default"
+land_pattern = "manufacturer"
+land_pattern_cite = "SBVS050N p. 37, DBV0006A example board layout (4214840/G 08/2024); stencil p. 38"
+body = { x = 1.6, y = 2.9, z = 1.45, standoff = 0.0, cite = "SBVS050N p. 36, DBV0006A outline: body 1.45-1.75 x 2.75-3.05, 1.45 max height" }
+body_offset = [0.0, 0.0]
+
+[[footprint.rows]]
+first = 1
+count = 3
+step = 1
+start = [-1.3, -0.95]
+pitch = [0.0, 0.95]
+size = [1.1, 0.6]
+shape = "roundrect"
+rratio = 0.083
+type = "smd"
+cite = "SBVS050N p. 37: 6X (1.1) x 6X (0.6), (2.6) between pad-row centres, 2X (0.95), (R0.05) TYP (rratio 0.05/0.6); pins 1-3 left, top to bottom"
+
+[[footprint.rows]]
+first = 4
+count = 3
+step = 1
+start = [1.3, 0.95]
+pitch = [0.0, -0.95]
+size = [1.1, 0.6]
+shape = "roundrect"
+rratio = 0.083
+type = "smd"
+cite = "SBVS050N p. 37: pins 4-6 right, bottom to top"
+
+[[checks]]
+kind = "pitch"
+a = "1"
+b = "2"
+value = 0.95
+cite = "SBVS050N p. 37, 2X (0.95)"
+
+[[checks]]
+kind = "dx"
+a = "1"
+b = "6"
+value = 2.6
+cite = "SBVS050N p. 37, (2.6)"
+
+[[checks]]
+kind = "pad_size"
+a = "1"
+value = [1.1, 0.6]
+cite = "SBVS050N p. 37, 6X (1.1), 6X (0.6)"
+
+[[checks]]
+kind = "pad_count"
+value = 6
+cite = "SBVS050N p. 36, six leads"

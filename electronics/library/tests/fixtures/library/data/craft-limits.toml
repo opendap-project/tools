@@ -1,0 +1,15 @@
+# The CRAFT limits the generators draw with, each copied from its rule's row of the craft standard
+# (docs/specs/pcb-craft-standard.md; the rules data is tools electronics/craft/rules.toml, with the same keys).
+# The shared hook craft-limits-current checks this copy against the tools release .pre-commit-config.yaml pins;
+# a rule changed there fails here, naming the CRAFT id, until this file follows it. Read by craftlimits.py.
+schema = "opendap.craft-limits/v1"
+
+[limits]
+"CRAFT-02" = { text_set_mm = [[0.8, 0.15], [1.0, 0.15], [1.6, 0.24], [2.0, 0.3]] }  # silk text, height x stroke
+"CRAFT-05" = { silk_stroke_mm = 0.15 }
+"CRAFT-07" = { silk_to_pad_mm = 0.15 }
+"CRAFT-08" = { silk_to_edge_mm = 0.5 }
+"CRAFT-121" = { pin_length_min_mm = 2.54, pin_length_step_mm = 1.27, pin_length_max_mm = 7.62 }
+"CRAFT-122" = { pin_grid_mm = 2.54 }
+"CRAFT-126" = { unit_pins_max = 64 }
+"CRAFT-128" = { body_stroke_mm = 0.254 }

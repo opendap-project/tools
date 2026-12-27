@@ -18,6 +18,10 @@ Shared [pre-commit](https://pre-commit.com) hooks for every OpenDAP repository. 
 | `requirement-ids` | When a requirements file or `id-prefixes.tsv` changes: every prefix registered for its owner, and no file in the workspace citing an unknown requirement; skipped outside a workspace (WS-20) | [`requirement-ids.sh`](requirement-ids.sh) |
 | `craft-rules-current` | The craft standard named in `args` has every rule table between its `odw craft rules` markers rendered from this release's CRAFT rules (HL-43) | [`electronics/bin/odw-craft`](../../electronics/bin/odw-craft) `rules render --check` |
 | `craft-limits-current` | Every CRAFT limit in the data file named in `args` (`opendap.craft-limits/v1`) equals that rule's limit in this release's CRAFT rules; a mismatch names the CRAFT id (HL-43) | [`electronics/bin/odw-craft`](../../electronics/bin/odw-craft) `rules limits` |
+| `kigen-current` | The library files `odw library kigen` writes from the data folder named in `args` equal the committed ones (HL-19) | [`electronics/bin/odw-library`](../../electronics/bin/odw-library) `kigen --check` |
+| `bga-current` | The library files `odw library bga` writes from the data folder named in `args` equal the committed ones (HL-19) | [`electronics/bin/odw-library`](../../electronics/bin/odw-library) `bga --check` |
+| `generic-current` | The library files `odw library generic` writes from the data folder named in `args` equal the committed ones (HL-19) | [`electronics/bin/odw-library`](../../electronics/bin/odw-library) `generic --check` |
+| `fpctail-current` | The library files `odw library fpctail` writes from the data folder named in `args` equal the committed ones (HL-19) | [`electronics/bin/odw-library`](../../electronics/bin/odw-library) `fpctail --check` |
 
 Use them from a repository's `.pre-commit-config.yaml`, pinned to a tag of this repository:
 

@@ -23,9 +23,13 @@ def test_ids_entries_and_files():
     # The craft standard's tables and the libs generator's CRAFT limits, against this release's rules (HL-43).
     assert got["craft-rules-current"][0] == "electronics/bin/odw-craft rules render --check"
     assert got["craft-limits-current"][0] == "electronics/bin/odw-craft rules limits"
+    # The library generators at a consumer's pinned release, on the data its args name (HL-19).
+    for g in ("kigen", "bga", "generic", "fpctail"):
+        assert got[f"{g}-current"][0] == f"electronics/bin/odw-library {g} --check"
     assert set(got) == {"kicad-erc", "kicad-drc", "no-fab-outputs", "no-stray-files", "kicad-dru-composed",
                         "outputs-current", "outputs-regenerate", "crate-folders", "docs-check", "requirement-ids",
-                        "craft-rules-current", "craft-limits-current"}
+                        "craft-rules-current", "craft-limits-current",
+                        "kigen-current", "bga-current", "generic-current", "fpctail-current"}
 
 
 def test_every_entry_is_an_executable_here():
