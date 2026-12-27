@@ -11,7 +11,9 @@ Run: odw library test --data DIR --out DIR test_craftlimits
 """
 from __future__ import annotations
 
+import glob
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -63,12 +65,20 @@ class Values(unittest.TestCase):
         self.assertEqual(generic.BODY_W, 0.254)
 
     def test_every_limit_the_generators_draw_is_the_rules_data(self):
+        """Every limit any generator or library check reads (each limit("CRAFT-nn", "key") call in library/ and
+        tests/libcheck.py, and text_size's CRAFT-02 text_set_mm) equals the craft engine's own reading of rules.toml."""
         rules = craftrules.load(craftlimits.PATH)
         self.assertEqual(os.path.realpath(craftlimits.PATH), os.path.realpath(craftrules.RULES))
-        used = {("CRAFT-02", "text_set_mm"), ("CRAFT-05", "silk_stroke_mm"), ("CRAFT-07", "silk_to_pad_mm"),
-                ("CRAFT-08", "silk_to_edge_mm"), ("CRAFT-121", "pin_length_min_mm"), ("CRAFT-121", "pin_length_step_mm"),
-                ("CRAFT-121", "pin_length_max_mm"), ("CRAFT-122", "pin_grid_mm"), ("CRAFT-126", "unit_pins_max"),
-                ("CRAFT-128", "body_stroke_mm")}
+        here = os.path.dirname(os.path.abspath(__file__))
+        used = {("CRAFT-02", "text_set_mm")}
+        for path in glob.glob(os.path.join(here, "..", "*.py")) + [os.path.join(here, "libcheck.py")]:
+            with open(path, encoding="utf-8") as fh:
+                used |= set(re.findall(r'limit\("(CRAFT-\d+)", "(\w+)"', fh.read()))
+        self.assertGreaterEqual(used, {("CRAFT-05", "silk_stroke_mm"), ("CRAFT-07", "silk_to_pad_mm"),
+                                       ("CRAFT-08", "silk_to_edge_mm"), ("CRAFT-121", "pin_length_min_mm"),
+                                       ("CRAFT-121", "pin_length_step_mm"), ("CRAFT-121", "pin_length_max_mm"),
+                                       ("CRAFT-122", "pin_grid_mm"), ("CRAFT-126", "unit_pins_max"),
+                                       ("CRAFT-128", "body_stroke_mm")})
         for rule_id, key in sorted(used):
             with self.subTest(rule=rule_id, key=key):
                 self.assertEqual(craftlimits.limit(rule_id, key), rules.limit(rule_id, key))

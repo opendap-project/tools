@@ -81,6 +81,15 @@ class Golden(unittest.TestCase):
 
     def test_the_data_needs_no_limits_file(self):
         self.assertFalse(os.path.exists(os.path.join(DATA, "craft-limits.toml")))
+        # a consumer's old copy is ignored, whatever it says, until the consumer drops it
+        with tempfile.TemporaryDirectory() as d:
+            data = os.path.join(d, "data")
+            shutil.copytree(DATA, data)
+            with open(os.path.join(data, "craft-limits.toml"), "w", encoding="utf-8") as fh:
+                fh.write('schema = "opendap.craft-limits/v1"\n[limits]\n"CRAFT-05" = { silk_stroke_mm = 0.12 }\n')
+            for g in GENERATORS:
+                r = run(g, "--data", data, "--out", EXPECTED, "--check")
+                self.assertEqual(r.returncode, 0, g + ": " + r.stdout + r.stderr)
 
     def test_no_defaults(self):
         r = run("kigen", "--out", EXPECTED, "--check")
