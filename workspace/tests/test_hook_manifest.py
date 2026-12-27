@@ -20,6 +20,8 @@ def test_ids_entries_and_files():
     assert got["kicad-drc"] == (f"{check} drc", r"\.kicad_pcb$")
     assert got["no-stray-files"] == ("workspace/hooks/no-stray-files.sh", r"\.(pdf|html?)$")
     assert got["kicad-dru-composed"][0] == "electronics/pcb/dru/compose.py check"
+    # Rule-set test boards as data, without KiCad, only when a rule set changes (HL-20).
+    assert got["dru-testboards"] == ("electronics/pcb/dru/boards.py board --check", "(^|/)design-rules/")
     # The craft standard's tables against this release's rules (HL-43); the library generators read the rules
     # themselves since HL-137, so no copy of the limits is checked.
     assert got["craft-rules-current"][0] == "electronics/bin/odw-craft rules render --check"
@@ -29,7 +31,7 @@ def test_ids_entries_and_files():
     assert set(got) == {"kicad-erc", "kicad-drc", "no-fab-outputs", "no-stray-files", "kicad-dru-composed",
                         "outputs-current", "outputs-regenerate", "crate-folders", "docs-check", "requirement-ids",
                         "craft-rules-current",
-                        "kigen-current", "bga-current", "generic-current", "fpctail-current"}
+                        "kigen-current", "bga-current", "generic-current", "fpctail-current", "dru-testboards"}
 
 
 def test_every_entry_is_an_executable_here():

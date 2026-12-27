@@ -33,6 +33,13 @@
   language: script
   pass_filenames: false
   always_run: true
+- id: dru-testboards
+  name: Rule-set test boards as their data gives them (odw dru board --check)
+  description: Every rule set's test/testboard.toml (opendap.dru-testboard/v1) is valid, names only rules of its rules file and gives every rule a row, and its committed expected.json is what the rows give; never runs KiCad (odw dru test does, by hand).
+  entry: electronics/pcb/dru/boards.py board --check
+  language: script
+  files: (^|/)design-rules/
+  pass_filenames: false
 - id: outputs-current
   name: Visual outputs current (RFC 0021)
   description: Every component's committed visual outputs (outputs/, declared by outputs.toml) match their source-hash stamp; hashes files only, never runs KiCad, FreeCAD or Blender.

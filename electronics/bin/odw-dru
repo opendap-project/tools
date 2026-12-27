@@ -1,27 +1,32 @@
 #!/bin/sh
-# Compose a KiCad project's .kicad_dru from its fab and product rule sources, or check it.
+# Compose or check a KiCad project's .kicad_dru from its rule sources; test a rule set's boards.
 #
 # Usage: odw dru compose [--stdout|--dry-run] MANIFEST...   write <project>.kicad_dru from <project>.dru.toml
 #        odw dru check [--json] [MANIFEST...]     verify; no manifest = every *.dru.toml in the repo
+#        odw dru board [--check] [TESTBOARD.toml...]   a rule set's test boards from data (--check: no KiCad)
+#        odw dru test TESTBOARD.toml...           regenerate the boards, compare, run their DRC (KiCad)
 #
-# The engine is pcb/dru/compose.py in this folder, the script the kicad-dru-composed
-# pre-commit hook runs, so the tool and the hook never disagree. The manifest format is in its
-# help and in pcb/dru/README.md.
+# compose and check run pcb/dru/compose.py, the kicad-dru-composed hook's engine; board and
+# test run pcb/dru/boards.py, the dru-testboards hook's engine (board --check). Formats in
+# pcb/dru/README.md.
 #
 # Examples:
 #   odw dru check --json
-#   odw dru compose board.dru.toml
+#   odw dru board --check kicad/design-rules/pcbway-hdi/test/testboard.toml
 #
-# Exit status: 0 success, 1 a stale, missing or invalid composition, 2 usage error.
+# Exit status: 0 success, 1 stale, missing, invalid or failing, 2 usage error.
 set -eu
 self="$(readlink -f "$0" 2>/dev/null || echo "$0")"
 here="$(cd "$(dirname "$self")/.." && pwd)"
 CLI_TOOL="odw dru"
 . "$here/lib/cli.sh"
 case "${1:-}" in
-  -h|--help|help) cli_header "$self" 15; exit 0 ;;
-  "") cli_header "$self" 15; exit 2 ;;
+  -h|--help|help) cli_header "$self" 17; exit 0 ;;
+  "") cli_header "$self" 17; exit 2 ;;
 esac
 command -v python3 >/dev/null 2>&1 || cli_fail "tool.missing" "python3 not found" \
   "the composition runs with Python 3.11 or later" "\"\${ODAP_TOOLS_DIR:-<tools>}/env/setup.sh\""
+case "$1" in
+  board|test) exec python3 "$here/pcb/dru/boards.py" "$@" ;;
+esac
 exec python3 "$here/pcb/dru/compose.py" "$@"

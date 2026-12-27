@@ -1,0 +1,9 @@
+(version 1)
+
+# A two-rule set for the test-board engine's tests.
+(rule "Demo: Track width"
+	(constraint track_width (min 0.1mm)))
+
+(rule "Demo: Copper clearance"
+	(condition "A.Type == 'track' && B.Type == 'track'")
+	(constraint clearance (min 0.1mm)))

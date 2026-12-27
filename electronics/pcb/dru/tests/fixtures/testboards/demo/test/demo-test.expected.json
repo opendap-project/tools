@@ -1,0 +1,10 @@
+{
+  "board_setup_checks": {
+    "solder_mask_bridge": 1
+  },
+  "pass_column_starts_at_mm": 50.0,
+  "rules": {
+    "Demo: Copper clearance": 1,
+    "Demo: Track width": 1
+  }
+}

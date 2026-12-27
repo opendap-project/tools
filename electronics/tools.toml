@@ -32,7 +32,7 @@ probe = [{ call = ["stack", "{root}/pcb/stackup/tests/fixtures/fixture.toml", "-
 
 [[tool]]
 name = "dru"
-summary = "Compose a KiCad project's .kicad_dru from its fab and product rule sources, or check it"
+summary = "Compose or check a KiCad project's .kicad_dru from its rule sources; test a rule set's boards"
 entry = "bin/odw-dru"
 audience = "maintainer"
 stability = "preview"

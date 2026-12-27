@@ -1,0 +1,50 @@
+# The demo rule set's test board: a helper row, a drawn row and a Board Setup check.
+schema = "opendap.dru-testboard/v1"
+
+[[board]]
+name = "demo-test"
+copper_layers = 2
+mask_expansion = 0.05
+mask_min_web = { mil = 4 }
+
+[values]
+w = { rule = "Demo: Track width", constraint = "track_width", offset = 0.02 }
+
+[[row]]
+kind = "track_width"
+name = "Demo: Track width"
+layer = "F.Cu"
+
+[[row]]
+kind = "draw"
+label = "Demo: Copper clearance"
+rule = "Demo: Copper clearance"
+[[row.fail]]
+shape = "track"
+from = [0, 0]
+to = [3, 0]
+width = 0.12
+layer = "F.Cu"
+[[row.fail]]
+shape = "track"
+from = [0, 0.21]
+to = [3, 0.21]
+width = 0.12
+layer = "F.Cu"
+[[row.pass]]
+shape = "track"
+from = [0, 0]
+to = [3, 0]
+width = 0.12
+layer = "F.Cu"
+[[row.pass]]
+shape = "track"
+from = [0, 0.23]
+to = [3, 0.23]
+width = 0.12
+layer = "F.Cu"
+
+[[row]]
+kind = "mask_web"
+name = "Board Setup: solder mask minimum web (4 mil)"
+pad = 0.3
