@@ -2,7 +2,8 @@
 or a test, before any generator module is imported. There are no defaults: nothing is read outside the two folders
 the caller names.
 
-    DATA  the generator data folder: parts/, bga/, lands/, tails/, envelopes.toml, craft-limits.toml
+    DATA  the generator data folder: parts/, bga/, lands/, tails/, envelopes.toml (the CRAFT limits:
+          tools craft/rules.toml)
     OUT   the library root the outputs are relative to: symbols/, footprints/, generator/models/, generator/bga/
 """
 from __future__ import annotations

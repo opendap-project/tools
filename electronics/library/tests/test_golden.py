@@ -21,6 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LIBRARY = os.path.join(HERE, "..", "library.py")
 DATA = os.path.join(HERE, "fixtures", "library", "data")
 EXPECTED = os.path.join(HERE, "fixtures", "library", "expected")
+RULES = os.path.join(HERE, "..", "..", "craft", "rules.toml")
 GENERATORS = ("kigen", "bga", "generic", "fpctail")
 
 # Tests never inherit a hook's GIT_* variables (HL-64).
@@ -51,18 +52,35 @@ class Golden(unittest.TestCase):
             r = run(g, "--data", DATA, "--out", EXPECTED, "--check")
             self.assertEqual(r.returncode, 0, g + ": " + r.stdout + r.stderr)
 
-    def test_a_changed_limit_makes_the_library_stale(self):
-        with tempfile.TemporaryDirectory() as d:
-            data = os.path.join(d, "data")
-            shutil.copytree(DATA, data)
-            path = os.path.join(data, "craft-limits.toml")
-            with open(path, encoding="utf-8") as fh:
+    def _tools_copy(self, d, rules_text=None):
+        """library/ and craft/rules.toml copied under d as they sit in tools (rules.toml rewritten to rules_text, or
+        left out when rules_text is False); returns the copied library.py."""
+        shutil.copytree(os.path.join(HERE, ".."), os.path.join(d, "library"),
+                        ignore=shutil.ignore_patterns("tests", "__pycache__"))
+        os.makedirs(os.path.join(d, "craft"))
+        if rules_text is not False:
+            with open(RULES, encoding="utf-8") as fh:
                 text = fh.read()
-            with open(path, "w", encoding="utf-8") as fh:
-                fh.write(text.replace("silk_stroke_mm = 0.15", "silk_stroke_mm = 0.12"))
-            r = run("kigen", "--data", data, "--out", EXPECTED, "--check")
+            with open(os.path.join(d, "craft", "rules.toml"), "w", encoding="utf-8") as fh:
+                fh.write(text if rules_text is None else rules_text(text))
+        return os.path.join(d, "library", "library.py")
+
+    def test_a_changed_limit_makes_the_library_stale(self):
+        """The generators draw with tools' own craft/rules.toml, beside them (HL-137)."""
+        with tempfile.TemporaryDirectory() as d:
+            lib = self._tools_copy(d)
+            r = subprocess.run([sys.executable, lib, "kigen", "--data", DATA, "--out", EXPECTED, "--check"],
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        with tempfile.TemporaryDirectory() as d:
+            lib = self._tools_copy(d, lambda t: t.replace("silk_stroke_mm = 0.15", "silk_stroke_mm = 0.12", 1))
+            r = subprocess.run([sys.executable, lib, "kigen", "--data", DATA, "--out", EXPECTED, "--check"],
+                               capture_output=True, text=True)
             self.assertEqual(r.returncode, 1)
             self.assertIn("out of date: footprints/texas-instruments.pretty/", r.stdout)
+
+    def test_the_data_needs_no_limits_file(self):
+        self.assertFalse(os.path.exists(os.path.join(DATA, "craft-limits.toml")))
 
     def test_no_defaults(self):
         r = run("kigen", "--out", EXPECTED, "--check")
@@ -72,12 +90,11 @@ class Golden(unittest.TestCase):
         self.assertEqual(r.returncode, 2)
         self.assertIn("error input.missing: --out", r.stderr)
         with tempfile.TemporaryDirectory() as d:
-            data = os.path.join(d, "data")
-            shutil.copytree(DATA, data)
-            os.remove(os.path.join(data, "craft-limits.toml"))
-            r = run("kigen", "--data", data, "--out", EXPECTED, "--check")
+            lib = self._tools_copy(d, False)
+            r = subprocess.run([sys.executable, lib, "kigen", "--data", DATA, "--out", EXPECTED, "--check"],
+                               capture_output=True, text=True)
             self.assertNotEqual(r.returncode, 0)
-            self.assertIn("craft-limits.toml: cannot read the CRAFT limits", r.stderr)
+            self.assertIn("rules.toml: cannot read the CRAFT rules", r.stderr)
 
     def test_a_name_never_writes_outside_the_library(self):
         with tempfile.TemporaryDirectory() as d:

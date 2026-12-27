@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
-"""Tests for craftlimits.py, the CRAFT limits the generators draw with (craft-limits.toml).
+"""Tests for craftlimits.py, the CRAFT limits the generators draw with, read from tools electronics/craft/rules.toml
+(HL-137): no consumer keeps a copy.
 
-- the generators take the limits they draw with from the file, each the value of its rule's row;
+- the generators take the limits they draw with from the rules data, each the value its rule's row states, and
+  equal to what the craft engine's own loader (craft/craftrules.py) reads from the same file;
 - a missing file, a wrong schema, a missing rule or limit, or a missing CRAFT-02 text size stops with an error
   that names the file and the CRAFT id: there are no defaults.
-The copy itself is checked against the craft rules of the pinned tools release by the shared hook
-craft-limits-current.
 
 Run: odw library test --data DIR --out DIR test_craftlimits
 """
 from __future__ import annotations
 
 import os
+import sys
 import tempfile
 import unittest
 
@@ -23,8 +24,14 @@ import kifootprint  # noqa: E402
 import kisymbol  # noqa: E402
 
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "craft"))
+import craftrules  # noqa: E402  the craft engine's own reading of rules.toml
+
+RULE = '[[rule]]\nid = "%s"\n[rule.limits]\n%s\n'
+
+
 def write(d, text):
-    path = os.path.join(d, "craft-limits.toml")
+    path = os.path.join(d, "rules.toml")
     with open(path, "w", encoding="utf-8") as fh:
         fh.write(text)
     return path
@@ -55,6 +62,17 @@ class Values(unittest.TestCase):
         self.assertEqual(craftlimits.limit("CRAFT-126", "unit_pins_max"), 64)
         self.assertEqual(generic.BODY_W, 0.254)
 
+    def test_every_limit_the_generators_draw_is_the_rules_data(self):
+        rules = craftrules.load(craftlimits.PATH)
+        self.assertEqual(os.path.realpath(craftlimits.PATH), os.path.realpath(craftrules.RULES))
+        used = {("CRAFT-02", "text_set_mm"), ("CRAFT-05", "silk_stroke_mm"), ("CRAFT-07", "silk_to_pad_mm"),
+                ("CRAFT-08", "silk_to_edge_mm"), ("CRAFT-121", "pin_length_min_mm"), ("CRAFT-121", "pin_length_step_mm"),
+                ("CRAFT-121", "pin_length_max_mm"), ("CRAFT-122", "pin_grid_mm"), ("CRAFT-126", "unit_pins_max"),
+                ("CRAFT-128", "body_stroke_mm")}
+        for rule_id, key in sorted(used):
+            with self.subTest(rule=rule_id, key=key):
+                self.assertEqual(craftlimits.limit(rule_id, key), rules.limit(rule_id, key))
+
 
 class Refusals(unittest.TestCase):
     def test_a_missing_file(self):
@@ -63,18 +81,19 @@ class Refusals(unittest.TestCase):
 
     def test_a_wrong_schema(self):
         with tempfile.TemporaryDirectory() as d:
-            with self.assertRaisesRegex(craftlimits.CraftLimitError, "opendap.craft-limits/v1"):
+            with self.assertRaisesRegex(craftlimits.CraftLimitError, "opendap.craft-rules/v1"):
                 craftlimits.load(write(d, 'schema = "opendap.other/v1"\n'))
 
     def test_a_missing_rule_or_limit(self):
         with tempfile.TemporaryDirectory() as d:
-            path = write(d, 'schema = "opendap.craft-limits/v1"\n\n[limits]\n"CRAFT-05" = { silk_stroke_mm = 0.15 }\n')
+            path = write(d, 'schema = "opendap.craft-rules/v1"\n\n' + RULE % ("CRAFT-05", "silk_stroke_mm = 0.15")
+                         + RULE % ("CRAFT-07", "other_mm = 1"))
             limits = craftlimits.load(path)
             self.assertEqual(craftlimits.limit("CRAFT-05", "silk_stroke_mm", limits, path), 0.15)
-            with self.assertRaisesRegex(craftlimits.CraftLimitError, "craft-limits.toml: no CRAFT-07 silk_to_pad_mm"):
+            with self.assertRaisesRegex(craftlimits.CraftLimitError, "rules.toml: no CRAFT-07 silk_to_pad_mm"):
                 craftlimits.limit("CRAFT-07", "silk_to_pad_mm", limits, path)
-            with self.assertRaisesRegex(craftlimits.CraftLimitError, "no CRAFT-05 silk_mm"):
-                craftlimits.limit("CRAFT-05", "silk_mm", limits, path)
+            with self.assertRaisesRegex(craftlimits.CraftLimitError, "no CRAFT-08 silk_to_edge_mm"):
+                craftlimits.limit("CRAFT-08", "silk_to_edge_mm", limits, path)
 
     def test_a_missing_text_size(self):
         with self.assertRaisesRegex(craftlimits.CraftLimitError, "no CRAFT-02 text_set_mm entry of 1.2 mm"):

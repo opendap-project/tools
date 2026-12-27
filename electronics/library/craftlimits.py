@@ -1,20 +1,17 @@
-"""The CRAFT limits the generators draw with, read from craft-limits.toml (opendap.craft-limits/v1).
-
-The file copies each value from its rule's row of the craft standard, with the keys of the standard's rules data
-(tools electronics/craft/rules.toml); the shared hook craft-limits-current checks the copy against the tools release
-this repository pins and names a CRAFT id that differs. A missing file, schema, rule or limit stops with an error that
-names the file and the CRAFT id: there are no defaults.
+"""The CRAFT limits the generators draw with, read from the craft rules data of the same tools checkout,
+electronics/craft/rules.toml (opendap.craft-rules/v1, each rule's [rule.limits]; HL-137). A consumer keeps no copy:
+the generators draw with the rules of the tools release it pins. A missing file, schema, rule or limit stops with an
+error that names the file and the CRAFT id: there are no defaults.
 
 Needs Python 3.11 or later (tomllib).
 """
 from __future__ import annotations
 
+import os
 import tomllib
 
-import libconfig
-
-PATH = libconfig.data("craft-limits.toml")
-SCHEMA = "opendap.craft-limits/v1"
+PATH = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "craft", "rules.toml"))
+SCHEMA = "opendap.craft-rules/v1"
 
 
 class CraftLimitError(RuntimeError):
@@ -22,17 +19,17 @@ class CraftLimitError(RuntimeError):
 
 
 def load(path=PATH):
-    """The [limits] table of a craft-limits file: {"CRAFT-nn": {key: value}}."""
+    """The limits of the craft rules data: {"CRAFT-nn": {key: value}}, one entry per rule that states limits."""
     try:
         with open(path, "rb") as fh:
             data = tomllib.load(fh)
     except OSError as e:
-        raise CraftLimitError(f"{path}: cannot read the CRAFT limits: {e.strerror}") from None
+        raise CraftLimitError(f"{path}: cannot read the CRAFT rules: {e.strerror}") from None
     except tomllib.TOMLDecodeError as e:
         raise CraftLimitError(f"{path}: {e}") from None
     if data.get("schema") != SCHEMA:
         raise CraftLimitError(f"{path}: schema {data.get('schema')!r}, expected {SCHEMA!r}")
-    return data.get("limits", {})
+    return {r["id"]: r["limits"] for r in data.get("rule", []) if "id" in r and "limits" in r}
 
 
 LIMITS = load()

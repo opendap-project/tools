@@ -2,7 +2,7 @@
 """odw library: generate the KiCad library's symbols, footprints and 3D model data from a consumer's generator data.
 
 The generators read only the two folders the command names: the data folder (--data: parts/, bga/, lands/,
-tails/, envelopes.toml, craft-limits.toml) and the library root the outputs are relative to (--out: symbols/,
+tails/, envelopes.toml) and the library root the outputs are relative to (--out: symbols/,
 footprints/, generator/models/, generator/bga/). libs runs them through the shared hooks kigen-current,
 bga-current, generic-current and fpctail-current at the tools release it pins.
 """
@@ -62,8 +62,8 @@ def _take(args, flag):
 def _folders(args, need_data=True):
     data, out = _take(args, "--data"), _take(args, "--out")
     if need_data and data is None:
-        raise Missing("--data (the generator data folder: parts/, bga/, lands/, tails/, envelopes.toml, "
-                      "craft-limits.toml); nothing is guessed")
+        raise Missing("--data (the generator data folder: parts/, bga/, lands/, tails/, envelopes.toml); "
+                      "nothing is guessed")
     if out is None:
         raise Missing("--out (the library root the outputs are relative to); nothing is guessed")
     if data is not None and not os.path.isdir(data):
