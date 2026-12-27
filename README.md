@@ -8,7 +8,7 @@
 | [`schemas/`](schemas/README.md) | The workspace formats as JSON Schemas, with their fixtures and tests |
 | [`parts/`](parts/README.md) | Part data: the sourcing evaluation matrix (`odw parts`) and the part file sync |
 | [`sim/`](sim/README.md) | The study runner: a board's simulation regression checks (`odw sim`) |
-| [`electronics/`](electronics/README.md) | Electronics tooling: PCB and schematic craft checks, the layer stack and impedance solver, board variants |
+| [`electronics/`](electronics/README.md) | Electronics tooling: PCB and schematic craft checks, the layer stack and impedance solver, board variants, the KiCad library generators (`odw library`) |
 | [`env/`](env/README.md) | The maintainers' host environment: QEMU for virtual devices, a LAN address for them, the build VM, the indexer |
 | [`workspace/`](workspace/README.md) | `odw` itself and the workspace tools: plan, audit, shared files, the restructure's cut engine; the [shared pre-commit hooks](workspace/hooks/README.md) every OpenDAP repository pins (`.pre-commit-hooks.yaml` at this root) |
 | [`mechanical/`](mechanical/README.md) | Mechanical tooling: the FreeCAD export and `odw render`'s CAD adapters |

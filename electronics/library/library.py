@@ -34,8 +34,12 @@ SUITES = ("test_library", "test_symbols", "test_footprints", "test_bga", "test_l
           "test_craftlimits")
 
 
-def _usage_error(message):
-    print(f"odw library: error input.invalid: {message}\n  hint: {USAGE.splitlines()[0]}\n"
+class Missing(ValueError):
+    """A required folder argument that was not given: input.missing, naming the argument."""
+
+
+def _usage_error(message, code="input.invalid"):
+    print(f"odw library: error {code}: {message}\n  hint: {USAGE.splitlines()[0]}\n"
           "  fix: odw library --help", file=sys.stderr)
     return 2
 
@@ -54,9 +58,11 @@ def _take(args, flag):
 
 def _folders(args, need_data=True):
     data, out = _take(args, "--data"), _take(args, "--out")
-    if out is None or (need_data and data is None):
-        raise ValueError("--data DIR and --out DIR name the generator data and the library root" if need_data
-                         else "--out DIR names the library root")
+    if need_data and data is None:
+        raise Missing("--data (the generator data folder: parts/, bga/, lands/, tails/, envelopes.toml, "
+                      "craft-limits.toml); nothing is guessed")
+    if out is None:
+        raise Missing("--out (the library root the outputs are relative to); nothing is guessed")
     if data is not None and not os.path.isdir(data):
         raise ValueError(f"--data {data}: no such folder")
     return data, out
@@ -106,6 +112,8 @@ def main(argv):
             return _test(args)
         if cmd == "models":
             return _models(args)
+    except Missing as e:
+        return _usage_error(str(e), "input.missing")
     except ValueError as e:
         return _usage_error(str(e))
     return _usage_error(f"unknown command {cmd} ({', '.join(GENERATORS)}, test, models)")

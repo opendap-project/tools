@@ -29,7 +29,7 @@ OpenDAP has two umbrella commands, one per side of the audience boundary. Both d
 
 - `<front> <tool> [ARGS…]` runs the plugin `<front>-<tool>` with `ARGS…`, replacing the umbrella's process (`exec`); its exit status is the plugin's.
 - `opendap` resolves its built-in commands first. A plugin never shadows a built-in: a `tools.toml` entry whose `name` is a built-in noun fails the conformance test.
-- A tool name is `^[a-z][a-z0-9-]*$`, short and unique across all `tools.toml` of one front. `odw` tool names carry no discipline prefix: `odw craft`, `odw stackup`, `odw sim`, `odw variant`, `odw bom`, `odw parts`, `odw image`, `odw plan`, `odw audit`, `odw sync`, `odw rename`, `odw req`, `odw rfc`, `odw verify`.
+- A tool name is `^[a-z][a-z0-9-]*$`, short and unique across all `tools.toml` of one front. `odw` tool names carry no discipline prefix: `odw craft`, `odw stackup`, `odw sim`, `odw variant`, `odw library`, `odw bom`, `odw parts`, `odw image`, `odw plan`, `odw audit`, `odw sync`, `odw rename`, `odw req`, `odw rfc`, `odw verify`.
 - A name containing `/`, starting with `.` or `-`, or not found exits 2 with `<front>: error tool.not_found: no tool <name> (<front> help lists them)` on stderr, followed by its hint and fix lines (§5). A name is never looked up as a path.
 
 ## 3. Discovery: `tools.toml`

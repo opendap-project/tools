@@ -67,7 +67,10 @@ class Golden(unittest.TestCase):
     def test_no_defaults(self):
         r = run("kigen", "--out", EXPECTED, "--check")
         self.assertEqual(r.returncode, 2)
-        self.assertIn("--data DIR and --out DIR", r.stderr)
+        self.assertIn("error input.missing: --data", r.stderr)
+        r = run("generic", "--data", DATA)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("error input.missing: --out", r.stderr)
         with tempfile.TemporaryDirectory() as d:
             data = os.path.join(d, "data")
             shutil.copytree(DATA, data)
