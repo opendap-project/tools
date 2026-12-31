@@ -35,6 +35,13 @@ class Footprints(unittest.TestCase):
                     if k == "pad_count":
                         self.assertEqual(len([p for p in lands if p["number"] or c.get("include_unnumbered")]), c["value"])
                         continue
+                    if k == "drill":  # every plated hole of pad a (vias in an exposed pad) at this drill
+                        holes = [p for p in pads if p["number"] == str(c["a"]) and p["kind"] == "thru_hole"]
+                        self.assertTrue(holes, "pad %s has no plated hole" % c["a"])
+                        for h in holes:
+                            d = [float(x) for x in h["drill"][1:] if not str(x).isalpha()]
+                            self.assertAlmostEqual(d[0], c["value"], delta=tol)
+                        continue
                     a = pad(c["a"])
                     if k == "ring":  # a copper ring's inner and outer radius
                         self.assertTrue(a.get("rings"), "pad %s has no ring" % c["a"])
