@@ -144,7 +144,10 @@ def fetch_model(study_dir, m, log):
         return f"{m['dest']} is not ignored by git: vendor models are never committed"
     if model_state(study_dir, m) == "ok":
         return "ok"
-    src = parts_cache(m)
+    try:
+        src = parts_cache(m)
+    except ValueError as e:
+        return f"{m['id']}: {e}"
     if not os.path.isfile(src):
         r = subprocess.run([sys.executable, PARTS_SYNC, "--mpn", m["mpn"]], capture_output=True, text=True)
         log(r.stdout.rstrip())

@@ -50,7 +50,10 @@ def sync_file(f, check):
     if not f.get("url"):
         return dict(row, status="no-public-file")
     name = os.path.basename(f["url"].split("?")[0]) or f"{f['kind']}.bin"
-    dest = fetch.part_path(f["manufacturer"], f["mpn"], name)
+    try:
+        dest = fetch.part_path(f["manufacturer"], f["mpn"], name)
+    except ValueError as e:
+        return dict(row, status="error", error=str(e))
     r = fetch.fetch(f["url"], dest, sha256=f.get("sha256"), check=check, validate=content_problem(f["kind"]),
                     user_agent="opendap-parts-sync")
     if r["status"] == "cached" and not check:

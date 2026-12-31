@@ -113,5 +113,16 @@ class PartsSync(unittest.TestCase):
             self.assertEqual(glob.glob(os.path.join(tmp, "cache", "**", "*.pdf*"), recursive=True), [])
 
 
+    def test_sync_refuses_a_name_that_leaves_the_cache(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest = os.path.join(tmp, "manifest.toml")
+            with open(manifest, "w") as f:
+                f.write('[[file]]\nmpn = ".."\nmanufacturer = "Acme"\nkind = "datasheet"\n'
+                        'url = "https://example.invalid/x1.pdf"\n')
+            r = run(*self.SCRIPT, manifest, "--json", env={"XDG_CACHE_HOME": os.path.join(tmp, "cache")})
+            self.assertEqual(r.returncode, 1)
+            self.assertEqual(json.loads(r.stdout)["items"][0]["status"], "error")
+            self.assertFalse(os.path.exists(os.path.join(tmp, "cache")))
+
 if __name__ == "__main__":
     unittest.main()

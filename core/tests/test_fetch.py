@@ -122,3 +122,13 @@ def test_cli_dry_run_writes_nothing(tmp_path, src):
 def test_cli_usage(tmp_path):
     assert run("--help").returncode == 0
     assert run("--odw-no-such-flag").returncode == 2
+
+
+@pytest.mark.parametrize("manufacturer,mpn,filename", [
+    ("Acme", "..", "x.pdf"), ("..", "X1", "x.pdf"), ("Acme", "", "x.pdf"), ("Acme", "X1", "../x.pdf"),
+    ("Acme", "X1", ".."), ("Acme", "X1", ""), ("Acme", "X1", "a/b.pdf"), ("Acme", "...", "x.pdf"),
+])
+def test_part_path_stays_inside_the_cache(monkeypatch, tmp_path, manufacturer, mpn, filename):
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    with pytest.raises(ValueError):
+        fetch.part_path(manufacturer, mpn, filename)

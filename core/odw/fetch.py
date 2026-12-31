@@ -33,14 +33,26 @@ def cache_root(kind):
     return pathlib.Path(base) / "opendap" / kind
 
 
+def component(name):
+    """`name` as one path component, or ValueError: never empty, never only dots, never with a separator."""
+    if not name or not name.strip(".") or "/" in name or os.sep in name or "\0" in name:
+        raise ValueError(f"not a single file or folder name: {name!r}")
+    return name
+
+
 def slug(text):
     """A path component from a display name or part number: runs of other characters become one '-'."""
-    return re.sub(r"[^A-Za-z0-9._-]+", "-", text)
+    return component(re.sub(r"[^A-Za-z0-9._-]+", "-", text))
 
 
 def part_path(manufacturer, mpn, filename):
-    """Where a part's external file is cached: parts/<manufacturer>/<mpn>/<file>."""
-    return cache_root("parts") / slug(manufacturer) / slug(mpn) / filename
+    """Where a part's external file is cached: parts/<manufacturer>/<mpn>/<file>; ValueError when a name would
+    leave that folder."""
+    root = cache_root("parts")
+    path = root / slug(manufacturer) / slug(mpn) / component(filename)
+    if root.resolve() not in path.resolve().parents:
+        raise ValueError(f"{path} resolves outside {root}")
+    return path
 
 
 def sha256_of(data):
