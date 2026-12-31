@@ -1,6 +1,6 @@
 (version 1)
-# Composed by `odapkit dru` from hardware/demo.dru.toml. Do not edit by hand:
-# edit the sources and run `odapkit dru compose hardware/demo.dru.toml`.
+# Composed by `odw dru` from hardware/demo.dru.toml. Do not edit by hand:
+# edit the sources and run `odw dru compose hardware/demo.dru.toml`.
 
 # Source: hardware/lib/opendap/design-rules/fab-demo/fab-demo.kicad_dru
 # sha256: 188a89e2d718b4d3c95faa961d6f9ca125163d4f8821324b6cce7929850b6e1b

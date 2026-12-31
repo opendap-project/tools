@@ -45,9 +45,7 @@ import tomllib
 MANIFEST_SUFFIX = ".dru.toml"
 LIBS = "${ODAP_LIBS_DIR}/"
 TOOL = "odw dru"
-# The composed files' header keeps the old name until the boards' roots are cut, so a header the hook
-# compares stays current (HL-72).
-HEADER_TOOL = "odapkit dru"
+HEADER_TOOL = TOOL   # the composed files' header names the command that rewrites them
 
 
 class DruError(Exception):

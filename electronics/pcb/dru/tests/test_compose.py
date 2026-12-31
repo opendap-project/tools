@@ -313,7 +313,7 @@ class OdapkitDru(unittest.TestCase):
         with open(os.path.join(self.repo, "hardware", "demo.kicad_dru")) as f:
             text = f.read()
         self.assertEqual(text.count("(version 1)"), 1)
-        self.assertIn("# Composed by `odapkit dru` from hardware/demo.dru.toml.", text)
+        self.assertIn("# Composed by `odw dru` from hardware/demo.dru.toml.", text)
         self.assertIn("# Source: hardware/lib/opendap/fab.kicad_dru", text)
         self.assertLess(text.index("Fab: track width"), text.index("Product: track width"))
         self.assertEqual(self.run_tool("check").returncode, 0)
