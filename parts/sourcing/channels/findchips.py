@@ -31,6 +31,15 @@ KNOWN_FRANCHISED = {"newark", "mouser electronics", "digi-key", "digikey", "arro
                     "tti, inc.", "future electronics", "tme", "rs", "farnell", "avnet"}
 
 
+def maker_direct(seller, manufacturer):
+    """The maker's own store ("Coilcraft Direct" selling Coilcraft parts): an authorized source (the maker)."""
+    s = seller.lower().strip()
+    if not s.endswith(" direct"):
+        return False
+    brand = s[:-len(" direct")].split()[0] if s[:-len(" direct")].split() else ""
+    return bool(brand) and manufacturer.lower().split()[:1] == [brand]
+
+
 def parse_findchips(text, fetched=""):
     """Every result row on a FindChips search page, grouped under its distributor block."""
     out = []
@@ -59,7 +68,8 @@ def parse_findchips(text, fetched=""):
                 pass
             stock = parse_qty(attrs.get("instock") if attrs.get("instock") not in (None, "") else attrs.get("stock"))
             out.append(Listing(
-                channel=channel, seller=name, authorized=authorized, mpn=mpn,
+                channel=channel, seller=name, authorized=authorized or maker_direct(name, attrs.get("mfr", "")),
+                mpn=mpn,
                 manufacturer=attrs.get("mfr", ""), stock=stock, breaks=sorted(breaks.items()),
                 sku=attrs.get("distino", ""), source="findchips", fetched=fetched,
                 url=""))

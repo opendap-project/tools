@@ -330,6 +330,13 @@ class EndToEnd(unittest.TestCase):
                 f.get("https://shop.example/b")
         self.assertEqual(calls, ["https://shop.example/a"])
 
+    def test_maker_direct_is_authorized(self):
+        from sourcing.channels.findchips import maker_direct
+        self.assertTrue(maker_direct("Coilcraft Direct", "Coilcraft Inc"))
+        self.assertFalse(maker_direct("Coilcraft Direct", "Murata"))
+        self.assertFalse(maker_direct("Rochester Electronics", "Coilcraft Inc"))
+        self.assertFalse(maker_direct("Direct", "Direct Inc"))
+
     def test_refused_channel_is_not_read(self):
         class F:
             def get(self, url, **kw):
