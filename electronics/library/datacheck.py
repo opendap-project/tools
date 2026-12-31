@@ -11,8 +11,8 @@ import tomllib
 
 PIN_TABLE_KEYS = {"datasheet_rev", "cite", "pins"}
 # A part record (records/<key>/<part>.toml) holds one [part] table with these [part] fields of the generator data
-# and no others: identity, the datasheet, lifecycle and second sources (both required), notes.
-RECORD_KEYS = {"mpn", "manufacturer", "datasheet", "datasheet_rev", "lifecycle", "second_sources", "notes"}
+# and no others: identity, the orderable codes, the datasheet, lifecycle and second sources (both required), notes.
+RECORD_KEYS = {"mpn", "manufacturer", "orderable", "datasheet", "datasheet_rev", "lifecycle", "second_sources", "notes"}
 
 
 def pin_table_path(part):
@@ -76,7 +76,8 @@ def pin_findings(part):
 
 def part_record_errors(pt, required=False):
     """Schema of [part] lifecycle = {status, source, read, note?} (source and read may be left out
-    only with status "Not stated") and second_sources = [{part, note?}, ...] ([] = none found). With `required`
+    only with status "Not stated"), second_sources = [{part, note?}, ...] ([] = none found) and orderable = [code, ...]
+    (the full ordering codes, when the BOM orders the part by more than its mpn). With `required`
     (every generator and BGA part, P-58) both fields must be present."""
     errs = []
     if required:
@@ -96,6 +97,10 @@ def part_record_errors(pt, required=False):
                     errs.append("lifecycle: no source")
                 if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(lc.get("read", ""))):
                     errs.append("lifecycle: read is not a YYYY-MM-DD date")
+    od = pt.get("orderable")      # the full codes a BOM orders the part by, when they differ from the mpn
+    if od is not None and (not isinstance(od, list) or not od
+                           or not all(isinstance(c, str) and c.strip() and c == c.strip() for c in od)):
+        errs.append("orderable: a list of non-empty codes")
     ss = pt.get("second_sources")
     if ss is not None:
         if not isinstance(ss, list):

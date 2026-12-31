@@ -14,6 +14,7 @@ sys.path.insert(0, ENGINE)
 
 import checks  # noqa: E402
 import kicadfp  # noqa: E402
+import libsidx  # noqa: E402
 from libsidx import Libs  # noqa: E402
 from package import Package  # noqa: E402
 
@@ -211,6 +212,18 @@ class Checks(Base):
         self.assertEqual(self.cell(m, "U2-QUIET", "lifecycle")[0], "unverified")
         self.assertEqual(self.cell(m, "RC0402", "lifecycle")[0], "warning")  # generic R_ by value
         self.assertEqual(self.cell(m, "Y1", "lifecycle")[0], "pass")          # from records/
+
+    def test_lifecycle_by_orderable_code_exactly(self):
+        with tempfile.TemporaryDirectory() as root:
+            d = os.path.join(root, "kicad", "generator", "records", "acme")
+            os.makedirs(d)
+            with open(os.path.join(d, "X1.toml"), "w") as fh:
+                fh.write('[part]\nmpn = "X1"\nmanufacturer = "Acme"\norderable = ["X1 32.768kHz 7pF"]\n'
+                         'lifecycle = { status = "Active", source = "Acme page", read = "2026-12-31" }\nsecond_sources = []\n')
+            idx = libsidx.Libs(root)
+            self.assertIn(libsidx.key("X1"), idx.lifecycle)
+            self.assertIn(libsidx.key("X1 32.768kHz 7pF"), idx.lifecycle)
+            self.assertNotIn(libsidx.key("X1 32.768kHz 12.5pF"), idx.lifecycle)   # no prefix match
 
     def test_lifecycle_words_match_exactly(self):
         libs = Libs(self.fx.libs)

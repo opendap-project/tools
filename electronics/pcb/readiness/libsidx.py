@@ -1,8 +1,8 @@
 """What a libs checkout says about each part and land, for the assembly readiness check.
 
 - `manifest`: the part record (parts/manifest.toml, opendap.part/v1): its files by MPN.
-- `lifecycle`: lifecycle and second sources (PLIB-003) by MPN, from the generator's part data (parts/, bga/) and the
-  part records (records/).
+- `lifecycle`: lifecycle and second sources (PLIB-003) by MPN, and by each full ordering code a part lists in
+  `orderable`, from the generator's part data (parts/, bga/) and the part records (records/).
 - `lands`: where each libs footprint's pads come from, by footprint name: the generator's part data and BGA data,
   its lands (lands/) and FPC tails (tails/), with the citation and whether the land data marks anything UNVERIFIED.
 
@@ -66,9 +66,10 @@ class Libs:
                 part = data.get("part")
                 if not part or "mpn" not in part:
                     continue
-                self.lifecycle[key(part["mpn"])] = {
-                    "lifecycle": part.get("lifecycle"), "second_sources": part.get("second_sources"),
-                    "datasheet_rev": part.get("datasheet_rev"), "file": self._rel(path)}
+                rec = {"lifecycle": part.get("lifecycle"), "second_sources": part.get("second_sources"),
+                       "datasheet_rev": part.get("datasheet_rev"), "file": self._rel(path)}
+                for code in [part["mpn"]] + list(part.get("orderable") or []):   # exact codes only
+                    self.lifecycle[key(code)] = rec
                 fp = data.get("footprint")
                 if fp and fp.get("name") and sub != "records":
                     self._land(fp, data, path)

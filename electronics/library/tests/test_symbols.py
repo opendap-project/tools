@@ -111,7 +111,8 @@ class Symbols(unittest.TestCase):
                     {"lifecycle": {"status": "Active", "source": "TI", "read": "Oct 2026"}},
                     {"lifecycle": {"status": "Active", "source": "TI", "read": "2026-10-24", "stock": 5}},
                     {"second_sources": "X1"}, {"second_sources": [{"note": "no part"}]},
-                    {"second_sources": [{"part": "X1", "price": "1"}]}):
+                    {"second_sources": [{"part": "X1", "price": "1"}]}, {"orderable": "X1-T"}, {"orderable": []},
+                    {"orderable": [" X1-T"]}, {"orderable": [""]}):
             self.assertNotEqual(part_record_errors(bad), [], bad)
 
     def test_record_schema_rejects(self):  # PLIB-003: a part without generator data
@@ -120,6 +121,7 @@ class Symbols(unittest.TestCase):
                          "second_sources": [], "notes": ["n"]}}
         self.assertEqual(record_errors(good, set()), [])
         self.assertEqual(record_errors({"part": {**good["part"], "lifecycle": {"status": "Not stated"}}}, set()), [])
+        self.assertEqual(record_errors({"part": {**good["part"], "orderable": ["X1 32.768kHz 7pF"]}}, set()), [])
         for bad in ({}, {"part": good["part"], "pins": []},
                     {"part": {k: v for k, v in good["part"].items() if k != "lifecycle"}},
                     {"part": {k: v for k, v in good["part"].items() if k != "second_sources"}},
