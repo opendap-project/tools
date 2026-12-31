@@ -14,13 +14,15 @@ study (checks.toml). Default: the current folder.
 run    runs every check, prints a pass/fail table and writes a JSON report (default
        <sim folder>/results/regression.json; results/ is never committed). --json prints the
        report instead of the table. --only keeps the checks whose "study/id" matches GLOB.
-       --fetch first fetches missing vendor models. A check whose model is missing is "blocked",
+       --fetch first fetches missing models. A check whose model is missing is "blocked",
        which fails the run unless --allow-missing-models.
-list   prints the checks without running them (--json: opendap.sim-checks/v1, its items).
+list   prints the checks without running them (--json: opendap.sim-checks/v1, its items and models,
+       each model with its source and, from libs, the pinned tag).
 batch  renders and runs a study's sweep cases and keeps their data files (format below).
-fetch  fetches the vendor models the checks declare: odw parts sync (libs parts/manifest.toml) into
-       the parts cache, then each model file is extracted into the study, verified by sha256 and
-       required to be ignored by git (vendor models are never committed).
+fetch  fetches the models the checks declare into the study, each verified by sha256 and required
+       to be ignored by git (models are never committed): a vendor model through odw parts sync
+       (libs parts/manifest.toml) and the parts cache; a libs model (source = "libs") from the libs
+       release the study's component pins in component.toml ([consumes] libs), at that tag.
 
 checks.toml (one per study, next to its netlists):
 
@@ -33,6 +35,13 @@ checks.toml (one per study, next to its netlists):
     file = "SLVMC09.zip"             # the file in the parts cache
     member = "TPS62136_PSPICE_TRANS/TPS62136_TRANS.lib"   # inside the archive (optional)
     dest = "models/TPS62136_TRANS.lib"                    # relative to the study, git-ignored
+    sha256 = "…"                     # of dest
+
+    [[model]]                        # optional: an open model from the libs release the component pins
+    id = "dcs-buck-generic"
+    source = "libs"                  # default "parts" (the vendor file above)
+    path = "spice/dcs-buck-generic.lib"   # in the libs release, relative, no ..
+    dest = "models/dcs-buck-generic.lib"  # relative to the study, git-ignored
     sha256 = "…"                     # of dest
 
     [[check]]
@@ -72,7 +81,7 @@ sys.path.append(os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", 
 from clihost import load, summary  # noqa: E402
 import ngspice  # noqa: E402
 from runner import run_check  # noqa: E402
-from study import ConfigError, discover, fetch_model, load_study  # noqa: E402
+from study import ConfigError, describe_model, discover, fetch_model, load_study  # noqa: E402
 
 TOOL = "odw sim"
 clikit = load(TOOL)
@@ -168,7 +177,9 @@ def main(argv):
     if opts["cmd"] == "list":
         if opts["json"]:
             print(json.dumps({"schema": "opendap.sim-checks/v1",
-                              "items": [{k: v for k, v in c.items() if k != "dir"} for c in checks]}, indent=2))
+                              "items": [{k: v for k, v in c.items() if k != "dir"} for c in checks],
+                              "models": [describe_model(d, m) for d, ms in models.items() for m in ms.values()]},
+                             indent=2))
         else:
             for c in checks:
                 lim = " ".join(f"{k} {c[k]:g}" for k in ("min", "max") if k in c)
@@ -181,7 +192,10 @@ def main(argv):
             needed = {(d, mid) for d, ms in models.items() for mid in ms}
         if opts["dry_run"]:
             for d, mid in sorted(needed):
-                print(f"{TOOL}: would fetch {os.path.basename(d)}/{mid}", file=sys.stderr)
+                m = describe_model(d, models[d][mid])
+                origin = (f"libs {m['tag'] or '(no pin)'} {m['path']}" if m["source"] == "libs"
+                          else f"the parts cache {m['manufacturer']} {m['mpn']} {m['file']}")
+                print(f"{TOOL}: would fetch {m['study']}/{mid} from {origin}", file=sys.stderr)
             if opts["cmd"] == "fetch":
                 return 0
         ok = True

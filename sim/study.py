@@ -1,4 +1,5 @@
-"""odw sim's studies: discover checks.toml files, load and validate them, and fetch the vendor models they declare.
+"""odw sim's studies: discover checks.toml files, load and validate them, and fetch the models they declare (vendor
+files from the parts cache, open models from the libs release the study's component pins).
 
 The checks.toml format is in cli.py's docstring (odw sim --help). Standard library only (Python 3.11 or later).
 """
@@ -14,11 +15,12 @@ import zipfile
 HERE = os.path.dirname(os.path.realpath(__file__))
 PARTS_SYNC = os.path.join(HERE, "..", "parts", "sync.py")  # the parts domain's file sync (HL-126)
 sys.path.append(os.path.join(HERE, "..", "core"))  # core/: odw.fetch, the one fetch cache (HL-12); last: never shadows
-from odw import fetch  # noqa: E402
+from odw import fetch, workspace  # noqa: E402
 REDUCE = ("first", "last", "min", "max", "all")
 CHECK_KEYS = {"id", "description", "netlist", "command", "params", "measure", "pattern", "reduce",
               "min", "max", "unit", "source", "models", "timeout"}
-MODEL_KEYS = {"id", "manufacturer", "mpn", "file", "member", "dest", "sha256"}
+MODEL_KEYS = {"id", "source", "manufacturer", "mpn", "file", "member", "dest", "sha256"}   # a vendor model
+LIBS_MODEL_KEYS = {"id", "source", "path", "dest", "sha256"}   # a model from the libs release the component pins
 
 
 class ConfigError(Exception):
@@ -26,6 +28,11 @@ class ConfigError(Exception):
 
 
 # ---------------------------------------------------------------- loading
+
+
+def inside(rel):
+    """True for a relative path with no '..' part: one that stays in the folder it is read against."""
+    return bool(rel) and not os.path.isabs(rel) and ".." not in rel.replace("\\", "/").split("/")
 
 
 def discover(path):
@@ -58,13 +65,20 @@ def load_study(path):
         raise ConfigError(f"{where}: unknown keys {sorted(extra)}")
     models = {}
     for m in data.get("model", []):
-        if set(m) - MODEL_KEYS:
-            raise ConfigError(f"{where}: model {m.get('id')}: unknown keys {sorted(set(m) - MODEL_KEYS)}")
-        for k in ("id", "manufacturer", "mpn", "file", "dest", "sha256"):
+        source = m.get("source", "parts")
+        if source not in ("parts", "libs"):
+            raise ConfigError(f"{where}: model {m.get('id')}: source must be \"parts\" (default) or \"libs\"")
+        keys, required = ((LIBS_MODEL_KEYS, ("id", "path", "dest", "sha256")) if source == "libs" else
+                          (MODEL_KEYS, ("id", "manufacturer", "mpn", "file", "dest", "sha256")))
+        if set(m) - keys:
+            raise ConfigError(f"{where}: model {m.get('id')}: unknown keys {sorted(set(m) - keys)}")
+        for k in required:
             if not isinstance(m.get(k), str) or not m[k]:
                 raise ConfigError(f"{where}: model {m.get('id', '?')}: '{k}' is required")
-        if os.path.isabs(m["dest"]) or ".." in m["dest"].split("/"):
+        if not inside(m["dest"]):
             raise ConfigError(f"{where}: model {m['id']}: dest must be inside the study")
+        if source == "libs" and not inside(m["path"]):
+            raise ConfigError(f"{where}: model {m['id']}: path must be inside the libs release (relative, no '..')")
         if m["id"] in models:
             raise ConfigError(f"{where}: model id {m['id']} is used twice")
         models[m["id"]] = m
@@ -139,20 +153,75 @@ def model_state(study_dir, m):
     return "ok"
 
 
+def component_toml(study_dir):
+    """The component.toml of the component that holds the study: the nearest one at or above its folder."""
+    d = os.path.abspath(study_dir)
+    while True:
+        p = os.path.join(d, "component.toml")
+        if os.path.isfile(p):
+            return p
+        up = os.path.dirname(d)
+        if up == d:
+            return None
+        d = up
+
+
+def libs_pin(study_dir):
+    """The libs tag the study's component pins under [consumes], or None."""
+    p = component_toml(study_dir)
+    return workspace.consumed(p).get("libs") if p else None
+
+
+def describe_model(study_dir, m):
+    """Where a model comes from, for odw sim list and fetch --dry-run: its source and, from libs, the pinned tag."""
+    d = {"study": os.path.basename(study_dir), "id": m["id"], "source": m.get("source", "parts")}
+    if d["source"] == "libs":
+        d.update(tag=libs_pin(study_dir), path=m["path"])
+    else:
+        d.update(manufacturer=m["manufacturer"], mpn=m["mpn"], file=m["file"])
+    d["dest"] = m["dest"]
+    return d
+
+
+def libs_source(study_dir, m):
+    """(file, None): the model's file in the libs release the component pins; (None, why) when it cannot be read."""
+    tag = libs_pin(study_dir)
+    if not tag:
+        where = component_toml(study_dir)
+        return None, (f"{os.path.relpath(where) if where else 'the study'}: the component pins no libs release; "
+                      f"add libs = \"<tag>\" under [consumes] in its component.toml")
+    try:
+        root = workspace.pinned_checkout("libs", tag, start=study_dir)
+    except Exception as e:  # odw.clikit.CliError: the message and the command that fixes it
+        return None, f"{getattr(e, 'message', e)} ({getattr(e, 'fix', '')})".replace(" ()", "")
+    root = os.path.realpath(root)
+    src = os.path.join(root, m["path"])
+    if os.path.commonpath([os.path.realpath(src), root]) != root:
+        return None, f"{m['path']} resolves outside libs {tag}; refusing to read it"
+    if not os.path.isfile(src):
+        return None, f"{m['path']} is not in libs {tag} ({root})"
+    return src, None
+
+
 def fetch_model(study_dir, m, log):
     if not git_ignored(study_dir, m["dest"]):
-        return f"{m['dest']} is not ignored by git: vendor models are never committed"
+        return f"{m['dest']} is not ignored by git: models are never committed"
+    if m.get("source") == "libs":
+        src, why = libs_source(study_dir, m)   # checked even when dest is current: the pin may have moved
+        if why:
+            return why
     if model_state(study_dir, m) == "ok":
         return "ok"
-    try:
-        src = parts_cache(m)
-    except ValueError as e:
-        return f"{m['id']}: {e}"
-    if not os.path.isfile(src):
-        r = subprocess.run([sys.executable, PARTS_SYNC, "--mpn", m["mpn"]], capture_output=True, text=True)
-        log(r.stdout.rstrip())
+    if m.get("source") != "libs":
+        try:
+            src = parts_cache(m)
+        except ValueError as e:
+            return f"{m['id']}: {e}"
         if not os.path.isfile(src):
-            return f"{m['file']} is not in the parts cache: add it to libs parts/manifest.toml (mpn {m['mpn']}) or place it at {src}"
+            r = subprocess.run([sys.executable, PARTS_SYNC, "--mpn", m["mpn"]], capture_output=True, text=True)
+            log(r.stdout.rstrip())
+            if not os.path.isfile(src):
+                return f"{m['file']} is not in the parts cache: add it to libs parts/manifest.toml (mpn {m['mpn']}) or place it at {src}"
     dest = os.path.join(study_dir, m["dest"])
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     root = os.path.realpath(study_dir)
@@ -168,6 +237,8 @@ def fetch_model(study_dir, m, log):
         with open(src, "rb") as f:
             data = f.read()
     if hashlib.sha256(data).hexdigest() != m["sha256"]:
+        if m.get("source") == "libs":
+            return f"{m['path']} in libs {libs_pin(study_dir)} does not match its sha256 (a new model in this release?)"
         return f"{m['file']}: {m.get('member', m['file'])} does not match its sha256 (a new model revision?)"
     with os.fdopen(os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o644), "wb") as f:
         f.write(data)
