@@ -200,3 +200,17 @@ def test_index_dry_run_writes_nothing(tmp_path, capsys):
     before = (d / "README.md").read_text()
     assert docs.main(["index", str(d), "--dry-run"]) == 0
     assert (d / "README.md").read_text() == before and "would write" in capsys.readouterr().err
+
+
+def test_a_linked_worktree_of_a_private_repository_is_private(tmp_path):
+    main = tmp_path / "private" / "eng"
+    (main / ".git" / "worktrees" / "eng-task").mkdir(parents=True)
+    (main / ".git" / "worktrees" / "eng-task" / "commondir").write_text("../..\n")
+    wt = tmp_path / ".state" / "worktrees" / "eng-task"
+    wt.mkdir(parents=True)
+    (wt / ".git").write_text(f"gitdir: {main / '.git' / 'worktrees' / 'eng-task'}\n")
+    paths = {str(main.resolve())}
+    assert docs.is_private_root(main, paths) and docs.is_private_root(wt, paths)
+    other = tmp_path / "public" / "tools"
+    (other / ".git").mkdir(parents=True)
+    assert not docs.is_private_root(other, paths)

@@ -90,6 +90,26 @@ def private_repo_paths(ws):
     return {r.path for r in workspace.rows(ws, overlays_only=True)} if ws else set()
 
 
+def is_private_root(root, private_paths):
+    """True when the repository at `root` is one of `private_paths` (resolved), or a linked worktree of one: its
+    `.git` file names a gitdir whose `commondir` is that repository's `.git`."""
+    root = pathlib.Path(root)
+    if str(root.resolve()) in private_paths:
+        return True
+    dotgit = root / ".git"
+    if not dotgit.is_file():
+        return False
+    text = dotgit.read_text().strip()
+    if not text.startswith("gitdir:"):
+        return False
+    gitdir = (root / text[len("gitdir:"):].strip()).resolve()
+    common = gitdir / "commondir"
+    if not common.is_file():
+        return False
+    main_git = (gitdir / common.read_text().strip()).resolve()
+    return str(main_git.parent) in private_paths
+
+
 def _repo_root(path):
     for p in (path.parent, *path.parents):
         if (p / ".git").exists():
@@ -261,7 +281,7 @@ def _main(argv):
     findings = []
     for p in _files(args.paths):
         root = _repo_root(p.resolve())
-        findings += check_file(p, repo_root=root, private_repos=private, repo_is_private=str(root) in private_paths)
+        findings += check_file(p, repo_root=root, private_repos=private, repo_is_private=is_private_root(root, private_paths))
     failing = [f for f in findings if f.severity == "error" or args.strict]
     if args.json:
         print(json.dumps(check_result(findings, args.strict), ensure_ascii=False, indent=1))
