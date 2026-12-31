@@ -1,5 +1,9 @@
 """odw docs adr: an ADR's front matter (its header) against opendap.adr-front-matter/v1, and what a schema cannot see."""
 import json
+import os
+import pathlib
+import subprocess
+import sys
 
 import pytest
 
@@ -125,3 +129,33 @@ def test_cli_text_and_json(folder, capsys):
 
 def test_cli_rejects_a_path_that_is_not_an_adr_folder(tmp_path, capsys):
     assert docs.main(["adr", str(tmp_path / "missing")]) == 2
+
+
+# The shared hook, run as a consumer runs it: from a repository outside this checkout, with a python3 on PATH that
+# cannot import jsonschema (a consumer's interpreter is not this project's environment).
+HOOK = pathlib.Path(__file__).resolve().parents[2] / "workspace" / "hooks" / "adr-front-matter.sh"
+ENV = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+
+def run_hook(tmp_path, *names):
+    bare = tmp_path / "bin"
+    bare.mkdir()
+    (bare / "python3").write_text(f'#!/bin/sh\nexec "{sys.executable}" -I -S "$@"\n')  # -S: no site-packages
+    (bare / "python3").chmod(0o755)
+    env = {**ENV, "PATH": f"{bare}{os.pathsep}{ENV.get('PATH', '')}"}
+    assert subprocess.run([str(bare / "python3"), "-c", "import jsonschema"], env=env,
+                          capture_output=True).returncode != 0
+    return subprocess.run([str(HOOK), *names], cwd=tmp_path, env=env, capture_output=True, text=True,
+                          stdin=subprocess.DEVNULL, timeout=300)
+
+
+def test_hook_passes_a_good_folder_outside_the_tools_root(tmp_path, folder):
+    r = run_hook(tmp_path, "docs/adr/0001-use-the-thing.md")
+    assert r.returncode == 0, r.stderr
+
+
+def test_hook_fails_a_bad_adr(tmp_path, folder):  # negative control
+    write(folder, "0002-bad.md", ACCEPTED.replace("Accepted", "Accepted, previously Draft").replace("0001", "0002"))
+    r = run_hook(tmp_path, "docs/adr/0002-bad.md")
+    assert r.returncode == 1, r.stderr
+    assert "adr-header" in r.stdout + r.stderr

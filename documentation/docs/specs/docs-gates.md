@@ -71,7 +71,7 @@ An ADR's front matter is its header, read with keys in lower case, and is the on
 | `adr-amendment-in-body` | An `## Amendment` section in the body |
 | `adr-reciprocal` | Within one folder, a `Supersedes` or `Amends` link the other ADR does not answer with `Superseded by` or `Amended by`, or the reverse; links to another component's ADRs are not followed |
 
-Every finding is an error; `--json` prints `opendap.check-result/v1`. The shared hook `adr-front-matter` runs it on each folder that holds a changed ADR; a repository adopts it once its ADRs pass.
+Every finding is an error; `--json` prints `opendap.check-result/v1`. The shared hook `adr-front-matter` runs it on each folder that holds a changed ADR, in the pinned tools checkout's uv project (which pins `jsonschema`), so it needs `uv` on the host and nothing from the consumer's Python; a repository adopts it once its ADRs pass.
 
 ## Accepted ADRs
 
