@@ -37,7 +37,7 @@ KiCad's export carries one through via with the net classes' single width and no
 3. Gives each net class its layers (`use_layer`), vias (`use_via`), clearance and **widest width**: the class routes at its widest, and `ses.py` draws each track at the class's width on its layer, so narrowing on a layer only adds clearance.
 4. Adds the planes over the board outline (or their polygon) and the keep-outs.
 5. Keeps the stage's nets and the plane nets; the other nets' pads stay as obstacles.
-6. Adds the copper of earlier stages as protected wiring.
+6. Adds the copper of earlier stages as protected wiring; the copper of a net the stage leaves out has no net, so it loads as an obstacle (Freerouting drops a wire or via whose net is not in the network).
 7. Holds every class to the board's own rules (below).
 
 ## The board's own rules

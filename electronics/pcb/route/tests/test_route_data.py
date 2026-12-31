@@ -177,6 +177,19 @@ class Rewrite(unittest.TestCase):
         self.assertEqual(specctra.kid(wire, "type"), ["type", "protect"])
         self.assertEqual(via[:4], ["via", "through", "3000", "-2000"])
 
+    def test_earlier_copper_of_a_net_outside_the_stage_has_no_net(self):
+        # Freerouting drops a wire or via whose net is not in the network ("net not found"): copper of a net the
+        # stage leaves out loads as a netless obstacle, still protected; the stage's own nets keep theirs.
+        wiring = {"tracks": [{"net": "SIG", "layer": "F.Cu", "width_mm": 0.1, "points": [[1, 2], [3, 2]]},
+                             {"net": "/DDR DQ0", "layer": "F.Cu", "width_mm": 0.1, "points": [[1, 3], [3, 3]]}],
+                  "vias": [{"net": "SIG", "via": "through", "at": [3, 2]},
+                           {"net": "/DDR DQ0", "via": "through", "at": [3, 3]}]}
+        w = specctra.kid(self.rewritten("ddr", wiring), "wiring")
+        wires, vias = specctra.kids(w, "wire"), specctra.kids(w, "via")
+        self.assertEqual([specctra.kid(x, "net") for x in wires], [None, ["net", "/DDR DQ0"]])
+        self.assertEqual([specctra.kid(x, "net") for x in vias], [None, ["net", "/DDR DQ0"]])
+        self.assertEqual([specctra.kid(x, "type") for x in wires + vias], [["type", "protect"]] * 4)
+
     def test_earlier_zones_are_planes_of_their_nets(self):
         wiring = {"tracks": [], "vias": [], "zones": [
             {"net": "SIG", "layer": "In2.Cu", "polygon_mm": [[1, 1], [2, 1], [2, 2]]}]}

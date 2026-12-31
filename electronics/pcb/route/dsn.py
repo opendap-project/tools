@@ -187,18 +187,22 @@ def rewrite(pcb, p, stage_name=None, wiring=None, rules=None):
     network[:] = [k for k in network if not (isinstance(k, list) and k[0] == "class"
                                              and not any(not isinstance(n, list) for n in k[2:]))]   # no nets left
     network[:] = [k for k in network if not (isinstance(k, list) and k[0] == "net" and k[1] not in keep)]
-    # Wiring: earlier stages' copper, protected.
+    # Wiring: earlier stages' copper, protected. Copper of a net the stage leaves out has no net: Freerouting
+    # drops a wire or via whose net is not in the network, so it loads as an obstacle instead.
     w = kid(pcb, "wiring")
     if w is None:
         w = ["wiring"]
         pcb.append(w)
+
+    def net_of(n):
+        return [["net", Quoted(n)]] if n in keep else []
     for t in (wiring or {}).get("tracks", []):
         path = ["path", t["layer"], um(t["width_mm"])]
         for x, y in t["points"]:
             path += pt(x, y)
-        w.append(["wire", path, ["net", Quoted(t["net"])], ["type", "protect"]])
+        w.append(["wire", path] + net_of(t["net"]) + [["type", "protect"]])
     for v in (wiring or {}).get("vias", []):
-        w.append(["via", Quoted(v["via"])] + pt(*v["at"]) + [["net", Quoted(v["net"])], ["type", "protect"]])
+        w.append(["via", Quoted(v["via"])] + pt(*v["at"]) + net_of(v["net"]) + [["type", "protect"]])
     # earlier stages' zones: planes of their nets (the router connects the stage's nets to them; a zone of a net
     # outside the stage, like the copper of one, loads as an obstacle without a net)
     for z in (wiring or {}).get("zones", []):
