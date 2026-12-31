@@ -132,8 +132,10 @@ def renames(repo, old, new, folder):
 
 
 def _plain(subject):
-    """A commit subject as list text: a Markdown link keeps its text (its target may be a fragment of another file)."""
-    return re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", subject)
+    """A commit subject as list text, shown as typed: a Markdown link keeps its text (its target may be a fragment of
+    another file), and the characters Markdown reads as markup (backslash, `*`, `_`, backtick) are escaped."""
+    text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", subject)
+    return re.sub(r"([\\*_`])", r"\\\1", text)
 
 
 def _section(adr_new, adr_old, ver_new, ver_old, commits, moved=None):

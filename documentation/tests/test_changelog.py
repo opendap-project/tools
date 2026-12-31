@@ -61,6 +61,21 @@ def test_release_lists_its_commits_adrs_and_versions(repo):
     assert "## Unreleased\n\nNo change." in text
 
 
+def test_a_subject_renders_literally(repo):
+    """Markdown characters of a commit subject are escaped: `*`, `_`, backticks and backslashes show as typed."""
+    write(repo, "board/docs/specs/pinout.md", SPEC.format(v="1.2"))
+    git(repo, "commit", "-q", "-am", r"Bus names: org.opendap.* to cc.opendap.Blackbird.* in a_b_c `odw` and C:\x ([notes](#n))")
+    git(repo, "tag", "v0.2.0")
+    text = changelog.render(repo / "board")
+    assert r"- Bus names: org.opendap.\* to cc.opendap.Blackbird.\* in a\_b\_c \`odw\` and C:\\x (notes)" in text
+    shutil = pytest.importorskip("shutil")
+    lint = shutil.which("markdownlint-cli2")
+    if lint:
+        (repo / "board" / "CHANGELOG.md").write_text(text)
+        r = subprocess.run([lint, str(repo / "board" / "CHANGELOG.md")], capture_output=True, text=True)
+        assert r.returncode == 0, r.stdout + r.stderr
+
+
 def test_component_without_a_release_change_is_left_out(repo):
     git(repo, "tag", "v0.2.0")
     write(repo, "board/README.md", "# Board\n")
