@@ -22,11 +22,16 @@ cargo_tools="cargo-nextest cargo-deny cargo-zigbuild"
 ignore_patterns="*.noindex target .venv .pytest_cache .ruff_cache .mypy_cache"
 opendap_plugins="opendap-cross opendap-deploy opendap-dev-key opendap-sysroot"
 
-# The workspace's host checkout: ODAP_HOST_DIR, else the host row of the workspace's repos.tsv.
+# True when FILE is not a link and belongs to the user running setup (POSIX: no test -O).
+mine() { [ ! -L "$1" ] && [ -n "$(find "$1" -prune -user "$(id -u)" 2>/dev/null)" ]; }
+
+# The workspace's host checkout: ODAP_HOST_DIR, else the host row of the workspace's repos.tsv, read only from a
+# repos.tsv this user owns (as every workspace lookup: a manifest someone else wrote never names code to build).
 host_dir() {
   [ -n "${ODAP_HOST_DIR:-}" ] && { echo "$ODAP_HOST_DIR"; return; }
   ws="$(cd "$here/../../.." && pwd)"
-  row="$(awk -F'\t' 'NR > 1 && $2 ~ /\/host$/ && $1 !~ /(^\/|\.\.)/ { print $1; exit }' "$ws/repos.tsv" 2>/dev/null || true)"
+  mine "$ws/repos.tsv" || return 1
+  row="$(awk -F'\t' 'NR > 1 && $2 ~ /\/host$/ && $1 !~ /(^\/|\.\.)/ { print $1; exit }' "$ws/repos.tsv")"
   [ -n "$row" ] && echo "$ws/$row"
 }
 
@@ -142,11 +147,11 @@ echo "== opendap"
 # maintainer tool may use opendap, never the reverse; host CLI spec §5). Installed from the workspace's host
 # checkout into ~/.local/bin, beside odw, where opendap finds its plugins.
 host="$(host_dir || true)"
-if [ -n "$host" ] && [ -f "$host/cli/Cargo.toml" ]; then
+if [ -n "$host" ] && [ -f "$host/cli/Cargo.toml" ] && mine "$host" && mine "$host/cli/Cargo.toml"; then
   (cd "$host" && CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-4}" cargo install --locked --path cli --root "$HOME/.local")
   echo "installed opendap and $opendap_plugins in ~/.local/bin"
 else
-  echo "no host checkout (ODAP_HOST_DIR, or the host row of repos.tsv): clone it with scripts/bootstrap.sh and run setup.sh again" >&2
+  echo "no host checkout of yours (ODAP_HOST_DIR, or the host row of a repos.tsv you own): clone it with scripts/bootstrap.sh and run setup.sh again" >&2
 fi
 
 echo "== Generated trees out of the Spotlight index"
