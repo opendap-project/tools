@@ -159,8 +159,8 @@ def test_a_vm_tool_is_probed_only_for_help_and_an_unknown_flag_in_the_sandbox(tm
     assert cli_probe.probe(e, tmp_path) is None
 
 
-def test_a_crate_odw_deploy_installs_is_a_device_binary(tmp_path):
-    """After system/ dissolved, the device's crates sit anywhere in blackbird: what odw deploy installs
+def test_a_crate_opendap_deploy_installs_is_a_device_binary(tmp_path):
+    """After system/ dissolved, the device's crates sit anywhere in blackbird: what opendap deploy installs
     ([package.metadata.opendap.deploy]) runs on the device; the rest runs on the host."""
     (tmp_path / "repos.tsv").write_text("path\trepository\npublic/blackbird\to/blackbird\n")
     repo(tmp_path, "public/blackbird", {
@@ -172,6 +172,13 @@ def test_a_crate_odw_deploy_installs_is_a_device_binary(tmp_path):
     })
     kinds = {k: e["kind"] for k, e in by_name(cli_inventory.inventory(tmp_path)).items()}
     assert kinds == {"blackbird-apps-led": "device-binary", "blackbird-emulator-viewer": "host-binary"}
+
+
+def test_a_script_that_runs_the_sysroot_plugin_counts_as_touching_the_system():
+    """The sysroot plugin attaches a disk image (hdiutil): a script that calls it is probed only in the sandbox."""
+    assert cli_inventory.facts([("x.sh", "opendap sysroot install --from a.tar\n")])["network"] == "opendap sysroot"
+    assert cli_inventory.facts([("x.sh", "exec opendap-sysroot get\n")])["network"] == "opendap-sysroot"
+    assert not cli_inventory.facts([("x.sh", "echo sysroot\n")])["network"]
 
 
 def test_a_rust_method_named_input_is_not_a_prompt():

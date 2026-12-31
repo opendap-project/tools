@@ -19,7 +19,7 @@ Roots are the paths of the workspace's `repos.tsv`; `--root` limits the run to s
 | --- | --- | --- |
 | `umbrella` | `odw`, `opendap` | `opendap` and `odw` plugins |
 | `plugin` | `odw-*`, `opendap-*` | `opendap` and `odw` plugins |
-| `device-binary` | Cargo binaries of a crate `odw deploy` installs (`[package.metadata.opendap.deploy]`) and of a HAT's `software/`; files an image installs (`mkosi.extra/`) | device binaries |
+| `device-binary` | Cargo binaries of a crate `opendap deploy` installs (`[package.metadata.opendap.deploy]`) and of a HAT's `software/`; files an image installs (`mkosi.extra/`) | device binaries |
 | `host-binary` | every other Cargo binary, and other files in a `bin/` folder | device binaries |
 | `script` | everything else | repository scripts, generators, studies |
 | `hook` | files under `hooks/`, files a `.pre-commit-hooks.yaml` or a plugin's `hooks.json` runs, and image build scripts (`*.chroot`) | hooks |

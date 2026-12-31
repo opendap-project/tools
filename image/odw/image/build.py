@@ -8,10 +8,6 @@ from odw import clikit
 
 from . import profiles, vm
 
-HERE = pathlib.Path(__file__).resolve()
-DEV_KEY = HERE.parents[2] / "bin" / "odw-dev-key"
-
-
 def check_fonts(fonts):
     """Every .otf of the fonts folder is a font, not a Git LFS pointer."""
     ui = fonts.parent.parent
@@ -23,15 +19,17 @@ def check_fonts(fonts):
                                       f"git -C {ui} lfs pull")
 
 
-def dev_key_tree(dry_run):
-    if dry_run:
-        subprocess.run([str(DEV_KEY), "tree", "--dry-run"], check=True, stdout=subprocess.DEVNULL)
-        return profiles.data_dir() / "dev-ssh" / "tree"
-    r = subprocess.run([str(DEV_KEY), "tree"], check=False, stdout=subprocess.PIPE, text=True)
-    if r.returncode:
-        raise clikit.CliError("dev_key.failed", "odw dev-key tree failed", "its output above says why",
-                              "odw dev-key create")
-    return pathlib.Path(r.stdout.strip())
+def dev_key_tree():
+    """The development key's image tree, read by the layout `opendap dev-key` keeps and documents (host CLI spec §5):
+    $XDG_DATA_HOME/opendap/dev-ssh/tree, holding root/.ssh/authorized_keys. A maintainer tool may use the developer
+    tool, never the reverse; this one only reads the shared layout and never makes the key, so a missing tree fails,
+    dry run or not (a dry run checks the inputs), with the command that makes it."""
+    tree = profiles.data_dir() / "dev-ssh" / "tree"
+    if not (tree / "root" / ".ssh" / "authorized_keys").is_file():
+        raise clikit.CliError("dev_key.missing", f"no development key tree at {tree}",
+                              "qemu images carry the development key; opendap makes it and its tree",
+                              "opendap dev-key create")
+    return tree
 
 
 def mkosi_args(profile, bsp=None, dry_run=False):
@@ -45,7 +43,7 @@ def mkosi_args(profile, bsp=None, dry_run=False):
     # The development key opens root SSH: it goes only into an image for the profile's own board (the virtual
     # board), never into one built with another board's BSP.
     if want["dev_key"] and bsp_dir == default_bsp:
-        args.append(f"--extra-tree={dev_key_tree(dry_run)}")
+        args.append(f"--extra-tree={dev_key_tree()}")
     if bsp_dir:
         if not (bsp_dir / "mkosi.conf").is_file():
             raise clikit.CliError("image.bsp_invalid", f"{bsp_dir} is not a board support package (no mkosi.conf)",

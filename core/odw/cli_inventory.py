@@ -26,7 +26,7 @@ UMBRELLAS = {"odw", "opendap"}
 PLUGIN = re.compile(r"^(odw|opendap)-[a-z][a-z0-9-]*$")
 SKIP = re.compile(r"(^|/)(tests?|fixtures|vendor|__pycache__)/|(^|/)test_[^/]*$|(^|/)__init__\.py$")
 SCRIPT_SUFFIXES = {"", ".py", ".sh"}
-# Roots whose Cargo binaries run on the device, besides the crates odw deploy installs; every other runs on the host.
+# Roots whose Cargo binaries run on the device, besides the crates opendap deploy installs; every other runs on the host.
 DEVICE_ROOTS = re.compile(r"^public/(blackbird/)?system(/|$)|^public/hats/[^/]+/software(/|$)")
 
 FACTS = {
@@ -51,7 +51,7 @@ WRITES = {
 }
 NO_WRITE_TARGETS = re.compile(r">\s*/dev/null|>&2|2>&1|open\(os\.devnull")
 NETWORK = re.compile(r"\blimactl\b|qemu-syste[m]|\bssh\b|\bscp\b|\brsync\b|urllib\.request|\brequests\b|\bcurl\b|\bwget\b"
-                     r"|\bsudo\b|socket_vmne[t]|launchct[l]|\bodw-sysroot\b"
+                     r"|\bsudo\b|socket_vmne[t]|launchct[l]|\bopendap[ -]sysroot\b"
                      r"|\bhdiutil\b|\bdiskutil\b|\bosascript\b|\bpkill\b|\bkillall\b")
 BAD_EXIT = {
     "sh": re.compile(r"\bexit\s+([3-9]|[1-9]\d+)\b|\bdie\s+\"[^\"]*\"\s+([3-9]|[1-9]\d+)\b"),
@@ -262,7 +262,7 @@ def _cargo_bins(repo, files):
             if m:
                 bins.setdefault(m.group(1), b)
         deps = sorted(data.get("dependencies", {}))
-        # What odw deploy installs on a device ([package.metadata.opendap.deploy]) runs there.
+        # What opendap deploy installs on a device ([package.metadata.opendap.deploy]) runs there.
         deployed = "deploy" in data.get("package", {}).get("metadata", {}).get("opendap", {})
         for name, entry in sorted(bins.items()):
             entry = entry if entry.startswith(prefix) else f"{prefix}{entry}"

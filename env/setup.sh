@@ -10,7 +10,7 @@ setup.sh: set up an OpenDAP developer host (macOS); safe to run again
 usage: public/tools/env/setup.sh [--check [--json]]
 
   (none)    install and update everything: Homebrew packages, Git LFS, the Rust targets and cargo tools,
-            KiCad's Interactive HTML BOM, odw on ~/.local/bin, the global Git ignore
+            KiCad's Interactive HTML BOM, odw and opendap (with its plugins) on ~/.local/bin, the global Git ignore
   --check   install nothing: say what is missing, one line each, and exit 1 if anything is
   --json    with --check: one opendap.check-result/v1 document on stdout
   -h, --help  show this help
@@ -20,6 +20,15 @@ USAGE
 targets="aarch64-unknown-linux-gnu aarch64-unknown-linux-musl thumbv6m-none-eabi thumbv8m.main-none-eabihf riscv32imac-unknown-none-elf"
 cargo_tools="cargo-nextest cargo-deny cargo-zigbuild"
 ignore_patterns="*.noindex target .venv .pytest_cache .ruff_cache .mypy_cache"
+opendap_plugins="opendap-cross opendap-deploy opendap-dev-key opendap-sysroot"
+
+# The workspace's host checkout: ODAP_HOST_DIR, else the host row of the workspace's repos.tsv.
+host_dir() {
+  [ -n "${ODAP_HOST_DIR:-}" ] && { echo "$ODAP_HOST_DIR"; return; }
+  ws="$(cd "$here/../../.." && pwd)"
+  row="$(awk -F'\t' 'NR > 1 && $2 ~ /\/host$/ && $1 !~ /(^\/|\.\.)/ { print $1; exit }' "$ws/repos.tsv" 2>/dev/null || true)"
+  [ -n "$row" ] && echo "$ws/$row"
+}
 
 global_ignore() {
   ignore="${XDG_CONFIG_HOME:-$HOME/.config}/git/ignore"
@@ -49,6 +58,9 @@ check() {
     if command -v "$c" >/dev/null 2>&1; then report ok "$c"; else report no "$c: cargo binstall -y --locked $c"; fi
   done
   if [ -x "$HOME/.local/bin/odw" ]; then report ok "odw on ~/.local/bin"; else report no "odw on ~/.local/bin: run setup.sh"; fi
+  for b in opendap $opendap_plugins; do
+    if [ -x "$HOME/.local/bin/$b" ]; then report ok "$b on ~/.local/bin"; else report no "$b on ~/.local/bin: run setup.sh"; fi
+  done
   ignore="$(global_ignore)"
   for pattern in $ignore_patterns; do
     if [ -f "$ignore" ] && grep -qxF "$pattern" "$ignore"; then report ok "global Git ignore: $pattern"; else report no "global Git ignore: $pattern ($ignore)"; fi
@@ -124,6 +136,18 @@ old="$HOME/.local/bin/odapkit"
 if [ -L "$old" ] && case "$(readlink "$old")" in */host/bin/odapkit) true ;; *) false ;; esac; then rm "$old"; fi
 case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) echo "Add ~/.local/bin to PATH to run odw" >&2 ;; esac
 echo "linked ~/.local/bin/odw; odw help lists the tools"
+
+echo "== opendap"
+# The developer CLI and its plugins (opendap cross, deploy, dev-key, sysroot): maintainers use them too (a
+# maintainer tool may use opendap, never the reverse; host CLI spec §5). Installed from the workspace's host
+# checkout into ~/.local/bin, beside odw, where opendap finds its plugins.
+host="$(host_dir || true)"
+if [ -n "$host" ] && [ -f "$host/cli/Cargo.toml" ]; then
+  (cd "$host" && CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-4}" cargo install --locked --path cli --root "$HOME/.local")
+  echo "installed opendap and $opendap_plugins in ~/.local/bin"
+else
+  echo "no host checkout (ODAP_HOST_DIR, or the host row of repos.tsv): clone it with scripts/bootstrap.sh and run setup.sh again" >&2
+fi
 
 echo "== Generated trees out of the Spotlight index"
 # odw noindex renames target/, .venv/ and test caches to <name>.noindex behind a symlink; the global

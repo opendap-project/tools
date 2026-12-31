@@ -133,7 +133,7 @@ repos:
         entry: sh -c 'cd image && tests/cli.sh'
         language: system
         pass_filenames: false
-        files: ^image/(?:(bin|lib|odw|tests)/|tools\.toml$)
+        files: ^image/(?:(bin|odw|tests)/|tools\.toml$)
   # parts/
   - repo: local
     hooks:

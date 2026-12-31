@@ -64,7 +64,7 @@ def test_the_inputs_come_from_the_table_not_from_a_case_per_profile(bb):
 
 
 def test_mkosi_args_pass_the_bsp_and_fonts_and_bsp_replaces_it(bb, tmp_path, monkeypatch):
-    monkeypatch.setattr(build, "dev_key_tree", lambda dry: tmp_path / "tree")
+    monkeypatch.setattr(build, "dev_key_tree", lambda: tmp_path / "tree")
     args = build.mkosi_args("qemu", dry_run=True)
     assert args == [f"--extra-tree={tmp_path / 'tree'}", f"--include={(bb / 'emulator/export/bsp').resolve()}",
                     f"--extra-tree={bb / 'ui/export/fonts'}:/usr/share/fonts/blackbird"]
@@ -79,15 +79,27 @@ def test_mkosi_args_pass_the_bsp_and_fonts_and_bsp_replaces_it(bb, tmp_path, mon
     assert build.mkosi_args("sysroot", dry_run=True) == []
 
 
+def test_the_dev_key_tree_is_read_by_the_layout_opendap_keeps(tmp_path, monkeypatch):
+    """odw image only reads `opendap dev-key`'s documented layout; a missing tree names the command that makes it."""
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    with pytest.raises(clikit.CliError) as e:
+        build.dev_key_tree()
+    assert e.value.code == "dev_key.missing" and "opendap dev-key create" in str(e.value.fix)
+    tree = tmp_path / "opendap" / "dev-ssh" / "tree"
+    (tree / "root" / ".ssh").mkdir(parents=True)
+    (tree / "root" / ".ssh" / "authorized_keys").write_text("ssh-ed25519 AAAA opendap development\n")
+    assert build.dev_key_tree() == tree
+
+
 def test_a_bsp_without_mkosi_conf_is_refused(bb, tmp_path, monkeypatch):
-    monkeypatch.setattr(build, "dev_key_tree", lambda dry: tmp_path / "tree")
+    monkeypatch.setattr(build, "dev_key_tree", lambda: tmp_path / "tree")
     with pytest.raises(clikit.CliError) as e:
         build.mkosi_args("qemu", bsp=str(tmp_path), dry_run=True)
     assert e.value.code == "image.bsp_invalid"
 
 
 def test_a_git_lfs_pointer_is_not_a_font(bb, tmp_path, monkeypatch):
-    monkeypatch.setattr(build, "dev_key_tree", lambda dry: tmp_path / "tree")
+    monkeypatch.setattr(build, "dev_key_tree", lambda: tmp_path / "tree")
     (bb / "ui/export/fonts/B.otf").write_text("version https://git-lfs.github.com/spec/v1\n")
     with pytest.raises(clikit.CliError) as e:
         build.mkosi_args("oci", dry_run=True)
@@ -95,7 +107,7 @@ def test_a_git_lfs_pointer_is_not_a_font(bb, tmp_path, monkeypatch):
 
 
 def test_a_dry_run_build_changes_nothing(bb, tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(build, "dev_key_tree", lambda dry: tmp_path / "tree")
+    monkeypatch.setattr(build, "dev_key_tree", lambda: tmp_path / "tree")
     out = build.build("sysroot", dry_run=True)
     assert out == profiles.output("sysroot")
     assert "would build sysroot" in capsys.readouterr().err
