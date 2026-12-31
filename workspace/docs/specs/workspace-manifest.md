@@ -14,8 +14,8 @@ The workspace is a folder of independent git repositories. Its manifest, `manife
 schema = "opendap.workspace-manifest/v1"
 
 [overlay]                                  # the private overlay, cloned by whoever can reach it
-path = "private/workspace-private"
-repository = "opendap-project/workspace-private"
+path = "private/overlay"                   # private/<name>
+repository = "example-org/overlay"
 
 [[repository]]
 path = "public/tools"                      # the folder, from the workspace root
