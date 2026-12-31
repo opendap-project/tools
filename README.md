@@ -14,7 +14,7 @@
 | [`mechanical/`](mechanical/README.md) | Mechanical tooling: the FreeCAD export and `odw render`'s CAD adapters |
 | [`measure/`](measure/README.md) | Measurement tooling for OpenDAP: motion recorded on screen and measured (`odw motion`) |
 
-Each folder keeps its own `README.md`, `CLAUDE.md` and `REUSE.toml`; the licence texts are in `LICENSES/`. The former `toolkit-hardware`, `toolkit-host`, `toolkit-image`, `toolkit-verify` and `toolkit-hooks` repositories came here with their history ([RFC 0017](https://github.com/opendap-project/rfcs/blob/main/text/0017-naming-and-topology.md)), and their content is now in the domain folders; `odap-inject` moved to Blackbird.
+Each folder keeps its own `README.md` and `CLAUDE.md`; the licence texts are in `LICENSES/`. The former `toolkit-hardware`, `toolkit-host`, `toolkit-image`, `toolkit-verify` and `toolkit-hooks` repositories came here with their history ([RFC 0017](https://github.com/opendap-project/rfcs/blob/main/text/0017-naming-and-topology.md)), and their content is now in the domain folders; `odap-inject` moved to Blackbird.
 
 ## Tests
 
@@ -37,4 +37,4 @@ The other direction holds too: a tool that commits (`odw rename`) runs git in th
 
 ## License
 
-This repository follows the [REUSE](https://reuse.software) layout: licence texts in `LICENSES/`, and each folder's `REUSE.toml` maps its paths. Copyright © 2026 The OpenDAP Project.
+This repository follows the [REUSE](https://reuse.software) layout: licence texts in `LICENSES/`, and the root `REUSE.toml` maps every path. Copyright © 2026 The OpenDAP Project.

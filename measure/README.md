@@ -14,7 +14,7 @@ Measurement tooling for OpenDAP: what a session shows or plays, recorded and mea
 
 ## License
 
-This repository follows the [REUSE](https://reuse.software) layout: license texts live in `LICENSES/` and `REUSE.toml` maps each path to its license.
+This folder follows the [REUSE](https://reuse.software) layout: license texts live in the root's `LICENSES/` and the root's `REUSE.toml` maps each path to its license.
 
 - Default: **GNU GPL v3.0 or later** (`GPL-3.0-or-later`)
 - Markdown files and `docs/`: **Creative Commons Attribution-ShareAlike 4.0** (`CC-BY-SA-4.0`)

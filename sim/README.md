@@ -12,7 +12,7 @@ The study runner of the tools root: a board's simulation regression checks, run 
 
 ## License
 
-This folder follows the [REUSE](https://reuse.software) layout: license texts live in the root's `LICENSES/` and `REUSE.toml` maps each path to its license.
+This folder follows the [REUSE](https://reuse.software) layout: license texts live in the root's `LICENSES/` and the root's `REUSE.toml` maps each path to its license.
 
 - Default: **GNU GPL v3.0 or later** (`GPL-3.0-or-later`)
 - Markdown files and `docs/`: **Creative Commons Attribution-ShareAlike 4.0** (`CC-BY-SA-4.0`)

@@ -15,3 +15,276 @@ SPDX-License-Identifier = "MIT"
 path = ["pyproject.toml", "uv.lock", "conftest.py"]
 SPDX-FileCopyrightText = "2026 The OpenDAP Project"
 SPDX-License-Identifier = "GPL-3.0-or-later"
+
+# ---- core/ ----
+
+[[annotations]]
+path = "core/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = "core/**/*.md"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+[[annotations]]
+path = "core/docs/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+# The render fixture's schematic: a copy of libs' kicad/examples/load-switch and its drawing sheet (CERN-OHL-W-2.0).
+[[annotations]]
+path = ["core/render/tests/fixtures/component/hardware/demo/*.kicad_sch", "core/render/tests/fixtures/component/hardware/demo/load-switch.kicad_pro", "core/render/tests/fixtures/component/hardware/demo/sym-lib-table", "core/render/tests/fixtures/component/hardware/demo/example.kicad_sym", "core/render/tests/fixtures/component/hardware/drawing-sheets/**"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "CERN-OHL-W-2.0"
+
+# ---- documentation/ ----
+
+[[annotations]]
+path = "documentation/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = "documentation/**/*.md"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+[[annotations]]
+path = "documentation/docs/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+# ---- electronics/ ----
+
+[[annotations]]
+path = "electronics/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = "electronics/**/*.md"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+[[annotations]]
+path = "electronics/docs/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+# Schemas others build on: MPL-2.0.
+[[annotations]]
+path = "electronics/schemas/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "MPL-2.0"
+
+# The craft rules: the craft standard's rule tables as data (libs kicad/docs, CC-BY-SA-4.0).
+[[annotations]]
+path = "electronics/craft/rules.toml"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+# Schematic craft-check fixtures: copied from libs' kicad/examples/load-switch and its drawing
+# sheet (CERN-OHL-W-2.0), and derived from them by make_fixture.py.
+[[annotations]]
+path = ["electronics/schematic/craft/tests/fixtures/good/**", "electronics/schematic/craft/tests/fixtures/bad/**", "electronics/schematic/craft/tests/fixtures/drawing-sheets/**", "electronics/schematic/craft/tests/fixtures/bad.kicad_sym"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "CERN-OHL-W-2.0"
+
+# Library generator fixture: part, land, tail and BGA data copied from libs' kicad/generator (CERN-OHL-W-2.0),
+# and the library odw library writes from it.
+[[annotations]]
+path = "electronics/library/tests/fixtures/library/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "CERN-OHL-W-2.0"
+
+# ---- env/ ----
+
+[[annotations]]
+path = "env/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = "env/**/*.md"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+[[annotations]]
+path = "env/docs/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+# Patches to QEMU files under the MIT licence (audio/), carried until QEMU has the fixes.
+[[annotations]]
+path = "env/qemu/patches/**"
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 The OpenDAP Project", "2021 Red Hat, Inc.", "2004-2005 Vassili Karpov (malc)", "1998 Fabrice Bellard"]
+SPDX-License-Identifier = "MIT"
+
+# ---- image/ ----
+
+[[annotations]]
+path = "image/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = "image/**/*.md"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+[[annotations]]
+path = "image/docs/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+# ---- measure/ ----
+
+[[annotations]]
+path = "measure/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = "measure/**/*.md"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+[[annotations]]
+path = "measure/docs/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+# ---- mechanical/ ----
+
+[[annotations]]
+path = "mechanical/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = "mechanical/**/*.md"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+[[annotations]]
+path = "mechanical/docs/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+# ---- parts/ ----
+
+[[annotations]]
+path = "parts/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = "parts/**/*.md"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+[[annotations]]
+path = "parts/docs/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+# ---- schemas/ ----
+
+# Tests and fixtures: GPL-3.0-or-later, as the tools that read them.
+[[annotations]]
+path = "schemas/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+# The schemas others build on: MPL-2.0.
+[[annotations]]
+path = "schemas/*.schema.json"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "MPL-2.0"
+
+[[annotations]]
+path = "schemas/**/*.md"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+# ---- sim/ ----
+
+[[annotations]]
+path = "sim/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = "sim/**/*.md"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+[[annotations]]
+path = "sim/docs/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+# ---- workspace/ ----
+
+[[annotations]]
+path = "workspace/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = "workspace/**/*.md"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+[[annotations]]
+path = "workspace/docs/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+# The dispatch crate is a library the opendap CLI builds on.
+[[annotations]]
+path = "workspace/dispatch/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The OpenDAP Project"
+SPDX-License-Identifier = "MPL-2.0"
