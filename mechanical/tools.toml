@@ -1,0 +1,11 @@
+# The tools this folder adds to the maintainers' umbrella command (command standard §3).
+schema = "opendap.tools/v1"
+front = "odw"
+
+[[tool]]
+name = "mech"
+summary = "Measure interference and clearance between STEP bodies (FreeCAD) as an evaluation matrix"
+entry = "bin/odw-mech"
+audience = "maintainer"
+stability = "preview"
+probe = ["--help"]

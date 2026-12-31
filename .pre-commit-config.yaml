@@ -155,6 +155,16 @@ repos:
         language: system
         pass_filenames: false
         files: ^(?:core/clihost\.py$|core/odw/fetch\.py$|sim/)
+  # mechanical/
+  - repo: local
+    hooks:
+      # odw mech interfere: the spec, verdicts and matrix, and one FreeCAD run on two boxes (skipped without FreeCAD).
+      - id: mech-interfere-tests
+        name: mechanical odw mech interfere tests (interfere/tests)
+        entry: sh -c 'cd mechanical/interfere && python3 -m unittest discover -q tests'
+        language: system
+        pass_filenames: false
+        files: ^mechanical/(?:interfere/|bin/odw-mech$|tools\.toml$)
   # measure/
   - repo: local
     hooks:
