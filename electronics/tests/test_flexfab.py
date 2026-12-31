@@ -53,6 +53,16 @@ class FlexFab(unittest.TestCase):
         self.assertIn("inside radius 1.7 mm, angle 180 deg, static", r.stdout)
         self.assertIn("t = 0.2 mm", r.stdout)
 
+    def test_table_prints_each_thickness_once(self):
+        sys.path.insert(0, os.path.dirname(TOOL))
+        import flexfab
+        doc = {"board": "b.kicad_pcb", "process": "flex", "layers": [], "bends": [],
+               "stiffeners": [{"layer": "B.Stiffener.FR4", "thickness_mm": ["0.2", "0.2", "0.3", "0.2"]},
+                              {"layer": "F.Stiffener.PI", "thickness_mm": []}]}
+        out = flexfab.table(doc)
+        self.assertIn("B.Stiffener.FR4    t = 0.2, 0.3 mm\n", out)
+        self.assertIn("F.Stiffener.PI     t = ? mm\n", out)
+
     def test_line_modes(self):
         good = os.path.join(FIX, "flex-good.kicad_pcb")
         self.assertEqual(run(good, "--layers").stdout, "User.14\nUser.17\n")

@@ -52,7 +52,9 @@ def _flex(doc):
            "stiffener and the bend lines have their own Gerber and are on the flex drawing." % doc["process"], ""]
     if doc.get("stiffeners"):
         out += ["| Stiffener layer | Thickness |", "|---|---|"]
-        out += ["| %s | %s mm |" % (s["layer"], ", ".join(s["thickness_mm"]) or "not drawn")
+        # Each distinct thickness once (flexfab.thicknesses; that module loads the craft rules, this one does not).
+        out += ["| %s | %s |" % (s["layer"], ("%s mm" % ", ".join(dict.fromkeys(s["thickness_mm"])))
+                                 if s["thickness_mm"] else "not drawn")
                 for s in doc["stiffeners"]]
         out.append("")
     if doc.get("bends"):

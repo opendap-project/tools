@@ -94,10 +94,16 @@ def analyse(pcb, cfg):
     return doc
 
 
+def thicknesses(stiffener):
+    """A stiffener layer's distinct thickness texts, in drawing order, as one string ("0.2, 0.3"); one stiffener
+    outline per text, so a layer with several outlines of one thickness names it once."""
+    return ", ".join(dict.fromkeys(stiffener["thickness_mm"]))
+
+
 def table(doc):
     lines = ["Flex fabrication table: %s (process %s)" % (doc["board"], doc["process"]), "", "Layers:"]
     lines += ["  %-8s %-18s %d item(s)" % (l["id"], l["name"], l["items"]) for l in doc["layers"]]
-    lines += ["", "Stiffeners:"] + ["  %-18s t = %s mm" % (s["layer"], ", ".join(s["thickness_mm"]) or "?")
+    lines += ["", "Stiffeners:"] + ["  %-18s t = %s mm" % (s["layer"], thicknesses(s) or "?")
                                     for s in doc["stiffeners"]]
     lines += ["", "Bends:"] + ["  %-20s inside radius %g mm, angle %g deg, %s" % (b["name"], b["radius_mm"],
                                                                               b["angle_deg"], b["type"])

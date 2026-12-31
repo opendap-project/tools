@@ -121,6 +121,11 @@ class Notes(unittest.TestCase):
         self.assertIn("| B.Stiffener.FR4 | 0.2 mm |", md)
         self.assertIn("| BEND1_R1.7_A180_S | 1.7 mm | 180 deg | static |", md)
         self.assertNotIn("Flexible circuit", notes.render(FACTS, None, None, "r1", flex_doc=dict(doc, process="rigid")))
+        twice = dict(doc, stiffeners=[{"layer": "B.Stiffener.FR4", "thickness_mm": ["0.2", "0.2", "0.1"]},
+                                      {"layer": "F.Stiffener.PI", "thickness_mm": []}])
+        md = notes.render(FACTS, None, None, "r1", flex_doc=twice)
+        self.assertIn("| B.Stiffener.FR4 | 0.2, 0.1 mm |", md)
+        self.assertIn("| F.Stiffener.PI | not drawn |", md)
 
 
 @unittest.skipUnless(os.path.exists(KICAD_PY), "KiCad's Python not found")
