@@ -36,7 +36,7 @@ A line is what the fab BOM groups: the board's footprints that are in the BOM (n
 | `mpn` | every part has Manufacturer and MPN, one manufacturer | — | a part without either, or one MPN with several manufacturers | — |
 | `lifecycle` | the libs part data (`kicad/generator/parts/`, `bga/`) or part record (`records/`) gives an active status (Active, Production) | a generic resistor or capacitor (footprint `R_*`, `C_*`): libs keeps no part record for parts chosen by value (PLIB-003) | no record; or the status says NRND, EOL, obsolete, last time buy or discontinued | the maker states no status (`Not stated`, `Not read`), or the word is not recognised |
 | `datasheet` | a `datasheet` file of the MPN in `parts/manifest.toml` with a sha256 (and, with `--cache`, cached with that sha256) | no sha256; only a URL in the footprint's Datasheet field; not in the cache | no datasheet at all | — |
-| `land` | libs generator data with a citation (`land_pattern` manufacturer or drawing, BGA data, land, tail), or a land check `status = "verified"` | `land_pattern = "ipc7351b"`: derived from the package drawing, the maker publishes no land | a libs footprint with no generator data | a value of the land data marked **UNVERIFIED** (the reason names where), a land check `status = "unverified"`, or no source at all |
+| `land` | libs generator data with a citation (`land_pattern` manufacturer or drawing, BGA data, land, tail), or a land check `status = "verified"` | `land_pattern = "ipc7351b"`: derived from the package drawing, the maker publishes no land; a land check `status = "deviates"`: compared, and outside the maker's land (the reason gives the numbers) | a libs footprint with no generator data | a value of the land data marked **UNVERIFIED** (the reason names where), a land check `status = "unverified"`, or no source at all |
 | `model` | every part has a 3D model whose file exists | — | no model, or a file that is not there | a path variable is not set |
 | `cpl` | the anchor is the body centre and pin 1 is in the zero orientation | the anchor is off the body centre, or the footprint needs a turn to reach the zero orientation | — | pin 1 is at the body centre, or the footprint is not found |
 | `pos` (`--package`) | every part of the line that is in the pick-and-place is there with the board's position, rotation and side | — | missing or different | — |
@@ -60,10 +60,10 @@ schema = "opendap.land-checks/v1"
 
 [[land]]
 footprint = "Lib:Name"          # or the bare footprint name
-mpns = ["GRM155R61A225KE95D"]   # optional: only these parts; empty or absent = every part on the footprint
-status = "verified"             # verified | unverified
+mpns = ["GRM15*"]               # optional: only these parts (shell patterns); empty or absent = every part on it
+status = "verified"             # verified (within the maker's land) | deviates (compared, outside it) | unverified
 source = "Murata GRM155 data sheet, p. 18, Figure 'Land pattern'"   # document, revision, page, figure
-reason = "..."                  # required when unverified: what the drawing does not give
+reason = "..."                  # required when deviates (the numbers) or unverified (what was not read or not given)
 ```
 
 ## 5. Sources

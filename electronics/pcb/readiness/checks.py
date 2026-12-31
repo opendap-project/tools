@@ -4,6 +4,7 @@ A line is what the fab package's BOM groups: the parts of the board in the BOM, 
 (`odw pcb fab`, kicad-cli sch export bom --group-by Value,Footprint,MPN). States are the matrix engine's: pass,
 warning, fail, unverified, n/a. Every rule and its source is in docs/specs/assembly-readiness.md.
 """
+import fnmatch
 import math
 import os
 
@@ -87,9 +88,12 @@ def land(line, libs, checks):
             return "warning", where + "; derived by IPC-7351B from the package drawing, not the maker's own land"
         return "pass", where
     for c in checks:
-        if c["footprint"] in (line["fpid"], line["fp"]) and (not c.get("mpns") or line["mpn"] in c["mpns"]):
-            if c.get("status") == "verified":
+        if c["footprint"] in (line["fpid"], line["fp"]) and (not c.get("mpns") or any(fnmatch.fnmatchcase(line["mpn"], m) for m in c["mpns"])):
+            status = c.get("status")
+            if status == "verified":
                 return "pass", f"checked: {c['source']}"
+            if status == "deviates":
+                return "warning", f"{c['source']}: {c.get('reason', 'differs from the drawing')}"
             return "unverified", f"{c.get('source', 'no source')}: {c.get('reason', 'not checked')}"
     return "unverified", f"{line['fpid']}: not generated from a cited land and no land check recorded"
 

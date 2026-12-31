@@ -132,6 +132,12 @@ mpns = ["RC0402"]
 status = "verified"
 source = "Acme RC p. 3, Figure 2"
 [[land]]
+footprint = "acme:SOT-3"
+mpns = ["Q1-*"]
+status = "deviates"
+source = "Acme Q p. 4"
+reason = "pads 0.2 mm longer"
+[[land]]
 footprint = "XTAL"
 status = "unverified"
 source = "Acme Y p. 2"
@@ -243,10 +249,16 @@ class Checks(Base):
         state, why = self.cell(m, "U2-QUIET", "land")
         self.assertEqual(state, "unverified")
         self.assertIn("footprint.pads[0].cite", why)
-        self.assertEqual(self.cell(m, "Q1-OLD", "land")[0], "warning")         # ipc7351b
+        self.assertEqual(self.cell(m, "Q1-OLD", "land")[0], "warning")         # ipc7351b in libs wins over a check
         self.assertEqual(self.cell(m, "RC0402", "land"), ("pass", "checked: Acme RC p. 3, Figure 2"))
         self.assertEqual(self.cell(m, "1k", "land")[0], "unverified")           # no MPN: the check names one
         self.assertIn("no pad length", self.cell(m, "Y1", "land")[1])
+
+    def test_land_check_statuses_and_patterns(self):
+        line = {"lib_in_libs": False, "fpid": "acme:SOT-3", "fp": "SOT-3", "mpn": "Q1-OLD"}
+        lands = [{"footprint": "acme:SOT-3", "mpns": ["Q1-*"], "status": "deviates", "source": "S", "reason": "R"}]
+        self.assertEqual(checks.land(line, None, lands), ("warning", "S: R"))
+        self.assertEqual(checks.land(dict(line, mpn="Q2"), None, lands)[0], "unverified")
 
     def test_model(self):
         m = self.matrix()
