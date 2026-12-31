@@ -61,6 +61,9 @@ def check(p):
         w = c.get("width_mm")
         if isinstance(w, dict) and any(L not in layers for L in w):
             raise ProfileError("[[class]] %s: width_mm names a layer that is not copper" % cname)
+        cl = c.get("clearance_mm")
+        if isinstance(cl, dict) and (not cl or any(L not in layers for L in cl)):
+            raise ProfileError("[[class]] %s: clearance_mm names a layer that is not copper" % cname)
         n = c.get("neck_mm")
         if n is not None:
             widths = list(w.values()) if isinstance(w, dict) else [w if w is not None else default["width_mm"]]
@@ -113,6 +116,15 @@ def width_on(p, cls, layer):
     if isinstance(w, dict):
         return w.get(layer, max(w.values()))
     return w
+
+
+def clearance_on(p, cls, layer):
+    """Clearance (mm) of a class on a layer: one value, or a table per layer (a layer it leaves out takes the
+    table's largest)."""
+    c = (cls or {}).get("clearance_mm", p["default"]["clearance_mm"])
+    if isinstance(c, dict):
+        return c.get(layer, max(c.values()))
+    return c
 
 
 def pour_width_on(cls, layer):

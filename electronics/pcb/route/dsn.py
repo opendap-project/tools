@@ -163,7 +163,7 @@ def rewrite(pcb, p, stage_name=None, wiring=None, rules=None):
         keep.update(kept)
         layers = (cls or {}).get("layers") or p["signal_layers"]
         use_vias = (cls or {}).get("vias") or p["default"]["vias"]
-        clearance = (cls or {}).get("clearance_mm", p["default"]["clearance_mm"])
+        clr = {L: prof.clearance_on(p, cls, L) for L in layers}
         width = prof.route_width(p, cls)
         if rules is not None:
             fl = _floors(rules, _kicad_names(c[1]), layers)
@@ -177,12 +177,15 @@ def rewrite(pcb, p, stage_name=None, wiring=None, rules=None):
                     raise prof.ProfileError("[[class]] " + "; ".join(bad))
             else:
                 width = max([width] + [f[0] for f in fl.values()])
-            clearance = max([clearance] + [f[1] for f in fl.values()])
+            clr = {L: max(v, fl[L][1]) for L, v in clr.items()}
+        # one clearance for the class, the least of its layers; a layer that keeps more gets a layer_rule
+        clearance = min(clr.values())
         c[:] = [c[0], c[1]] + kept + [
             ["circuit", ["use_via"] + [Quoted(v) for v in use_vias], ["use_layer"] + list(layers)],
             ["rule", ["width", um(width)], ["clearance", um(clearance)]],
-        ]
-    network[:] = [k for k in network if not (isinstance(k, list) and k[0] == "class" and len(k) == 4)]
+        ] + [["layer_rule", L, ["rule", ["clearance", um(v)]]] for L, v in clr.items() if v > clearance + 1e-9]
+    network[:] = [k for k in network if not (isinstance(k, list) and k[0] == "class"
+                                             and not any(not isinstance(n, list) for n in k[2:]))]   # no nets left
     network[:] = [k for k in network if not (isinstance(k, list) and k[0] == "net" and k[1] not in keep)]
     # Wiring: earlier stages' copper, protected.
     w = kid(pcb, "wiring")

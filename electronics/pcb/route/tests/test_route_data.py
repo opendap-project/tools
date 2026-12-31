@@ -92,10 +92,24 @@ class Profile(unittest.TestCase):
 
 
 class Rewrite(unittest.TestCase):
-    def rewritten(self, stage=None, wiring=None):
+    def rewritten(self, stage=None, wiring=None, p=None):
         t = specctra.parse(load("tiny.dsn"))
-        dsn.rewrite(t, profile(), stage, wiring)
+        dsn.rewrite(t, p or profile(), stage, wiring)
         return specctra.parse(specctra.dump(t))
+
+    def test_a_clearance_per_layer_is_a_layer_rule_over_the_least(self):
+        p = profile()
+        p["class"][0]["clearance_mm"] = {"In2.Cu": 0.31, "B.Cu": 0.1}
+        net = specctra.kid(self.rewritten(p=p), "network")
+        ddr = [c for c in specctra.kids(net, "class") if c[1].startswith("DDR_50SE")][0]
+        self.assertEqual(specctra.kid(ddr, "rule")[2], ["clearance", "100"])
+        self.assertEqual(specctra.kids(ddr, "layer_rule"), [["layer_rule", "In2.Cu", ["rule", ["clearance", "310"]]]])
+
+    def test_a_clearance_table_names_copper_layers(self):
+        p = profile()
+        p["class"][0]["clearance_mm"] = {"In9.Cu": 0.31}
+        with self.assertRaisesRegex(prof.ProfileError, "clearance_mm"):
+            prof.check(p)
 
     def test_non_signal_layers_become_power(self):
         s = specctra.kid(self.rewritten(), "structure")
