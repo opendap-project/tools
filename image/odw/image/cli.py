@@ -9,9 +9,9 @@ from . import build as build_mod
 from . import profiles, vm
 
 TOOLS_TOML = pathlib.Path(__file__).resolve().parents[2] / "tools.toml"
-EXAMPLES = ["odw image build qemu --dry-run", "odw image path qemu --json", "odw image vm status --json"]
+EXAMPLES = ["odw image build disk --dry-run", "odw image path disk --json", "odw image vm status --json"]
 EPILOG = """\
-build   build PROFILE (default qemu) with mkosi in the build VM; prints the output's path. While it builds, the
+build   build PROFILE (default disk) with mkosi in the build VM; prints the output's path. While it builds, the
         output has a <output>.building marker next to it. The profile's inputs from other repositories come from
         the engine's profiles.toml (board support package, development key, fonts); --bsp PATH replaces the BSP
 path    the output of PROFILE, named from its mkosi.conf (blackbird os/image/mkosi.output/)
@@ -50,12 +50,12 @@ def run(argv):
         rest = rest[1:] if rest[:1] == ["--"] else rest
     a = parser().parse_args(argv)
     if a.command == "build":
-        out = build_mod.build(a.arg or "qemu", a.bsp, a.dry_run)
+        out = build_mod.build(a.arg or profiles.DEFAULT, a.bsp, a.dry_run)
         if not a.dry_run:
             print(out)
         return 0
     if a.command == "path":
-        profile = a.arg or "qemu"
+        profile = a.arg or profiles.DEFAULT
         out = profiles.output(profile)
         if a.json:
             print(json.dumps({"schema": "opendap.image-output/v1", "profile": profile, "path": str(out),

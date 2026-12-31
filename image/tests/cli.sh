@@ -14,11 +14,11 @@ fail() { echo "FAIL: $*" >&2; fails=$((fails + 1)); }
 # Isolated host folders: no key, no sysroot, no cache of the person running the tests.
 export XDG_DATA_HOME="$tmp/data" XDG_CACHE_HOME="$tmp/cache"
 export ODAP_BLACKBIRD_DIR="$tmp/bb"
-mkdir -p "$tmp/bb/os/image/mkosi.profiles/qemu" "$tmp/bb/os/image/mkosi.profiles/sysroot" "$tmp/bb/emulator/export/bsp" \
+mkdir -p "$tmp/bb/os/image/mkosi.profiles/disk" "$tmp/bb/os/image/mkosi.profiles/sysroot" "$tmp/bb/emulator/export/bsp" \
   "$tmp/bb/ui/export/fonts"
 printf 'OTTO' > "$tmp/bb/ui/export/fonts/Test.otf"
 # Each profile names its output in its own mkosi.conf; a BSP is a mkosi config directory.
-printf '[Output]\nOutput=blackbird-os-qemu\nFormat=disk\n' > "$tmp/bb/os/image/mkosi.profiles/qemu/mkosi.conf"
+printf '[Output]\nOutput=blackbird-os-disk\nFormat=disk\n' > "$tmp/bb/os/image/mkosi.profiles/disk/mkosi.conf"
 printf '[Output]\nOutput=blackbird-os-sysroot\nFormat=tar\n' > "$tmp/bb/os/image/mkosi.profiles/sysroot/mkosi.conf"
 printf '[Content]\n' > "$tmp/bb/emulator/export/bsp/mkosi.conf"
 
@@ -44,16 +44,20 @@ for t in cross deploy dev-key sysroot; do
   [ ! -e "$root/bin/odw-$t" ] || fail "$t: bin/odw-$t is still there (it is opendap $t now)"
 done
 
-run "$root/bin/odw-image" path qemu --json
+run "$root/bin/odw-image" path disk --json
 [ "$(json_schema "$out")" = opendap.image-output/v1 ] || fail "image path --json: $out"
-# qemu images carry the development key's tree, read by the layout opendap dev-key keeps; odw never makes the key.
-run "$root/bin/odw-image" build qemu --dry-run --json
-[ "$rc" = 1 ] && [ "$(json_schema "$out")" = opendap.error/v1 ] || fail "image build qemu without a key: exit $rc, $out"
-case "$out" in *dev_key.missing*"opendap dev-key create"*) ;; *) fail "image build qemu without a key: $out" ;; esac
+# disk images built with the virtual board's support package carry the development key's tree, read by the layout opendap dev-key keeps; odw never makes the key.
+run "$root/bin/odw-image" build disk --dry-run --json
+[ "$rc" = 1 ] && [ "$(json_schema "$out")" = opendap.error/v1 ] || fail "image build disk without a key: exit $rc, $out"
+case "$out" in *dev_key.missing*"opendap dev-key create"*) ;; *) fail "image build disk without a key: $out" ;; esac
 mkdir -p "$tmp/data/opendap/dev-ssh/tree/root/.ssh" && : > "$tmp/data/opendap/dev-ssh/tree/root/.ssh/authorized_keys"
-run "$root/bin/odw-image" build qemu --dry-run
+run "$root/bin/odw-image" build disk --dry-run
 [ "$rc" = 0 ] && [ ! -e "$tmp/cache/opendap" ] || fail "image build --dry-run: exit $rc, $err"
-case "$err" in *"would build qemu"*"--extra-tree=$tmp/data/opendap/dev-ssh/tree"*) ;; *) fail "image build --dry-run: stderr '$err'" ;; esac
+case "$err" in *"would build disk"*"--extra-tree=$tmp/data/opendap/dev-ssh/tree"*) ;; *) fail "image build --dry-run: stderr '$err'" ;; esac
+# The profile qemu is disk now (blackbird os ADR 0014): refused with the fix, no alias.
+run "$root/bin/odw-image" build qemu --dry-run --json
+[ "$rc" = 2 ] || fail "image build qemu: exit $rc, $out"
+case "$out" in *image.profile_renamed*"odw image build disk"*) ;; *) fail "image build qemu: $out" ;; esac
 run "$root/bin/odw-image" build nope --dry-run --json
 [ "$rc" = 2 ] && [ "$(json_schema "$out")" = opendap.error/v1 ] || fail "image build nope: exit $rc, $out"
 

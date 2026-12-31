@@ -20,7 +20,7 @@
 | Machine | Does | Never does |
 |---|---|---|
 | **Host** (macOS, or Linux) | Edit, `cargo check`, `cargo test`, `cargo clippy`; run the product UI natively; cross-build for aarch64 (`opendap cross`); deploy (`opendap deploy`); run and drive virtual devices (`odap-vdev`); every repository check (pre-commit, REUSE) | Hold anything another machine needs in order to build |
-| **Build VM** (Lima, `env/build-vm.yaml`, the workspace and `~/.local/share/opendap` mounted) | `mkosi` builds: images (`qemu`, `oci`, later device profiles) and the `sysroot` profile | Compile OpenDAP software; hold a Rust toolchain; keep state that is not in the image definition |
+| **Build VM** (Lima, `env/build-vm.yaml`, the workspace and `~/.local/share/opendap` mounted) | `mkosi` builds: images (`disk`, the bootable image for any device with its board support package, and `oci`) and the `sysroot` profile | Compile OpenDAP software; hold a Rust toolchain; keep state that is not in the image definition |
 | **Virtual devices** (QEMU, [blackbird emulator/](https://github.com/opendap-project/blackbird/tree/main/emulator) `odap-vdev`) | Run Blackbird OS on a virtual model: display, touch, buttons, audio, battery, USB, microSD, LAN (VD-001) | Build anything |
 | **T1** | Run Blackbird OS on the hardware | Build anything |
 
@@ -55,7 +55,7 @@ On a Linux host the build VM is optional: mkosi can run on the host itself. Only
 | **UI on the host** | `cargo run -p blackbird-apps-player` | Product UI: layout, tokens, type, icons, touch with the pointer, with Blackbird UI's published outputs | Seconds |
 | **Virtual device** | `opendap deploy` in the Cargo workspace, then `odap-vdev screen capture / input press ROLE / input tap`, the `--window`, and `odap-vdev ssh journalctl -t composer` | The composer, the boot UI, and anything that needs DRM, libinput, logind, systemd, ALSA or a board's description | Seconds to deploy; a cross-build is incremental |
 | **T1** | The same extensions over SSH on the USB network link (`OPENDAP_DEVICE_SSH`), once the hardware exists | Timing, power, audio quality, the real panel, buttons and LED | — |
-| **Image** | `odw image build qemu`, then `odap-vdev start` | Changes to the image definition: packages, units, configuration | Minutes |
+| **Image** | `odw image build disk`, then `odap-vdev start` | Changes to the image definition: packages, units, configuration | Minutes |
 
 **Development extensions.** `opendap deploy` cross-builds the deployable crates of the Cargo workspace (each declares `[package.metadata.opendap.deploy]` `extension` and `restart` in its own `Cargo.toml`), stages their binaries as `/var/lib/extensions/odap-dev-<extension>/usr/lib/blackbird/…` with `ID=_any`, merges them with `systemd-sysext refresh`, syncs the disk and restarts the units. Several extensions deploy side by side (`system`, `board` and `testing` in blackbird today). `systemd-sysext unmerge` and removing the directories return the device to its image. Development extensions never go into images and are not how software ships (§6).
 

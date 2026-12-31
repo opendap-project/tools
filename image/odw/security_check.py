@@ -204,7 +204,7 @@ def check_result(newer):
 
 
 def installed_packages(manifests):
-    """The union of every built output's Debian packages (qemu, oci, t1, …)."""
+    """The union of every built output's Debian packages (disk, oci, sysroot, …)."""
     installed = {}
     for m in manifests:
         with open(m) as f:

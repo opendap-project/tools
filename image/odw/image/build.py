@@ -27,7 +27,7 @@ def dev_key_tree():
     tree = profiles.data_dir() / "dev-ssh" / "tree"
     if not (tree / "root" / ".ssh" / "authorized_keys").is_file():
         raise clikit.CliError("dev_key.missing", f"no development key tree at {tree}",
-                              "qemu images carry the development key; opendap makes it and its tree",
+                              "images for the virtual board carry the development key; opendap makes it and its tree",
                               "opendap dev-key create")
     return tree
 

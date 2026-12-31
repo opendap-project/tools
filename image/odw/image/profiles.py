@@ -17,6 +17,11 @@ FORMATS = {"disk": (".raw", False), "tar": (".tar", True), "cpio": (".cpio", Tru
            "esp": (".raw", False), "oci": ("", False), "directory": ("", False), "sysext": (".raw", False),
            "confext": (".raw", False), "portable": (".raw", False)}
 OFF = {"no", "false", "0", "none"}
+# Profiles that were renamed (blackbird os ADR 0014: profiles are output formats only). Refused with the new name,
+# never aliased: an older blackbird checkout still has the old folder but no inputs for it here, and building it
+# would silently leave out the board support package and the development key.
+RENAMED = {"qemu": "disk"}
+DEFAULT = "disk"
 
 
 def blackbird_dir(folder):
@@ -42,11 +47,19 @@ def output_dir():
 
 
 def profile_dir(profile):
+    if profile in RENAMED:
+        raise renamed(profile, RENAMED[profile])
     d = image_dir() / "mkosi.profiles" / profile
     if not profile or "/" in profile or profile.startswith(".") or not d.is_dir():
         raise clikit.CliError("image.no_profile", f"no profile {profile} in {d.parent}",
                               "a profile is a folder of mkosi.profiles", f"ls {d.parent}", status=2)
     return d
+
+
+def renamed(old, new):
+    return clikit.CliError("image.profile_renamed", f"the profile {old} is now {new} (blackbird os ADR 0014)",
+                           "profiles name output formats only; the device comes from the board support package",
+                           f"odw image build {new}", status=2)
 
 
 def _conf(profile):

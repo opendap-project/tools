@@ -12,7 +12,7 @@ from odw.image import build, cli, profiles, vm
 @pytest.fixture
 def bb(tmp_path, monkeypatch):
     root = tmp_path / "bb"
-    for p, conf in {"qemu": "Output=blackbird-os-qemu\nFormat=disk\n",
+    for p, conf in {"disk": "Output=blackbird-os-disk\nFormat=disk\n",
                     "sysroot": "Output=blackbird-os-sysroot\nFormat=tar\n",
                     "oci": "Output=blackbird-os-oci\nFormat=oci\n"}.items():
         d = root / "os/image/mkosi.profiles" / p
@@ -31,7 +31,7 @@ def bb(tmp_path, monkeypatch):
 
 def test_the_output_is_named_from_the_profile_s_mkosi_conf(bb):
     out = bb / "os/image/mkosi.output"
-    assert profiles.output("qemu") == out / "blackbird-os-qemu.raw"
+    assert profiles.output("disk") == out / "blackbird-os-disk.raw"
     assert profiles.output("sysroot") == out / "blackbird-os-sysroot.tar.zst"
     assert profiles.output("oci") == out / "blackbird-os-oci"
 
@@ -50,6 +50,21 @@ def test_an_unknown_or_unsafe_profile_is_refused(bb, name):
     assert e.value.code == "image.no_profile" and e.value.status == 2
 
 
+def test_the_renamed_qemu_profile_points_at_disk(bb):
+    # os ADR 0014: profiles are output formats; qemu became disk. No alias: a pointed error with the fix.
+    (bb / "os/image/mkosi.profiles/qemu").mkdir()
+    for call in (lambda: profiles.output("qemu"), lambda: build.mkosi_args("qemu", dry_run=True)):
+        with pytest.raises(clikit.CliError) as e:
+            call()
+        assert e.value.code == "image.profile_renamed" and e.value.status == 2
+        assert "odw image build disk" in e.value.fix
+
+
+def test_the_default_profile_is_disk(bb, capsys):
+    assert cli.main(["path", "--json"]) == 0
+    assert '"profile": "disk"' in capsys.readouterr().out
+
+
 def test_a_profile_without_output_or_with_an_unknown_format_is_refused(bb):
     (bb / "os/image/mkosi.profiles/oci/mkosi.conf").write_text("[Output]\nFormat=floppy\nOutput=x\n")
     with pytest.raises(clikit.CliError) as e:
@@ -58,23 +73,23 @@ def test_a_profile_without_output_or_with_an_unknown_format_is_refused(bb):
 
 
 def test_the_inputs_come_from_the_table_not_from_a_case_per_profile(bb):
-    assert profiles.inputs("qemu") == {"bsp": "emulator/export/bsp", "dev_key": True, "fonts": "ui/export/fonts"}
+    assert profiles.inputs("disk") == {"bsp": "emulator/export/bsp", "dev_key": True, "fonts": "ui/export/fonts"}
     assert profiles.inputs("sysroot") == {"bsp": None, "dev_key": False, "fonts": None}
     assert profiles.inputs("unlisted") == {"bsp": None, "dev_key": False, "fonts": None}
 
 
 def test_mkosi_args_pass_the_bsp_and_fonts_and_bsp_replaces_it(bb, tmp_path, monkeypatch):
     monkeypatch.setattr(build, "dev_key_tree", lambda: tmp_path / "tree")
-    args = build.mkosi_args("qemu", dry_run=True)
+    args = build.mkosi_args("disk", dry_run=True)
     assert args == [f"--extra-tree={tmp_path / 'tree'}", f"--include={(bb / 'emulator/export/bsp').resolve()}",
                     f"--extra-tree={bb / 'ui/export/fonts'}:/usr/share/fonts/blackbird"]
     other = tmp_path / "board-bsp"
     other.mkdir()
     (other / "mkosi.conf").write_text("[Content]\n")
-    with_other = build.mkosi_args("qemu", bsp=str(other), dry_run=True)
+    with_other = build.mkosi_args("disk", bsp=str(other), dry_run=True)
     assert f"--include={other.resolve()}" in with_other
     assert not any(str(tmp_path / "tree") in a for a in with_other)   # another board's image gets no dev key
-    with_own = build.mkosi_args("qemu", bsp=str(bb / "emulator/export/bsp"), dry_run=True)
+    with_own = build.mkosi_args("disk", bsp=str(bb / "emulator/export/bsp"), dry_run=True)
     assert with_own[0] == f"--extra-tree={tmp_path / 'tree'}"
     assert build.mkosi_args("sysroot", dry_run=True) == []
 
@@ -94,7 +109,7 @@ def test_the_dev_key_tree_is_read_by_the_layout_opendap_keeps(tmp_path, monkeypa
 def test_a_bsp_without_mkosi_conf_is_refused(bb, tmp_path, monkeypatch):
     monkeypatch.setattr(build, "dev_key_tree", lambda: tmp_path / "tree")
     with pytest.raises(clikit.CliError) as e:
-        build.mkosi_args("qemu", bsp=str(tmp_path), dry_run=True)
+        build.mkosi_args("disk", bsp=str(tmp_path), dry_run=True)
     assert e.value.code == "image.bsp_invalid"
 
 
@@ -115,7 +130,7 @@ def test_a_dry_run_build_changes_nothing(bb, tmp_path, monkeypatch, capsys):
 
 
 def test_path_json(bb, capsys):
-    assert cli.main(["path", "qemu", "--json"]) == 0
+    assert cli.main(["path", "disk", "--json"]) == 0
     doc = capsys.readouterr().out
     assert '"schema": "opendap.image-output/v1"' in doc and '"building": false' in doc
 
@@ -133,7 +148,7 @@ def test_idle_remaining_follows_the_stamp_and_waits_a_period_while_in_use(bb, mo
     past = time.time() - 240
     os.utime(vm.stamp(), (past, past))
     assert 355 <= vm.remaining() <= 360              # 4 of 10 minutes gone
-    out = profiles.output("qemu")
+    out = profiles.output("disk")
     out.parent.mkdir(parents=True)
     out.with_name(out.name + ".building").touch()
     assert vm.remaining() == 600                     # a build: one more period
