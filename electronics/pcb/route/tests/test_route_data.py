@@ -71,6 +71,12 @@ class Profile(unittest.TestCase):
         with self.assertRaisesRegex(prof.ProfileError, "not a signal layer"):
             prof.check(p)
 
+    def test_neck_allowance_is_a_width_under_the_class(self):
+        p = profile()
+        p["class"][0]["neck_mm"] = 0.5
+        with self.assertRaisesRegex(prof.ProfileError, "neck_mm"):
+            prof.check(p)
+
     def test_widths(self):
         p = profile()
         c = prof.class_map(p)["DDR_50SE"]
@@ -219,6 +225,31 @@ class Session(unittest.TestCase):
         t = specctra.parse(load("tiny.dsn"))
         d = ses.read(specctra.parse(load("tiny.ses")), p, dsn.net_classes(t, p))
         self.assertEqual([x.get("pour_width_mm") for x in d["tracks"]], [1.5, 3.0, None])
+
+    def classes(self, p):
+        return dsn.net_classes(specctra.parse(load("tiny.dsn")), p)
+
+    def necked(self, p=None):
+        p = p or profile()
+        s = load("tiny.ses").replace("(path B.Cu 1880", "(path B.Cu 1500")
+        t = specctra.parse(load("tiny.dsn"))
+        return ses.read(specctra.parse(s), p, dsn.net_classes(t, p))
+
+    def test_a_narrower_session_width_is_kept_as_a_neck_down(self):
+        t0 = self.necked()["tracks"][0]
+        self.assertEqual((t0["width_mm"], t0["neck_from_mm"]), (0.15, 0.188))
+        self.assertNotIn("neck_from_mm", self.data()["tracks"][0])
+
+    def test_a_neck_down_needs_the_classs_allowance_and_the_boards_floor(self):
+        p = profile()
+        (err,) = ses.neck_errors(self.necked(p), p, lambda c, L: 0.1, self.classes(p))
+        self.assertIn("DDR_50SE", err)
+        self.assertIn("neck_mm", err)
+        p["class"][0]["neck_mm"] = 0.15
+        self.assertEqual(ses.neck_errors(self.necked(p), p, lambda c, L: 0.1, self.classes(p)), [])
+        self.assertIn("0.16", ses.neck_errors(self.necked(p), p, lambda c, L: 0.16, self.classes(p))[0])
+        p["class"][0]["neck_mm"] = 0.17
+        self.assertTrue(ses.neck_errors(self.necked(p), p, lambda c, L: 0.1, self.classes(p)))
 
     def test_merge(self):
         d = self.data()

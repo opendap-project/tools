@@ -26,7 +26,7 @@ odw route report ROUTE.json PROFILE.toml [--json]
 | `merge` | Joins route data of several stages; refuses files routed against different placements |
 | `report` | Length, delay and via count per net, and the profile's `[[match]]` groups checked; exit 1 when a group fails |
 
-Exit status: 0 done, 1 a check failed or the router did not finish, 2 a usage, profile or tool error (`input.invalid`, `profile.invalid`, `kicad.failed`, `freerouting.missing`, `route.mixed`).
+Exit status: 0 done, 1 a check failed, the router did not finish or necked a track down beyond what its class allows (`route.neckdown`), 2 a usage, profile or tool error (`input.invalid`, `profile.invalid`, `kicad.failed`, `freerouting.missing`, `route.mixed`).
 
 ## The DSN rewrite
 
@@ -47,6 +47,7 @@ KiCad's DRC holds a track to more than the export carries, so `dsn` and `run` re
 - **Floors per class and layer.** The width is the board's minimum track width and the last `.kicad_dru` rule with a `track_width` minimum that matches a track of the class on the layer; the clearance is the largest any other item holds the track to (a track of its own classes, another signal track, a pad of each), from the last matching `clearance` rule, else the class's own `.kicad_pro` clearance, never under the board's minimum clearance.
 - **Widths are the profile's.** A profile class drawn under its floor on one of its layers (its pour width for a pour class) is a profile error (`profile.invalid`, naming the class, layer and both widths); clearances rise to the floor. The default class routes at its floor when that is wider than `[default]`.
 - **Copper to the outline.** The largest of the project's copper-to-edge minimum, the `.kicad_dru` `edge_clearance` minimums and the clearance rules that hold only against `Edge.Cuts` becomes a keep-out band along every outline edge on every signal layer.
+- **Neck-downs.** When routing stays incomplete, Freerouting 2.6.0 may neck tracks down (its auto-neckdown fallback, 0.15 mm, which its CLI cannot configure). The route data keeps the narrower width, since the router spaced the track for it, and marks it `neck_from_mm`; `run` counts them on stderr and stops (`route.neckdown`) for a track whose class has no `neck_mm` or that is narrower than `neck_mm` or the board's width floor.
 - **Net classes reached the DSN.** A profile `[[class]]` the `.kicad_pro` does not name, or a profile with classes whose export has every net in `kicad_default`, is refused (`profile.invalid`). `dsn` and `run` print the nets of each class on stderr.
 
 A `.kicad_dru` condition is evaluated as KiCad does for a track outside every rule area: `A.`/`B.` `Type`, `Layer`, `NetClass`, `NetName`, `hasNetclass()`, `isCoupledDiffPair()`, `intersectsArea()` and the like (false), `A.Parent != B.Parent` (two parts), with `&&`, `||`, `!` and `*`/`?` wildcards. A rule with a routing constraint (`track_width`, `clearance`, `edge_clearance`) whose condition no pass can read sets no floor, and stops `dsn` and `run` (`profile.invalid`, naming the rule and its condition) until the profile's `[[unread_rule]]` names it with the reason it may be left to KiCad's DRC; an `[[unread_rule]]` the board no longer has unread stops them too. Rules with other constraints (silk, courtyard, holes) are not the router's.
@@ -66,7 +67,7 @@ Lengths in mm, in the board's KiCad coordinates (y down). `schema = "opendap.rou
 | `delay_ps_per_mm` | Delay per signal layer, for the report: a group that changes layers is matched in delay |
 | `[default]` | `width_mm`, `clearance_mm`, `vias` (names) for nets of no profile class |
 | `[[via]]` | `name`, `layers` (its span, two copper layers), `pad_mm`, `drill_mm`, optional `stack` (entries with `layers`, `pad_mm`, `drill_mm`: the microvias `apply` draws) |
-| `[[class]]` | `name` (a KiCad net class; a net takes the first of its classes the profile has), `layers`, `width_mm` (one value or a table per layer), `clearance_mm`, `vias`, optional `pour_width_mm` (one value or per layer: the class is a pour class) |
+| `[[class]]` | `name` (a KiCad net class; a net takes the first of its classes the profile has), `layers`, `width_mm` (one value or a table per layer), `clearance_mm`, `vias`, optional `pour_width_mm` (one value or per layer: the class is a pour class), optional `neck_mm` (the narrowest width the router may neck the class down to, under its narrowest width) |
 | `pour_priority`, `pour_min_width_mm` | The zone priority and minimum fill width of the pours `apply` writes (10 and 0.1 mm by default) |
 | `[[area_rule]]` | `area` (a rule area's name), optional `layers`, `allowed_classes`, `allowed_nets`, `kind` (`keepout`, `wire_keepout` or `via_keepout`): every other net keeps out of the area |
 | `[[unread_rule]]` | `rule` (a `.kicad_dru` rule's name), `reason`: a reviewed routing rule the router cannot read, left to KiCad's DRC |
@@ -82,7 +83,7 @@ Copper that a product rule sizes wider than the parts it joins (a battery path, 
 
 ## Route data
 
-`schema = "opendap.route/v1"`: `tracks` (each `net`, `layer`, `width_mm`, `points`, and `pour_width_mm` for a pour class), optional `zones` (each `net`, `layer`, `polygon_mm`: one ring or a list of rings, optional `name`, `priority`, `min_width_mm`: plane areas a scripted stage draws, written as zones `ROUTE_<name>`), `vias` (each `net`, `via` (a profile via name), `at`), `stage`, and `placement_digest`: the sha256 of every footprint's reference, position, rotation, side and pad nets, so a build can refuse route data routed against another placement.
+`schema = "opendap.route/v1"`: `tracks` (each `net`, `layer`, `width_mm`, `points`, `pour_width_mm` for a pour class, and `neck_from_mm` for a track the router necked down: its `width_mm` is the router's narrower width, the class's width is `neck_from_mm`), optional `zones` (each `net`, `layer`, `polygon_mm`: one ring or a list of rings, optional `name`, `priority`, `min_width_mm`: plane areas a scripted stage draws, written as zones `ROUTE_<name>`), `vias` (each `net`, `via` (a profile via name), `at`), `stage`, and `placement_digest`: the sha256 of every footprint's reference, position, rotation, side and pad nets, so a build can refuse route data routed against another placement.
 
 ## Limits
 

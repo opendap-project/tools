@@ -61,6 +61,12 @@ def check(p):
         w = c.get("width_mm")
         if isinstance(w, dict) and any(L not in layers for L in w):
             raise ProfileError("[[class]] %s: width_mm names a layer that is not copper" % cname)
+        n = c.get("neck_mm")
+        if n is not None:
+            widths = list(w.values()) if isinstance(w, dict) else [w if w is not None else default["width_mm"]]
+            if not isinstance(n, (int, float)) or n <= 0 or n >= min(widths):
+                raise ProfileError("[[class]] %s: neck_mm must be a width under the class's narrowest (%g mm)"
+                                   % (cname, min(widths)))
     for pl in p.get("plane", []):
         _need(pl, "net", "[[plane]]")
         if any(L not in layers for L in _need(pl, "layers", "[[plane]]")):

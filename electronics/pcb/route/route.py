@@ -246,7 +246,26 @@ def route_once(tree, p, stage, wiring, work, tag, opts, extra_keepouts=None, onl
         keep = set(only_nets) | ({pl["net"] for pl in p.get("plane", [])} if opts.get("planes_once") else set())
         data["tracks"] = [x for x in data["tracks"] if x["net"] in keep]
         data["vias"] = [x for x in data["vias"] if x["net"] in keep]
+    check_necks(data, p, classes, opts.get("rules"), log)
     return data
+
+
+def check_necks(data, p, classes, rules, log):
+    """Tracks the router necked down keep their narrower width (ses.read); one a class does not allow, or under
+    the allowance or the board's width floor, stops the run (route.neckdown)."""
+    necks = [t for t in data["tracks"] if "neck_from_mm" in t]
+    if not necks:
+        return
+    with open(log, errors="replace") as fh:
+        fallback = "auto-neckdown" in fh.read()
+    print("necked-down tracks: %d%s" % (len(necks), " (Freerouting's auto-neckdown fallback: routing stayed "
+                                         "incomplete)" if fallback else ""), file=sys.stderr)
+
+    def floor(cname, layer):
+        return boardrules.floor(rules, [cname or "Default"], layer)[0] if rules else 0.0
+    errs = ses.neck_errors(data, p, floor, classes)
+    if errs:
+        fail("route.neckdown", "; ".join(errs) + "; log %s" % log, 1)
 
 
 def keepouts_for(board, groups, p, work):

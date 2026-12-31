@@ -3,7 +3,8 @@
 Route data is what a routing run produced, as plain JSON: tracks (net, layer, width, points) and vias (net, the
 profile's via name, position). An SES gives coordinates in its `(resolution <unit> <n>)` units with y up; route
 data keeps KiCad's mm with y down. A track's width is the class's width on its layer from the profile (the
-autorouter routed at the class's widest).
+autorouter routed at the class's widest), unless the router necked it down to a narrower width: the track keeps
+that width, the room the router left around it, and `neck_from_mm` the class's (neck_errors checks it).
 """
 
 # SPDX-FileCopyrightText: 2026 The OpenDAP Project
@@ -14,6 +15,7 @@ from specctra import kid, kids
 
 UNIT_MM = {"um": 0.001, "mil": 0.0254, "mm": 1.0, "inch": 25.4, "cm": 10.0}
 SCHEMA = "opendap.route/v1"
+NECK_TOL_MM = 0.0005    # a session width this far under the class's is a neck-down, not rounding
 
 
 def scale_of(routes):
@@ -48,8 +50,11 @@ def read(session, p=None, net_classes=None):
             layer = path[1]
             nums = [float(v) for v in path[3:]]
             pts = [[round(nums[i] * k, 6), round(-nums[i + 1] * k, 6)] for i in range(0, len(nums) - 1, 2)]
-            width = prof.width_on(p, cls, layer) if p else round(float(path[2]) * k, 6)
+            drawn = round(float(path[2]) * k, 6)
+            width = prof.width_on(p, cls, layer) if p else drawn
             t = {"net": name, "layer": layer, "width_mm": width, "points": pts}
+            if drawn < width - NECK_TOL_MM:      # the router necked the track down: keep the room it left
+                t["width_mm"], t["neck_from_mm"] = drawn, width
             if cls and cls.get("pour_width_mm"):
                 t["pour_width_mm"] = prof.pour_width_on(cls, layer)
             tracks.append(t)
@@ -58,6 +63,31 @@ def read(session, p=None, net_classes=None):
                 continue
             vias.append({"net": name, "via": v[1], "at": [round(float(v[2]) * k, 6), round(-float(v[3]) * k, 6)]})
     return {"schema": SCHEMA, "tracks": tracks, "vias": vias}
+
+
+def neck_errors(data, p, floor, net_classes):
+    """What stops route data whose tracks the router necked down: a track of a class with no `neck_mm` allowance,
+    or narrower than the allowance or than floor(class name, layer), the board's width floor. net_classes maps a
+    net to its profile class name (dsn.net_classes)."""
+    cm = prof.class_map(p)
+    by_net = {}
+    for t in data["tracks"]:
+        if "neck_from_mm" in t:
+            by_net.setdefault((t["net"], t["layer"]), []).append(t)
+    errs = []
+    for (net, layer), ts in sorted(by_net.items()):
+        cname = net_classes.get(net)
+        cls = cm.get(cname) or {}
+        w = min(t["width_mm"] for t in ts)
+        allow = cls.get("neck_mm")
+        low = max(allow or 0.0, floor(cname, layer))
+        if allow is None:
+            errs.append("%s on %s necked to %g mm (class %s width %g): the class has no neck_mm allowance"
+                        % (net, layer, w, cname or "default", ts[0]["neck_from_mm"]))
+        elif w < low - 1e-9:
+            errs.append("%s on %s necked to %g mm, under %g mm (class %s neck_mm %g, the board's floor %g)"
+                        % (net, layer, w, low, cname, allow, floor(cname, layer)))
+    return errs
 
 
 def merge(*datas):
