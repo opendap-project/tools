@@ -88,3 +88,7 @@ Copper that a product rule sizes wider than the parts it joins (a battery path, 
 ## Limits
 
 Freerouting routes no differential pairs and tunes no lengths: pairs, length-matched buses and dense escapes are routed by the board's own scripts (as route data or copper the board's build writes first) and protected in later stages. A net's reported length is the sum of its track segments, its route for a two-pin net.
+
+## Tests
+
+The fixture tests (`pcb/route/tests`) cover the pure-Python parts and run in the commit hook. `test_freerouting.py` runs a staged route of the tiny fixture through the pinned Freerouting and checks that the copper of a net outside the stage stays out of the session (no wire under the plane net) and that the route ends with no clearance violation. It is skipped, with the reason, when the pinned Freerouting is not installed (`odw route install`); `ODAP_REQUIRE_FREEROUTING=1` turns that skip into a failure, for a gate that must run it.
