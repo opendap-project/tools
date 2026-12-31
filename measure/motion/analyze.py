@@ -1,24 +1,21 @@
-"""odw motion analyze and frames: the segments of motion in a recording, their durations against the design system's
-tokens, frame pacing and a tracked colour's curve; and the contact sheet of the frames worth looking at. motioncli.py
-parses the command line and binds its helpers here; analyze reads the tokens motioncli.py loaded (tokens.py). Python 3.11+."""
+"""odw motion analyze: the segments of motion in a recording, their durations against the design system's tokens,
+frame pacing and a tracked colour's curve. cli.py parses the command line and binds its helpers here; analyze reads
+the tokens cli.py loaded (tokens.py); frames.py builds its contact sheets on these functions. Python 3.11+."""
 
 # SPDX-FileCopyrightText: 2026 The OpenDAP Project
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-import argparse
 import json
 import os
 import re
 import subprocess
-import sys
-import tempfile
 
 WANTS = ("die", "run", "TOOL", "ANALYSIS_WIDTH")
-die = run = TOOL = ANALYSIS_WIDTH = None  # bound by motioncli.py
+die = run = TOOL = ANALYSIS_WIDTH = None  # bound by cli.py
 
 
 def bind(names):
-    """Take the command line's helpers (die, run, TOOL) and constants from motioncli.py."""
+    """Take the command line's helpers (die, run, TOOL) and constants from cli.py."""
     globals().update({k: names[k] for k in WANTS})
 
 
@@ -87,7 +84,7 @@ def analyze(a):
         i = last + 1
     report = {"schema": "opendap.motion-analysis/v1", "file": a.file, "frames": n, "seconds": round(times[n - 1], 3) if n else 0,
               "fps": round((n - 1) / times[n - 1], 1) if n > 1 and times[n - 1] > 0 else None, "segments": []}
-    tokens = getattr(a, "token_values", None)  # loaded by motioncli.py for analyze; frames needs none
+    tokens = getattr(a, "token_values", None)  # loaded by cli.py for analyze; frames needs none
     if tokens:
         report["tokens"] = {"file": a.token_file, "ms": {k: round(v * 1000) for k, v in tokens.items()}}
     track = parse_track(a.track) if a.track else None
@@ -177,38 +174,3 @@ def follow(rgb, w, h, track, f0, f1, times):
     else:
         rows = [{"t": round(times[f0 + f], 3), "box": x, "progress": None} for f, x in enumerate(boxes)]
     return {"summary": summary, "frames": rows}
-
-
-def frames(a):
-    width, height, times = probe(a.file)
-    if a.at:
-        at = [float(t) for t in a.at.split(",")]
-    else:
-        # The segment's frames, spread: first and last included.
-        b = argparse.Namespace(file=a.file, roi=a.roi, track=None, threshold=a.threshold, json=True)
-        import io
-        import contextlib
-        buf = io.StringIO()
-        with contextlib.redirect_stdout(buf):
-            analyze(b)
-        segs = json.loads(buf.getvalue())["segments"]
-        if a.segment >= len(segs):
-            die(f"no segment {a.segment} (found {len(segs)})", err="segment.not_found", hint="segments are numbered from 0 by analyze", fix=f"{TOOL} analyze {a.file}")
-        s = segs[a.segment]
-        n = max(2, a.count)
-        at = [s["start"] + (s["end"] - s["start"]) * i / (n - 1) for i in range(n)]
-    # The frame shown at each time: the last one that started at or before it.
-    picks = [max([i for i, t in enumerate(times) if t <= x + 1e-6] or [0]) for x in at]
-    vf = crop_filter(a.roi, width, height) + [f"scale={a.width}:-2:flags=lanczos"]
-    if a.dry_run:
-        print(f"{TOOL}: would write {len(set(picks))} frames side by side to {a.out or 'a temporary .png'}", file=sys.stderr)
-        return
-    out = a.out or tempfile.NamedTemporaryFile(prefix="motion-sheet-", suffix=".png", delete=False).name
-    select = "+".join(f"eq(n\\,{p})" for p in picks)
-    # Picked frames in time order, side by side; repeats (a held frame) kept once.
-    unique = sorted(set(picks))
-    run(["ffmpeg", "-v", "error", "-y", "-i", a.file, "-vf",
-         ",".join([f"select='{select}'"] + vf + [f"tile={len(unique)}x1:padding=4:color=white"]),
-         "-fps_mode", "passthrough", "-frames:v", "1", out])
-    print(out)
-    print("left to right: " + ", ".join(f"{times[p]:.3f} s (frame {p})" for p in unique))

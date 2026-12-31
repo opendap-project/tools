@@ -1,4 +1,4 @@
-"""Tests for odw motion's engine (motion/motioncli.py): its argument parsers and, on a synthetic recording
+"""Tests for odw motion's engine (motion/cli.py over record.py, analyze.py and frames.py): its argument parsers and, on a synthetic recording
 made with ffmpeg (a 16-pixel red square moving 40 pixels in 200 ms), the analysis and the frames it picks.
 tests/cli.sh covers the command-line contract.
 
@@ -15,7 +15,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-ENGINE = os.path.join(ROOT, "motion", "motioncli.py")
+ENGINE = os.path.join(ROOT, "motion", "cli.py")
 EXE = os.path.join(ROOT, "bin", "odw-motion")
 TOKENS_CSS = os.path.join(HERE, "fixtures", "tokens.css")
 FFMPEG = shutil.which("ffmpeg") and shutil.which("ffprobe")

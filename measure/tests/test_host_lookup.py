@@ -66,17 +66,17 @@ def run(argv, cwd, env=None):
                           stdin=subprocess.DEVNULL, timeout=60)
 
 FOLDER = "measure"
-FILES = ['motion/motioncli.py', 'motion/capture.py', 'motion/analysis.py', 'motion/tokens.py']
+FILES = ['motion/cli.py', 'motion/record.py', 'motion/analyze.py', 'motion/frames.py', 'motion/tokens.py']
 
 
 def probe_py(mine, env):
-    """The odw.clikit motion/motioncli.py loads; None when it stops with repo.not_found."""
-    p = run([sys.executable, "-c", "import sys; sys.path.insert(0, 'motion'); import motioncli; print(motioncli.clikit.MARK)"], mine, env)
+    """The odw.clikit motion/cli.py loads; None when it stops with repo.not_found."""
+    p = run([sys.executable, "-c", "import sys; sys.path.insert(0, 'motion'); import cli; print(cli.clikit.MARK)"], mine, env)
     return p.stdout.strip() if p.returncode == 0 else None
 
 
 class MotionHelpers(unittest.TestCase):
-    """motion/motioncli.py: core/ of the same repository first (the merged tools root), then
+    """motion/cli.py: core/ of the same repository first (the merged tools root), then
     $ODAP_TOOLS_DIR/core, then core/ of the tools row of repos.tsv; the former per-folder variable is never read."""
 
     def found(self, layout, host=True, tools=False, former=False):

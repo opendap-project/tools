@@ -107,11 +107,13 @@ def _clikit():
 
 clikit = _clikit()
 sys.path.insert(0, HERE)  # the engine's modules, however this file was loaded
-import analysis  # noqa: E402
-import capture  # noqa: E402
+import analyze as analyze_mod  # noqa: E402
+import frames as frames_mod  # noqa: E402
+import record as record_mod  # noqa: E402
 import tokens  # noqa: E402
-from analysis import analyze, crop_filter, follow, frames, parse_track, probe  # noqa: E402,F401
-from capture import Qmp, record, record_qmp  # noqa: E402,F401
+from analyze import analyze, crop_filter, follow, parse_track, probe  # noqa: E402,F401
+from frames import frames  # noqa: E402,F401
+from record import Qmp, record, record_qmp  # noqa: E402,F401
 
 
 def die(msg, code=2, err="input.invalid", hint="the usage is in odw motion --help", fix=f"{TOOL} --help"):
@@ -179,7 +181,7 @@ def _main(argv):
 
 
 def _bind():
-    for m in (capture, analysis, tokens):
+    for m in (record_mod, analyze_mod, frames_mod, tokens):
         m.bind(globals())
 
 

@@ -13,11 +13,11 @@ NAMES = ("fast", "standard", "slow")
 EXPORT = os.path.join("ui", "export", "css", "tokens.css")
 FIX = "--tokens FILE (blackbird's ui/export/css/tokens.css), or export ODAP_BLACKBIRD_DIR=<blackbird checkout>"
 WANTS = ("clikit",)
-clikit = None  # bound by motioncli.py
+clikit = None  # bound by cli.py
 
 
 def bind(names):
-    """Take the command line's helpers from motioncli.py."""
+    """Take the command line's helpers from cli.py."""
     globals().update({k: names[k] for k in WANTS})
 
 

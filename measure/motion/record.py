@@ -1,5 +1,5 @@
 """odw motion record: a region of the host's screen (macOS, avfoundation) or a QEMU machine's own display over QMP,
-encoded near lossless for measuring. motioncli.py parses the command line and binds its helpers here. Python 3.11+."""
+encoded near lossless for measuring. cli.py parses the command line and binds its helpers here. Python 3.11+."""
 
 # SPDX-FileCopyrightText: 2026 The OpenDAP Project
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -14,11 +14,11 @@ import tempfile
 import time
 
 WANTS = ("die", "run", "TOOL")
-die = run = TOOL = None  # bound by motioncli.py
+die = run = TOOL = None  # bound by cli.py
 
 
 def bind(names):
-    """Take the command line's helpers (die, run, TOOL) and constants from motioncli.py."""
+    """Take the command line's helpers (die, run, TOOL) and constants from cli.py."""
     globals().update({k: names[k] for k in WANTS})
 
 
