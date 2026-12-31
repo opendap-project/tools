@@ -14,7 +14,8 @@ run exports the board's DSN with KiCad (the board's .kicad_pro must sit beside i
 one thread and a heap cap, starting once the load is below LOW and suspended while it is above HIGH (8:6 by
 default), reads the session back (ses.py) and writes the stage's route data with the digest of
 the placement it was routed against. apply writes route data into a board (kicadboard.py, KiCad's Python);
-report checks the profile's [[match]] groups (lengths.py) and exits 1 when one fails.
+report checks the profile's [[match]] groups (lengths.py) and [[cut]] budgets (cuts.py) and exits 1 when one
+fails; run also checks the cut budgets over the earlier stages' copper and its own (route.cut).
 Exit status: 0 done, 1 a check failed or the router did not finish, 2 usage, input or tool error.
 """
 
@@ -36,6 +37,7 @@ sys.path.insert(0, HERE)
 import boardrules  # noqa: E402
 import dsn  # noqa: E402
 import install as inst  # noqa: E402
+import cuts  # noqa: E402
 import lengths  # noqa: E402
 import routeprofile as prof  # noqa: E402
 import ses  # noqa: E402
@@ -269,6 +271,16 @@ def check_necks(data, p, classes, rules, log):
         fail("route.neckdown", "; ".join(errs) + "; log %s" % log, 1)
 
 
+def print_cuts(results, out=sys.stdout):
+    for c in results:
+        print("%-6s cut %-28s %-7s %3d of %3d  %s" % (c["verdict"].lower(), c["cut"], c["layer"], c["crossings"],
+                                                      c["capacity"], "; ".join(c["why"])), file=out)
+
+
+def cut_failed(results):
+    return any(c["verdict"] == "FAIL" for c in results)
+
+
 def keepouts_for(board, groups, p, work):
     c = p.get("confine") or {}
     spec = {"prefix": c.get("prefix"), "corridor": c.get("corridor"),
@@ -332,6 +344,11 @@ def cmd_run(a):
     if not keep:
         shutil.rmtree(work)
     print("%s: %d tracks, %d vias -> %s" % (stage or "all", len(data["tracks"]), len(data["vias"]), out))
+    # the cut budgets hold over every stage so far: the earlier stages' copper and this one's
+    results = cuts.check(ses.merge(acc, data), p)
+    print_cuts(results, sys.stderr)
+    if cut_failed(results):
+        fail("route.cut", "a [[cut]] budget is exceeded (the route data is written: %s)" % out, 1)
 
 
 def profile_json(p):
@@ -391,14 +408,17 @@ def main(argv):
         as_json = flag(a, "--json")
         if len(a) != 2:
             fail("input.invalid", "report ROUTE.json PROFILE.toml")
-        r = lengths.check_groups(read_wiring(a[0]), load_profile(a[1]))
+        data, p = read_wiring(a[0]), load_profile(a[1])
+        r = lengths.check_groups(data, p)
+        r["cuts"] = cuts.check(data, p)
         if as_json:
             print(json.dumps({"schema": "opendap.route-report/v1", **r}, indent=1, sort_keys=True))
         else:
             for g in r["groups"]:
                 print("%-6s %-24s %3d nets  skew %s  %s" % (g["verdict"], g["group"], g["members"],
                                                             g.get("skew_mm", "-"), "; ".join(g["why"][:3])))
-        return 1 if any(g["verdict"] == "fail" for g in r["groups"]) else 0
+            print_cuts(r["cuts"])
+        return 1 if any(g["verdict"] == "fail" for g in r["groups"]) or cut_failed(r["cuts"]) else 0
     fail("input.invalid", "unknown command %s (install, dsn, run, apply, merge, report)" % cmd)
 
 

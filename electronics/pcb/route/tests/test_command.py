@@ -50,6 +50,20 @@ class Report(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertIn("fail", r.stdout)
 
+    def test_report_fails_on_a_cut_budget(self):
+        # the fixture's DQ0 crosses x = 8 on B.Cu once: within a capacity of 1, over a capacity of 0
+        cut = ('\n[[cut]]\nname = "wall"\nfrom = [8, 0]\nto = [8, 10]\nreason = "a test wall"\n'
+               'capacity = { "B.Cu" = %d }\n')
+        for cap, code in ((1, 0), (0, 1)):
+            with open(os.path.join(FX, "tiny.toml")) as fh:
+                text = fh.read() + cut % cap
+            with tempfile.NamedTemporaryFile("w", suffix=".toml", delete=False) as fh:
+                fh.write(text)
+            self.addCleanup(os.remove, fh.name)
+            r = run("report", os.path.join(FX, "tiny-route.json"), fh.name)
+            self.assertEqual(r.returncode, code, r.stdout + r.stderr)
+            self.assertIn("cut wall", r.stdout)
+
     def test_bad_profile_exits_2(self):
         with tempfile.NamedTemporaryFile("w", suffix=".toml", delete=False) as fh:
             fh.write('schema = "other"\n')

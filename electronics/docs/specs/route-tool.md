@@ -24,7 +24,7 @@ odw route report ROUTE.json PROFILE.toml [--json]
 | `run` | `dsn`, then Freerouting under `nice -n 10` on one thread with the heap cap, then the session read back into route data. With `[confine]`, one Freerouting run per zone group (below), each with the earlier groups' copper protected. `--wiring` adds earlier stages' route data as protected copper. `--max-minutes` stops a run that takes longer (exit 1); `--load-pause HIGH:LOW` (8:6 by default, `off` to disable) starts the router only once the machine's 1-minute load is below LOW, suspends it (SIGSTOP) while the load is above HIGH and resumes it below LOW, for a shared machine |
 | `apply` | Removes the board's tracks, vias and the zones an earlier apply wrote, `POUR_` and `ROUTE_` (unless `--keep-copper`) and writes the route data's: each segment at its width, each via as the profile's padstack, a via with a `stack` as one microvia per laser level at the same position. A through via of a net with no plane (the profile's, a zone on the board or in the route data) drops its unused inner pads. A track of a pour class becomes a zone `POUR_<net>` of the class's pour width along it (solid pad connection, islands removed); `--fill` fills every zone |
 | `merge` | Joins route data of several stages; refuses files routed against different placements |
-| `report` | Length, delay and via count per net, and the profile's `[[match]]` groups checked; exit 1 when a group fails |
+| `report` | Length, delay and via count per net, the profile's `[[match]]` groups and `[[cut]]` budgets checked; exit 1 when one fails. `run` checks the cut budgets too, over the earlier stages' copper (`--wiring`) and its own, and exits 1 (`route.cut`) after writing its route data |
 
 Exit status: 0 done, 1 a check failed, the router did not finish or necked a track down beyond what its class allows (`route.neckdown`), 2 a usage, profile or tool error (`input.invalid`, `profile.invalid`, `kicad.failed`, `freerouting.missing`, `route.mixed`).
 
@@ -76,6 +76,7 @@ Lengths in mm, in the board's KiCad coordinates (y down). `schema = "opendap.rou
 | `[confine]` | `prefix` (zone class and rule area prefix), `corridor` (the corridor rule areas' name), `shared` (classes with no restriction), `free_nets` (nets never confined, routed with the planes) |
 | `[[stage]]` | `name`, `nets` (patterns on net names, or `class:<name>`), optional `exclude`, optional `keepout` (as `[[keepout]]`, for this stage only), optional `planes` (default true: the plane nets route with the stage; false leaves them out, their pads obstacles, for a signal stage after the planes are connected); or `names` (exact net names) |
 | `[[match]]` | `name`, `nets` (patterns), optional `reference` (patterns), `max_skew_mm`, `max_length_mm`, `max_vias`, `min_members` |
+| `[[cut]]` | A segment several stages share (a shield frame's land, a corridor between packages): `name`, `from` and `to` (KiCad mm), `capacity` (tracks per layer, from the board's own study; every crossing takes a place, so a net that goes over and back takes two), optional `nets` (per layer, the net patterns that may cross there; the others must cross on another layer), `reason` (what the cut is and where its capacity comes from) |
 
 ## Pour classes
 

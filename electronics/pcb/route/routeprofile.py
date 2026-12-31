@@ -86,6 +86,16 @@ def check(p):
     for u in p.get("unread_rule", []):
         if not str(u.get("rule", "")).strip() or not str(u.get("reason", "")).strip():
             raise ProfileError("[[unread_rule]] needs `rule` (the .kicad_dru rule's name) and `reason`")
+    for c in p.get("cut", []):
+        cname = _need(c, "name", "[[cut]]")
+        if not str(c.get("reason", "")).strip():
+            raise ProfileError("[[cut]] %s needs a `reason` (what the cut is and where its capacity comes from)" % cname)
+        if any(len(c.get(k, [])) != 2 for k in ("from", "to")):
+            raise ProfileError("[[cut]] %s: from and to are points [x, y] (KiCad mm)" % cname)
+        cap = _need(c, "capacity", "[[cut]] %s" % cname)
+        for L in list(cap) + list(c.get("nets", {})):
+            if L not in layers:
+                raise ProfileError("[[cut]] %s: %s is not a copper layer" % (cname, L))
     for s in p.get("stage", []):
         _need(s, "name", "[[stage]]")
         if "nets" not in s and "names" not in s:
