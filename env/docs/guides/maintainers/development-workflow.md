@@ -64,7 +64,7 @@ On a Linux host the build VM is optional: mkosi can run on the host itself. Only
 | Content | Repository | Reaches the device as |
 |---|---|---|
 | Services, the composer, the boot UI, the product host, the SDK | `system` | Development: an extension. Release: `.deb` packages in the OpenDAP repositories (L2), built with cargo-deb (**not built yet**) |
-| Tokens, fonts, icons, brand files | blackbird `ui/export/` and `ui/brand/svg/` | Compiled in at build time, found through the workspace manifest |
+| Tokens, fonts, icons, the splash lockup and the brand engine | blackbird `ui/export/` and `ui/design/brand/svg/` | Compiled in at build time, found through the workspace manifest |
 | Image definition: packages, units, session, boot | blackbird `os/image/` | The image (L1); its outputs in `image/mkosi.output/` |
 | Virtual hardware: layers, models, the virtual board's support package | blackbird `emulator/` | QEMU's devices; the support package passed into `qemu` images by `odw image`; the description through fw_cfg |
 | Maintainer tools: image builds (the sysroot archive among them), security check | `tools` (`image/`) | Host only |
