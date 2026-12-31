@@ -198,3 +198,15 @@ def test_a_rename_chain_broken_by_a_deletion_does_not_link(specs):
     _release(specs, "v0.2.0", "Board: a new pinout")
     v2 = _specs(changelog.render(specs / "board"), "v0.2.0")
     assert "- Pinout: version 2.0\n" in v2 and "was" not in v2
+
+
+def test_the_root_is_named_after_the_repository_not_the_checkout(repo, tmp_path_factory):
+    write(repo, "docs/adr/0001-x.md", ADR.format(n=1, title="X", status="Accepted"))
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "Root docs")
+    assert changelog.render(repo).startswith(f"# Changelog: {repo.name}\n")
+    other = tmp_path_factory.mktemp("elsewhere") / "some-checkout"
+    git(repo, "worktree", "add", "-q", str(other))
+    assert changelog.render(other).startswith(f"# Changelog: {repo.name}\n")
+    git(repo, "remote", "add", "origin", "https://github.com/opendap-project/blackbird.git")
+    assert changelog.render(other).startswith("# Changelog: blackbird\n")
