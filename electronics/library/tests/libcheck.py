@@ -167,7 +167,8 @@ def seg_seg(a, b, c, d):
 # ---------------------------------------------------------------- datasheet pin tables and part records (datacheck.py)
 
 from datacheck import (  # noqa: E402,F401  the engine's data checks, run by kigen --check (HL-138)
-    PIN_TABLE_KEYS, load_pin_table, norm, part_record_errors, pin_table_errors, pin_table_path,
+    PIN_TABLE_KEYS, load_pin_table, norm, part_record_errors, pin_table_errors, pin_table_path, record_errors,
+    records,
 )
 
 
@@ -185,12 +186,13 @@ from productcontent import PRODUCT_CONTENT  # noqa: E402,F401  the product-conte
 
 
 def all_part_records():
-    """[part] tables of every generator part: generator/parts/ and generator/bga/."""
+    """[part] tables of every generator part (generator/parts/, generator/bga/) and every part record
+    (generator/records/)."""
     out = [p["part"] for p in PARTS]
     for path in sorted(glob.glob(os.path.join(libenv.DATA, "bga", "*", "*.toml"))):
         with open(path, "rb") as fh:
             out.append(tomllib.load(fh)["part"])
-    return out
+    return out + [data["part"] for _, data in records(libenv.DATA)]
 
 
 # ---------------------------------------------------------------- tests

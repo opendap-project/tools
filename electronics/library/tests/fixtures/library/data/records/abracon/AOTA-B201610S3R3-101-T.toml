@@ -1,0 +1,9 @@
+# A part record without symbol data (PLIB-003): a part a design places with a generic symbol on a land or a stock
+# footprint keeps its lifecycle and second sources here. Fixture values, not a reading of the manufacturer's page.
+
+[part]
+mpn = "AOTA-B201610S3R3-101-T"
+manufacturer = "Abracon"
+datasheet = "https://abracon.com/Magnetics/power/AOTA-B201610.pdf"
+lifecycle = { status = "Active", source = "fixture", read = "2026-12-31" }
+second_sources = []

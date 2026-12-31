@@ -13,7 +13,8 @@ import libenv  # noqa: F401  the library under test (ODAP_LIBRARY_DATA, ODAP_LIB
 from libcheck import (  # noqa: E402
     BAD_SYMBOL, HERE, LIFECYCLE_EXPECTED, PARTS, PIN_LENGTHS, PRODUCT_CONTENT, ROOT, SECOND_SOURCES_EXPECTED,
     all_part_records, find, fp_path, is_copper_pad, kigen, load_pin_table, norm, parse,
-    part_record_errors, pin_length_for, pin_table_errors, pin_table_path, read_fp, sym_of, sym_pins, symbol_findings,
+    part_record_errors, pin_length_for, pin_table_errors, pin_table_path, read_fp, record_errors, sym_of, sym_pins,
+    symbol_findings,
 )
 
 
@@ -109,6 +110,21 @@ class Symbols(unittest.TestCase):
                     {"second_sources": "X1"}, {"second_sources": [{"note": "no part"}]},
                     {"second_sources": [{"part": "X1", "price": "1"}]}):
             self.assertNotEqual(part_record_errors(bad), [], bad)
+
+    def test_record_schema_rejects(self):  # PLIB-003: a part without generator data
+        good = {"part": {"mpn": "X1", "manufacturer": "Maker", "datasheet": "https://x", "datasheet_rev": "A",
+                         "lifecycle": {"status": "Active", "source": "Maker product page", "read": "2026-12-31"},
+                         "second_sources": [], "notes": ["n"]}}
+        self.assertEqual(record_errors(good, set()), [])
+        self.assertEqual(record_errors({"part": {**good["part"], "lifecycle": {"status": "Not stated"}}}, set()), [])
+        for bad in ({}, {"part": good["part"], "pins": []},
+                    {"part": {k: v for k, v in good["part"].items() if k != "lifecycle"}},
+                    {"part": {k: v for k, v in good["part"].items() if k != "second_sources"}},
+                    {"part": {k: v for k, v in good["part"].items() if k != "manufacturer"}},
+                    {"part": {**good["part"], "symbol": "X1"}}, {"part": {**good["part"], "price": "1"}},
+                    {"part": {**good["part"], "lifecycle": {"status": "Active"}}}):
+            self.assertNotEqual(record_errors(bad, set()), [], bad)
+        self.assertNotEqual(record_errors(good, {"X1"}), [], "a part with generator data keeps its fields there")
 
     def test_pins_match_pads(self):
         for part in PARTS:

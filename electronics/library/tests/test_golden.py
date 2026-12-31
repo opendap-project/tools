@@ -149,6 +149,14 @@ class Golden(unittest.TestCase):
             "part record": ("parts/same-sky/SJ2-35954D-SMT-TR.toml", 'second_sources = [{ part = "SJ2-35894D-SMT-TR" }]',
                             'second_sources = "SJ2-35894D-SMT-TR"', "second_sources: a list"),
             "land": ("lands/abracon/L_Abracon_AOTA-B201610.toml", "polarised = true\n", "", "polarised must be true or false"),
+            "record lifecycle": ("records/abracon/AOTA-B201610S3R3-101-T.toml", "lifecycle = ", "# lifecycle = ",
+                                 "record: no lifecycle"),
+            "record key": ("records/abracon/AOTA-B201610S3R3-101-T.toml", "second_sources = []",
+                           'second_sources = []\nsymbol = "X"', "record: keys"),
+            "record of a generator part": ("records/same-sky/SJ2-35954D-SMT-TR.toml", None,
+                                           '[part]\nmpn = "SJ2-35954D-SMT-TR"\nmanufacturer = "Same Sky"\n'
+                                           'lifecycle = { status = "Not stated" }\nsecond_sources = []\n',
+                                           "already has generator data"),
         }
         with open(os.path.join(DATA, pins), encoding="utf-8") as fh:
             first = next(line for line in fh.read().splitlines() if line.startswith('"'))

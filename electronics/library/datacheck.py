@@ -1,6 +1,8 @@
 """The data checks that need no KiCad, run by `odw library kigen --check` (HL-138) and the library suites: the
 datasheet pin tables (`parts/<key>/pins/<part>.toml`) against their part, and the [part] lifecycle and second-source
-records (PLIB-003) of every part, BGA parts included. A malformed land or envelope is refused when kigen loads it."""
+records (PLIB-003) of every part, BGA parts included, and the part records of `records/` (a part a design places with a
+generic symbol on a land or a stock footprint, which has no generator data to carry them). A malformed land or envelope
+is refused when kigen loads it."""
 
 import glob
 import os
@@ -8,6 +10,9 @@ import re
 import tomllib
 
 PIN_TABLE_KEYS = {"datasheet_rev", "cite", "pins"}
+# A part record (records/<key>/<part>.toml) holds one [part] table with these [part] fields of the generator data
+# and no others: identity, the datasheet, lifecycle and second sources (both required), notes.
+RECORD_KEYS = {"mpn", "manufacturer", "datasheet", "datasheet_rev", "lifecycle", "second_sources", "notes"}
 
 
 def pin_table_path(part):
@@ -96,6 +101,35 @@ def part_record_errors(pt):
     return errs
 
 
+def record_errors(data, generator_mpns):
+    """Schema of a part record: one [part] table with RECORD_KEYS only, mpn and manufacturer set, lifecycle and
+    second_sources present and valid (part_record_errors), for a part that has no generator data (`generator_mpns`)."""
+    if set(data) != {"part"} or not isinstance(data.get("part"), dict):
+        return ["record: one [part] table and nothing else"]
+    pt = data["part"]
+    errs = []
+    if not set(pt) <= RECORD_KEYS:
+        errs.append("record: keys %s only, not %s" % (sorted(RECORD_KEYS), sorted(set(pt) - RECORD_KEYS)))
+    for key in ("mpn", "manufacturer"):
+        if not str(pt.get(key, "")).strip():
+            errs.append(f"record: no {key}")
+    for key in ("lifecycle", "second_sources"):
+        if key not in pt:
+            errs.append(f"record: no {key}")
+    if pt.get("mpn") in generator_mpns:
+        errs.append("record: %s already has generator data, which carries its lifecycle" % pt.get("mpn"))
+    return errs + part_record_errors(pt)
+
+
+def records(data):
+    """(path, data) of every part record under data/records/."""
+    out = []
+    for path in sorted(glob.glob(os.path.join(data, "records", "*", "*.toml"))):
+        with open(path, "rb") as fh:
+            out.append((path, tomllib.load(fh)))
+    return out
+
+
 def bga_records(data):
     """(path, [part] table) of every BGA part under data/bga/."""
     out = []
@@ -119,6 +153,10 @@ def findings(parts, data, everything=True):
     for path in sorted(glob.glob(os.path.join(data, "parts", "*", "pins", "*.toml"))):
         if path not in known:
             out.append(f"{path}: pin table without a part data file")
+    gen = {part["part"].get("mpn") for part in parts}
     for path, pt in bga_records(data):
+        gen.add(pt.get("mpn"))
         out += [f"{path}: {e}" for e in part_record_errors(pt)]
+    for path, rec in records(data):
+        out += [f"{path}: {e}" for e in record_errors(rec, gen)]
     return out

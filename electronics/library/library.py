@@ -23,7 +23,8 @@ USAGE = """usage: odw library <kigen|bga|generic|fpctail> --data DIR --out DIR [
 
 kigen, bga, generic and fpctail write their part of the library under --out from the data under --data; --check
 writes nothing and exits 1 naming each file that is not what the data gives; kigen --check also checks the data that
-needs no KiCad (pin tables against their part, the [part] lifecycle and second-source records). FILE.toml limits
+needs no KiCad (pin tables against their part, the [part] lifecycle and second-source records, the part records of
+records/ for parts without generator data). FILE.toml limits
 kigen, bga or fpctail to those parts. --manifest FILE (kigen) first checks that file for product content (BOM lines,
 product ADRs, the T1's use of a part) and exits 1 naming each line. test runs the generator test suites
 (test_library, test_symbols, test_footprints, test_bga, test_lands, test_symlib, test_fpctail, test_craftlimits;
