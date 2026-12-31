@@ -3,7 +3,9 @@
 It reads only what a host allows automated clients to read: before the first request to a host it reads
 that host's robots.txt (RFC 9309), refuses every URL the rules disallow for this client (Refused, which the
 channel reports as not read, never as zero stock) and spaces requests by the host's Crawl-delay when that
-is longer than its own delay. It names itself honestly in its User-Agent."""
+is longer than its own delay. A host that answers 401 or 403 has refused this client: the channel is
+reported as not read and the host is not asked again during the run. It names itself honestly in its
+User-Agent."""
 import hashlib
 import json
 import math
@@ -143,6 +145,7 @@ class Fetcher:
         self.backoff_429 = backoff_429
         self._last = {}
         self._limited = {}      # host -> consecutive requests that ended rate limited
+        self._refused = {}      # host -> the refusal (HTTP 401/403) it answered this run
         self._robots = {}       # host -> Robots, or "all" / "none" when the file sets no rules
         self.log = []
 
@@ -192,6 +195,10 @@ class Fetcher:
             raise FetchError(f"offline and not cached: {safe}")
         host = urllib.parse.urlparse(url).netloc
         safe = SECRET_PARAMS.sub(r"\1=…", url)
+        if host in self._refused:
+            # The host refused automated access: it is not asked again during this run.
+            raise Refused(f"{safe}: not read (refused, {self._refused[host]}, {now_iso()[:10]}); host not asked "
+                          "again this run")
         if self._limited.get(host, 0) >= 2:
             # The host refused twice after backing off: stop asking it during this run.
             raise FetchError(f"{safe}: rate limited (HTTP 429), host not asked again this run")
@@ -239,6 +246,9 @@ class Fetcher:
         self._limited[host] = self._limited.get(host, 0) + 1 if limited else 0
         if text is None:
             self.log.append({"url": safe, "error": err})
+            if err in ("HTTP 401", "HTTP 403"):
+                self._refused[host] = err
+                raise Refused(f"{safe}: not read (refused, {err}, {now_iso()[:10]})")
             raise FetchError(f"{safe}: {err}")
         fetched = now_iso()
         os.makedirs(os.path.dirname(key), exist_ok=True)

@@ -313,6 +313,23 @@ class EndToEnd(unittest.TestCase):
         self.assertTrue(R("User-agent: *\nDisallow: /a*c$\n").can_fetch("x", "https://h/abcd"))
         self.assertFalse(R("User-agent: *\nDisallow: /a*c$\n").can_fetch("x", "https://h/abc"))
 
+    def test_http_403_is_a_refusal_and_ends_the_host(self):
+        import urllib.error
+        from unittest import mock
+        f = channels.Fetcher(cache_dir=tempfile.mkdtemp(), delay=0)
+        f._robots["shop.example"] = "all"
+        calls = []
+
+        def deny(req, timeout=None):
+            calls.append(req.full_url)
+            raise urllib.error.HTTPError(req.full_url, 403, "Forbidden", {}, None)
+        with mock.patch("urllib.request.urlopen", deny):
+            with self.assertRaisesRegex(channels.Refused, "refused, HTTP 403"):
+                f.get("https://shop.example/a")
+            with self.assertRaisesRegex(channels.Refused, "not asked again"):
+                f.get("https://shop.example/b")
+        self.assertEqual(calls, ["https://shop.example/a"])
+
     def test_refused_channel_is_not_read(self):
         class F:
             def get(self, url, **kw):
