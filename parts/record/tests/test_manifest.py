@@ -3,7 +3,9 @@
 Run from parts/: python3 -m unittest discover -s record/tests
 """
 import os
+import pathlib
 import sys
+import tempfile
 import tomllib
 import unittest
 
@@ -105,6 +107,74 @@ class Check(unittest.TestCase):
     def test_unknown_field_fails(self):  # negative control: schema errors come through
         self.doc["file"][0]["colour"] = "blue"
         self.assertTrue(manifest.errors(self.doc))
+
+
+def libs_tree(tmp):
+    """A libs checkout's key data: ECS under 'ecs' with its display name, C&K as a land folder 'ck' only."""
+    root = pathlib.Path(tmp)
+    (root / "kicad" / "generator" / "parts" / "ecs").mkdir(parents=True)
+    (root / "kicad" / "generator" / "parts" / "ecs" / "X1.toml").write_text('[part]\nmanufacturer = "ECS Inc."\n')
+    (root / "kicad" / "generator" / "lands" / "ck").mkdir(parents=True)
+    (root / "kicad" / "footprints" / "ck.pretty").mkdir(parents=True)
+    return root
+
+
+ECS = """[[file]]
+mpn = "ECS-2016MV-120-BN-TR"
+manufacturer = "ECS Inc."
+kind = "datasheet"
+url = ""
+redistributable = false
+
+[[file]]
+mpn = "PTS815"
+manufacturer = "C&K"
+kind = "datasheet"
+url = ""
+redistributable = false
+
+[[file]]
+mpn = "N1"
+manufacturer = "New Maker Ltd."
+kind = "datasheet"
+url = ""
+redistributable = false
+"""
+
+
+class LibraryKeys(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.keys = manifest.Keys.load(libs_tree(self.tmp.name))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_keys_come_from_the_library_then_the_name(self):
+        ids = [f["id"] for f in tomllib.loads(manifest.assign_ids(ECS, self.keys))["file"]]
+        self.assertEqual(ids, ["ecs/ECS-2016MV-120-BN-TR/datasheet", "ck/PTS815/datasheet",
+                               "new-maker-ltd/N1/datasheet"])
+
+    def test_derived_key_of_ecs_fails_the_check(self):  # negative control: ecs-inc is not the library key
+        doc = tomllib.loads(manifest.assign_ids(ECS))
+        self.assertEqual(doc["file"][0]["id"], "ecs-inc/ECS-2016MV-120-BN-TR/datasheet")
+        errs = manifest.errors(doc, self.keys)
+        self.assertEqual(len(errs), 2, errs)  # ECS and C&K (c-k), not the maker without a library
+        self.assertIn("the library key of 'ECS Inc.' is 'ecs'", errs[0])
+        self.assertIn("'c-k'", errs[1])
+
+    def test_without_libs_no_key_rule(self):
+        self.assertEqual(manifest.errors(tomllib.loads(manifest.assign_ids(ECS)), None), [])
+
+    def test_no_library_tree_gives_no_keys(self):
+        self.assertIsNone(manifest.Keys.load(self.tmp.name + "/nowhere"))
+
+    def test_one_maker_under_two_keys_is_refused(self):
+        root = pathlib.Path(self.tmp.name)
+        (root / "kicad" / "generator" / "bga" / "ecs-inc").mkdir(parents=True)
+        (root / "kicad" / "generator" / "bga" / "ecs-inc" / "Y.toml").write_text('manufacturer = "ECS Inc."\n')
+        with self.assertRaises(ValueError):
+            manifest.Keys.load(root)
 
 
 if __name__ == "__main__":

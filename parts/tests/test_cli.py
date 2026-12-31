@@ -146,13 +146,13 @@ class Manifest(unittest.TestCase):
             path = self.write(tmp, self.LEGACY)
             r = run(TOOL, "manifest", "ids", path, "--check")
             self.assertEqual(r.returncode, 1)
-            self.assertEqual(open(path).read(), self.LEGACY)
+            self.assertEqual(pathlib.Path(path).read_text(), self.LEGACY)
 
     def test_ids_write_then_check_passes(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = self.write(tmp, self.LEGACY)
             self.assertEqual(run(TOOL, "manifest", "ids", path, "--write").returncode, 0)
-            self.assertIn('id = "acme-corp/X1/datasheet"', open(path).read())
+            self.assertIn('id = "acme-corp/X1/datasheet"', pathlib.Path(path).read_text())
             r = run(TOOL, "manifest", "check", path)
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertEqual(run(TOOL, "manifest", "ids", path, "--check").returncode, 0)
@@ -163,7 +163,7 @@ class Manifest(unittest.TestCase):
             r = run(TOOL, "manifest", "ids", path)
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertIn('schema = "opendap.part/v1"', r.stdout)
-            self.assertEqual(open(path).read(), self.LEGACY)
+            self.assertEqual(pathlib.Path(path).read_text(), self.LEGACY)
 
     def test_check_json_is_a_check_result(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -172,10 +172,53 @@ class Manifest(unittest.TestCase):
             self.assertEqual(doc["schema"], "opendap.check-result/v1")
             self.assertEqual(doc["results"][0]["verdict"], "fail")
 
+    def test_missing_jsonschema_is_tool_missing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            stub = os.path.join(tmp, "stub", "jsonschema")
+            os.makedirs(stub)
+            with open(os.path.join(stub, "__init__.py"), "w") as fh:
+                fh.write('raise ModuleNotFoundError("No module named \'jsonschema\'", name="jsonschema")\n')
+            r = run(TOOL, "manifest", "check", self.write(tmp, self.LEGACY),
+                    env={"PYTHONPATH": os.path.join(tmp, "stub")})
+            self.assertEqual(r.returncode, 2, r.stderr)
+            self.assertRegex(r.stderr, r"error tool\.missing: .*jsonschema.*\n  hint: .*\n  fix: ")
+            self.assertNotIn("Traceback", r.stderr)
+
     def test_unreadable_manifest_exits_2(self):
         r = run(TOOL, "manifest", "check", "/no/such/manifest.toml")
         self.assertEqual(r.returncode, 2)
         self.assertRegex(r.stderr, r"error manifest\.unreadable: ")
+
+
+class PartRecordHook(unittest.TestCase):
+    """The shared hook's entry, run as a consumer runs it: from a libs-like root outside this checkout."""
+    HOOK = os.path.join(os.path.dirname(ROOT), "parts", "hooks", "part-record.sh")
+
+    def libs(self, tmp, maker_id):
+        os.makedirs(os.path.join(tmp, "parts"))
+        os.makedirs(os.path.join(tmp, "kicad", "generator", "parts", "ecs"))
+        with open(os.path.join(tmp, "kicad", "generator", "parts", "ecs", "X.toml"), "w") as fh:
+            fh.write('[part]\nmanufacturer = "ECS Inc."\n')
+        with open(os.path.join(tmp, "parts", "manifest.toml"), "w") as fh:
+            fh.write(f'schema = "opendap.part/v1"\n\n[[file]]\nid = "{maker_id}/X/datasheet"\nmpn = "X"\n'
+                     'manufacturer = "ECS Inc."\nkind = "datasheet"\nurl = ""\nredistributable = false\n')
+
+    def hook(self, tmp):
+        return subprocess.run([self.HOOK, "parts/manifest.toml"], capture_output=True, text=True, cwd=tmp,
+                              env=ENV, stdin=subprocess.DEVNULL, timeout=300)
+
+    def test_passes_outside_the_tools_root(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.libs(tmp, "ecs")
+            r = self.hook(tmp)
+            self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_fails_on_a_key_that_is_not_the_library_key(self):  # negative control
+        with tempfile.TemporaryDirectory() as tmp:
+            self.libs(tmp, "ecs-inc")
+            r = self.hook(tmp)
+            self.assertEqual(r.returncode, 1, r.stderr)
+            self.assertIn("the library key of 'ECS Inc.' is 'ecs'", r.stderr)
 
 
 if __name__ == "__main__":

@@ -22,7 +22,7 @@ Shared [pre-commit](https://pre-commit.com) hooks for every OpenDAP repository. 
 | `bga-current` | The library files `odw library bga` writes from the data folder named in `args` equal the committed ones (HL-19) | [`electronics/bin/odw-library`](../../electronics/bin/odw-library) `bga --check` |
 | `generic-current` | The library files `odw library generic` writes from the data folder named in `args` equal the committed ones (HL-19) | [`electronics/bin/odw-library`](../../electronics/bin/odw-library) `generic --check` |
 | `fpctail-current` | The library files `odw library fpctail` writes from the data folder named in `args` equal the committed ones (HL-19) | [`electronics/bin/odw-library`](../../electronics/bin/odw-library) `fpctail --check` |
-| `part-record` | libs `parts/manifest.toml` is a valid `opendap.part/v1` record and no two of its external files share an id (HL-14; [part record](../../parts/docs/specs/part-record.md)) | [`parts/bin/odw-parts`](../../parts/bin/odw-parts) `manifest check` |
+| `part-record` | libs `parts/manifest.toml` is a valid `opendap.part/v1` record, no two of its external files share an id, and each id's manufacturer part is the library key from `kicad/generator`; runs in the tools uv project, which pins `jsonschema` (HL-14; [part record](../../parts/docs/specs/part-record.md)) | [`parts/hooks/part-record.sh`](../../parts/hooks/part-record.sh) |
 
 Use them from a repository's `.pre-commit-config.yaml`, pinned to a tag of this repository:
 

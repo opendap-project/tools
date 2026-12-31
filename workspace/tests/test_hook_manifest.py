@@ -30,7 +30,7 @@ def test_ids_entries_and_files():
     for g in ("kigen", "bga", "generic", "fpctail"):
         assert got[f"{g}-current"][0] == f"electronics/bin/odw-library {g} --check"
     # The part record, libs parts/manifest.toml, against opendap.part/v1 (HL-14).
-    assert got["part-record"] == ("parts/bin/odw-parts manifest check", r"^parts/manifest\.toml$")
+    assert got["part-record"] == ("parts/hooks/part-record.sh", r"^parts/manifest\.toml$")
     assert set(got) == {"kicad-erc", "kicad-drc", "no-fab-outputs", "no-stray-files", "kicad-dru-composed",
                         "outputs-current", "outputs-regenerate", "crate-folders", "docs-check", "requirement-ids",
                         "craft-rules-current",

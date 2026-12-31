@@ -113,7 +113,7 @@
   always_run: true
 - id: part-record
   name: Part record valid (odw parts manifest check, opendap.part/v1)
-  description: libs parts/manifest.toml is a valid opendap.part/v1 record (schemas/part.schema.json) in which every external file has an id no other entry has; reads the manifest only and fetches nothing.
-  entry: parts/bin/odw-parts manifest check
+  description: libs parts/manifest.toml is a valid opendap.part/v1 record (schemas/part.schema.json) in which every external file has an id no other entry has, its manufacturer part the library key of kicad/generator; runs in the tools uv project (jsonschema), reads the manifest and the generator data only and fetches nothing.
+  entry: parts/hooks/part-record.sh
   language: script
   files: ^parts/manifest\.toml$
