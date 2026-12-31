@@ -45,7 +45,7 @@ Examples:
     odw render list --json
     odw render update board
     odw render check --json
-    odw render check --regenerate board/hardware/t1-main-board/t1-main-board.kicad_pcb
+    odw render check --regenerate board/hardware/main-board/t1-main-board.kicad_pcb
 
 Environment: KICAD_CLI, KICAD_APP, KICAD10_3DMODEL_DIR, ODAP_FREECADCMD, ODAP_BLENDER.
 Exit status: 0 current or written, 1 stale, failed or a program missing, 2 usage error.

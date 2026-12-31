@@ -15,8 +15,8 @@
 # clearances, and zones (schematic/craft/overlaps.py).
 #
 # Examples:
-#   odw sch generate board/hardware/t1-main-board/schematic.toml --check
-#   odw sch overlaps board/hardware/t1-main-board/t1-main-board.kicad_sch
+#   odw sch generate board/hardware/main-board/schematic.toml --check
+#   odw sch overlaps board/hardware/main-board/t1-main-board.kicad_sch
 #
 # Exit status: 0 written or current, 1 a collision or a difference, 2 usage, configuration, plugin or libs error.
 set -eu
