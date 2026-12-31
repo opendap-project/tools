@@ -7,6 +7,7 @@ package indexes and lists every package with a newer version available. Records 
 
 Exit code: 0 = up to date, 1 = updates available, 2 = error.
 """
+import configparser
 import datetime
 import glob
 import json
@@ -23,11 +24,26 @@ from odw import clikit, workspace
 
 TOOL = "odw security-check"
 ARCH = "arm64"
-INDEXES = [  # (label, base URL, suite)
-    ("security", "https://security.debian.org/debian-security", "trixie-security"),
-    ("updates", "https://mirrors.edge.kernel.org/debian", "trixie-updates"),
-    ("backports", "https://mirrors.edge.kernel.org/debian", "trixie-backports"),
-]
+SECURITY = "https://security.debian.org/debian-security"
+SUITES = [("security", "trixie-security"), ("updates", "trixie-updates"), ("backports", "trixie-backports")]
+
+
+def mirror(os_folder):
+    """The image's Debian mirror: Mirror= in blackbird's os/image/mkosi.conf, the one place it is stated."""
+    conf = configparser.ConfigParser(strict=False, interpolation=None)
+    conf.optionxform = str
+    conf.read(os.path.join(os_folder, "image", "mkosi.conf"))
+    try:
+        return conf["Distribution"]["Mirror"].rstrip("/")
+    except KeyError:
+        raise clikit.CliError("mirror.not_found", "no Mirror= in os/image/mkosi.conf's [Distribution]",
+                              "the image's apt mirror is stated in its mkosi.conf",
+                              "set Mirror= in blackbird os/image/mkosi.conf", status=2) from None
+
+
+def indexes(mirror_url):
+    """(label, base URL, suite) of every archive the check reads: Debian's security archive, the rest the mirror."""
+    return [(label, SECURITY if label == "security" else mirror_url, suite) for label, suite in SUITES]
 
 
 def _order(c):
@@ -141,11 +157,11 @@ def installed_packages(manifests):
     return installed
 
 
-def newer_versions(installed):
+def newer_versions(installed, archives):
     # Backports count only for what the image takes from them: the kernel and packages built for backports.
     pinned = {n for n, v in installed.items() if n.startswith("linux-") or "+bpo" in v or "~bpo" in v}
     newer = []
-    for label, base, suite in INDEXES:
+    for label, base, suite in archives:
         try:
             avail = index(base, suite)
         except (OSError, AttributeError, lzma.LZMAError) as e:
@@ -176,7 +192,7 @@ def run(argv):
         raise clikit.CliError("manifest.not_found", "no image manifest in blackbird os/image/mkosi.output",
                               "build an image first", "odw image build", status=2)
     installed = installed_packages(manifests)
-    newer = newer_versions(installed)
+    newer = newer_versions(installed, indexes(mirror(repo)))
     ws = workspace.root(os.path.dirname(os.path.abspath(__file__)))
     state = os.path.join(str(ws) if ws else os.path.expanduser("~/.local/state/opendap"), ".state")
     if args.dry_run:

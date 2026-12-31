@@ -28,6 +28,7 @@ def test_an_index_keeps_each_package_s_newest_version():
 def _blackbird(tmp_path, monkeypatch, packages):
     out = tmp_path / "blackbird/os/image/mkosi.output"
     out.mkdir(parents=True)
+    (out.parent / "mkosi.conf").write_text("[Distribution]\nRelease=trixie\nMirror=https://mirror.test/debian/\n")
     (out / "qemu.manifest").write_text(json.dumps({"packages": [
         {"type": "deb", "name": n, "version": v} for n, v in packages.items()] + [{"type": "rpm", "name": "x"}]}))
     monkeypatch.setenv("ODAP_BLACKBIRD_DIR", str(tmp_path / "blackbird"))
@@ -43,6 +44,23 @@ def test_a_newer_security_version_fails_and_backports_count_only_when_pinned(tmp
     doc = json.loads(capsys.readouterr().out)
     assert [r["id"] for r in doc["results"]] == ["backports/linux-image-arm64", "security/libc6"]
     assert not (tmp_path / ".state").exists()  # --dry-run records nothing
+
+
+def test_the_mirror_is_the_image_s_own(tmp_path, monkeypatch, capsys):
+    _blackbird(tmp_path, monkeypatch, {"libc6": "2.41-12"})
+    asked = []
+    monkeypatch.setattr(sc, "index", lambda base, suite: asked.append((base, suite)) or {})
+    assert sc.run(["--json", "--dry-run"]) == 0
+    assert asked == [("https://security.debian.org/debian-security", "trixie-security"),
+                     ("https://mirror.test/debian", "trixie-updates"), ("https://mirror.test/debian", "trixie-backports")]
+
+
+def test_no_mirror_is_a_coded_error(tmp_path):
+    (tmp_path / "image").mkdir()
+    (tmp_path / "image/mkosi.conf").write_text("[Distribution]\nRelease=trixie\n")
+    with pytest.raises(clikit.CliError) as e:
+        sc.mirror(str(tmp_path))
+    assert e.value.code == "mirror.not_found"
 
 
 def test_up_to_date_passes_and_records_the_run(tmp_path, monkeypatch, capsys):
