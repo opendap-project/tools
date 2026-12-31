@@ -441,3 +441,72 @@ fn outside_a_workspace_the_set_tool_folder_variables_are_roots() {
     names.sort();
     assert_eq!(names, ["plan", "sim"]);
 }
+
+/// The `workspace()` fixture with an `[overlay]` table naming `private/overlay`; `cloned` writes the overlay's own
+/// manifest, which lists `private/extra` (a tool) and the overlay itself.
+fn with_overlay(cloned: bool) -> Fixture {
+    let f = workspace();
+    let public = std::fs::read_to_string(f.dir.join("ws/manifest.toml")).unwrap();
+    let public = public.replacen(
+        "\n\n",
+        "\n\n[overlay]\npath = \"private/overlay\"\nrepository = \"o/overlay\"\n\n",
+        1,
+    );
+    f.write("ws/manifest.toml", &public, false);
+    if cloned {
+        f.write(
+            "ws/private/overlay/manifest.toml",
+            "schema = \"opendap.workspace-manifest/v1\"\n\n\
+             [[repository]]\npath = \"private/overlay\"\nrepository = \"o/overlay\"\nvisibility = \"private\"\n\n\
+             [[repository]]\npath = \"private/extra\"\nrepository = \"o/extra\"\nvisibility = \"private\"\n\n\
+             [[repository]]\npath = \"public/sneaky\"\nrepository = \"o/sneaky\"\nvisibility = \"private\"\n",
+            false,
+        );
+    }
+    f.write(
+        "ws/private/extra/tools.toml",
+        &tools_toml(&[("extra", "preview"), ("plan", "preview")]),
+        false,
+    );
+    f.plugin("ws/private/extra/bin/odw-extra", "extra");
+    f.plugin("ws/private/extra/bin/odw-plan", "extra-plan");
+    // A row the overlay lists outside private/ is never a root.
+    f.write(
+        "ws/public/sneaky/tools.toml",
+        &tools_toml(&[("sneaky", "preview")]),
+        false,
+    );
+    f.plugin("ws/public/sneaky/bin/odw-sneaky", "sneaky");
+    f
+}
+
+#[test]
+fn the_overlay_manifest_adds_its_roots_after_the_public_ones() {
+    let f = with_overlay(true);
+    let o = f.odw(&["extra", "a"], &[]);
+    assert_eq!(o.status.code(), Some(0), "{}", stderr(&o));
+    assert_eq!(stdout(&o).lines().next(), Some("extra a"));
+    // A public root still comes first.
+    assert_eq!(stdout(&f.odw(&["plan"], &[])).lines().next(), Some("plan "));
+    let help: Value = serde_json::from_slice(&f.odw(&["help", "--json"], &[]).stdout).unwrap();
+    let extra = help["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["name"] == "extra")
+        .expect("extra listed");
+    assert_eq!(extra["root"], "private/extra");
+    assert_eq!(f.odw(&["sneaky"], &[]).status.code(), Some(2));
+}
+
+#[test]
+fn an_overlay_that_is_not_cloned_is_silent() {
+    let f = with_overlay(false);
+    assert_eq!(f.odw(&["extra"], &[]).status.code(), Some(2));
+    let o = f.odw(&["help"], &[]);
+    assert_eq!(o.status.code(), Some(0));
+    // Only the fixture's own duplicate warns: nothing about the missing overlay.
+    assert!(!stderr(&o).contains("overlay"), "{}", stderr(&o));
+    assert!(!stdout(&o).contains("overlay"), "{}", stdout(&o));
+    assert_eq!(stdout(&f.odw(&["sim"], &[])).lines().next(), Some("sim "));
+}

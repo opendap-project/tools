@@ -1,6 +1,7 @@
 //! The workspace and its manifest (`manifest.toml`, `opendap.workspace-manifest/v1`; a `repos.tsv` where
 //! there is none yet): where the workspace is, its roots in manifest order, and `ODAP_<NAME>_DIR`, which
-//! moves a root. The one place the dispatch reads the manifest.
+//! moves a root. The one place the dispatch reads the manifest. When the public manifest names a private
+//! overlay (`[overlay]`) and it is cloned, the overlay's own manifest adds its roots after the public ones.
 
 use std::path::{Path, PathBuf};
 
@@ -26,6 +27,12 @@ struct ManifestFile {
     schema: Option<String>,
     #[serde(default)]
     repository: Vec<ManifestRepository>,
+    overlay: Option<ManifestOverlay>,
+}
+
+#[derive(serde::Deserialize)]
+struct ManifestOverlay {
+    path: String,
 }
 
 #[derive(serde::Deserialize)]
@@ -37,16 +44,48 @@ struct ManifestRepository {
 /// The `[[repository]]` rows of a workspace manifest, in order; `None` when the text is not TOML or its
 /// `schema` is not the workspace manifest's (a devkit release or a part record is also a `manifest.toml`).
 pub fn parse_manifest(text: &str) -> Option<Vec<Root>> {
+    parse_workspace_manifest(text).map(|(roots, _)| roots)
+}
+
+/// The rows of a workspace manifest and the folder of the private overlay it names (`[overlay] path`), when it
+/// names one inside the workspace.
+pub fn parse_workspace_manifest(text: &str) -> Option<(Vec<Root>, Option<String>)> {
     let file: ManifestFile = toml::from_str(text).ok()?;
     if file.schema.as_deref() != Some(MANIFEST_SCHEMA) {
         return None;
     }
-    Some(
-        file.repository
-            .into_iter()
-            .filter_map(|r| root_row(&r.path, &r.repository))
-            .collect(),
-    )
+    let overlay = file
+        .overlay
+        .and_then(|o| root_row(&o.path, "").map(|r| r.path));
+    let roots = file
+        .repository
+        .into_iter()
+        .filter_map(|r| root_row(&r.path, &r.repository))
+        .collect();
+    Some((roots, overlay))
+}
+
+/// The public manifest's roots, then the roots of the overlay's manifest when the overlay is cloned (only rows
+/// under `private/`; a row already listed is read once; the overlay's own `[overlay]` is never followed). No manifest: `repos.tsv`.
+fn listed_roots(host: &dyn Host, ws: &Path) -> Option<Vec<Root>> {
+    let Some((mut listed, overlay)) = host
+        .read_to_string(&ws.join(MANIFEST))
+        .and_then(|t| parse_workspace_manifest(&t))
+    else {
+        return host
+            .read_to_string(&ws.join(LEGACY))
+            .map(|t| parse_repos(&t));
+    };
+    let private = overlay
+        .and_then(|o| host.read_to_string(&ws.join(o).join(MANIFEST)))
+        .and_then(|t| parse_manifest(&t))
+        .unwrap_or_default();
+    for root in private {
+        if root.path.starts_with("private/") && !listed.iter().any(|r| r.path == root.path) {
+            listed.push(root);
+        }
+    }
+    Some(listed)
 }
 
 /// One row, kept only when its path stays inside the workspace (no absolute path, no `..`).
@@ -108,14 +147,10 @@ pub struct ResolvedRoot {
     pub dir: PathBuf,
 }
 
-/// The roots of the workspace manifest, in manifest order. Outside a workspace, the tool folders whose
+/// The roots of the workspace manifest, in manifest order, then the cloned overlay's. Outside a workspace, the tool folders whose
 /// `fallback` variables are set (`ODAP_TOOLS_DIR`, set by a pinned or worktree run), in that order; a folder already listed, or directly below one listed, is read once.
 pub fn roots(host: &dyn Host, workspace: Option<&Path>, fallback: &[String]) -> Vec<ResolvedRoot> {
-    let listed = workspace.and_then(|ws| {
-        host.read_to_string(&ws.join(MANIFEST))
-            .and_then(|t| parse_manifest(&t))
-            .or_else(|| host.read_to_string(&ws.join(LEGACY)).map(|t| parse_repos(&t)))
-    });
+    let listed = workspace.and_then(|ws| listed_roots(host, ws));
     let Some(listed) = listed else {
         return variable_roots(host, fallback);
     };
@@ -222,6 +257,12 @@ mod tests {
                 name: "tools".into()
             }]
         );
+        assert_eq!(
+            parse_workspace_manifest(text).map(|(_, o)| o),
+            Some(Some("private/o".into()))
+        );
+        let up = "schema = \"opendap.workspace-manifest/v1\"\n[overlay]\npath = \"../o\"\nrepository = \"o/o\"\n";
+        assert_eq!(parse_workspace_manifest(up).map(|(_, o)| o), Some(None));
         assert!(parse_manifest("schema = \"opendap.part/v1\"\n").is_none());
         assert!(parse_manifest("not toml [").is_none());
     }

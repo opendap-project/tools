@@ -54,7 +54,7 @@ stability = "stable"          # internal | preview | stable | deprecated
 
 Resolution order, first match wins:
 
-1. **Workspace roots.** The workspace manifest (`manifest.toml`, `opendap.workspace-manifest/v1`, [workspace manifest](../../../workspace/docs/specs/workspace-manifest.md); a `repos.tsv` where there is none) lists the roots; every root's `tools.toml` with this `front` is read, then the `tools.toml` of each folder directly below the root (sorted; hidden folders skipped). `ODAP_<ROOT>_DIR` overrides a root's path.
+1. **Workspace roots.** The workspace manifest (`manifest.toml`, `opendap.workspace-manifest/v1`, [workspace manifest](../../../workspace/docs/specs/workspace-manifest.md); a `repos.tsv` where there is none) lists the roots, then, when the public manifest names a private overlay (`[overlay]`) and its clone is there, the overlay's own manifest adds its rows under `private/` (a path already listed is read once; no overlay, no message); every root's `tools.toml` with this `front` is read, then the `tools.toml` of each folder directly below the root (sorted; hidden folders skipped). `ODAP_<ROOT>_DIR` overrides a root's path.
    Outside a workspace (no manifest), the front's root variable, when set, is the root instead, read the same way: for `odw`, `ODAP_TOOLS_DIR`. Explicit configuration beats discovery: an `odw` installed outside a workspace, run with `ODAP_TOOLS_DIR` set, lists that checkout's tools.
 2. **`PATH`.** An executable `<front>-<tool>` on `PATH`. A tool found only here has `audience` and `stability` unknown and is listed as such.
 
