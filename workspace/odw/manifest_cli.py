@@ -12,7 +12,9 @@ Spec: workspace/docs/specs/workspace-manifest.md.
 """
 import datetime as dt
 import json
+import os
 import pathlib
+import tempfile
 import sys
 
 from odw import clikit, manifest
@@ -67,8 +69,10 @@ def _tsv_result(ws, f, doc):
 
 
 def render(ws, check_only, dry_run):
+    """Write each manifest's repos.tsv: never from a manifest with problems, never through a link, and atomically
+    (a temporary file in the same folder, then a rename)."""
     results = []
-    for f, _ in manifests(ws):
+    for f, kind in manifests(ws):
         try:
             doc = manifest.load(f)
         except manifest.ManifestError as e:
@@ -77,6 +81,16 @@ def render(ws, check_only, dry_run):
             continue
         tsv, want = f.parent / manifest.LEGACY, manifest.legacy_tsv(doc)
         rel = _rel(ws, tsv)
+        bad = manifest.problems(doc, kind)
+        if bad:
+            results.append((f"manifest.tsv:{rel}", "fail", f"{rel}: not written, {_rel(ws, f)} has problems "
+                            f"(odw manifest check): {bad[0]}", rel, None))
+            continue
+        top, folder = pathlib.Path(ws).resolve(), f.parent.resolve()
+        if tsv.is_symlink() or not (folder == top or top in folder.parents):
+            results.append((f"manifest.tsv:{rel}", "fail", f"{rel}: a link, or outside the workspace; not written",
+                            rel, None))
+            continue
         if tsv.is_file() and tsv.read_text(encoding="utf-8") == want:
             results.append((f"manifest.tsv:{rel}", "pass", f"{rel}: current", rel, None))
         elif check_only:
@@ -84,7 +98,11 @@ def render(ws, check_only, dry_run):
         elif dry_run:
             results.append((f"manifest.tsv:{rel}", "info", f"{rel}: would write", rel, None))
         else:
-            tsv.write_text(want, encoding="utf-8")
+            fd, tmp = tempfile.mkstemp(prefix=".repos.tsv.", dir=f.parent)
+            with os.fdopen(fd, "w", encoding="utf-8") as out:
+                out.write(want)
+            os.chmod(tmp, 0o644)
+            os.replace(tmp, tsv)
             results.append((f"manifest.tsv:{rel}", "pass", f"{rel}: written", rel, None))
     return results
 

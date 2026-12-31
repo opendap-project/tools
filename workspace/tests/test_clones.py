@@ -222,3 +222,26 @@ def test_init_runs_on_the_system_python(world):
     r = odw("init", ws, base, "--json", python=SYSTEM_PY)
     assert r.returncode == 0, r.stderr
     assert report(r)["private/notes"]["status"] == "cloned"
+
+
+def test_a_row_reached_through_a_link_is_left_alone(world, tmp_path):
+    """A folder of the manifest that a link sends outside the workspace is never cloned into, nor reported on."""
+    ws, base, _ = world
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (ws / "public").symlink_to(outside)
+    r = odw("init", ws, base, "--public-only", "--json")
+    assert r.returncode == 1
+    assert {i["status"] for i in report(r).values()} == {"occupied"}
+    assert list(outside.iterdir()) == []
+    assert {i["status"] for i in report(odw("status", ws, base, "--public-only", "--json"),
+                                         "workspace-status").values()} == {"occupied"}
+
+
+def test_credentials_in_a_remote_never_reach_the_report(world):
+    from odw import clones
+    assert clones.shown("cloned https://user:token@example.org/o/r.git") == "cloned https://example.org/o/r.git"
+    assert clones.shown("file:///tmp/o/r.git") == "file:///tmp/o/r.git"
+    ws, base, _ = world
+    r = odw("init", ws, base, "--public-only", "--dry-run", "--json")
+    assert "would-clone" in r.stdout

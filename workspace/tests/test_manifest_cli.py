@@ -75,3 +75,20 @@ def test_no_manifest_and_a_broken_one(tmp_path):
 def test_usage_errors_exit_2():
     assert run("lint")[0] == 2
     assert run("check", "--no-such-flag")[0] == 2
+
+
+def test_render_never_writes_through_a_link_or_from_a_manifest_with_problems(tmp_path):
+    ws = copy(tmp_path)
+    target = tmp_path / "elsewhere.txt"
+    target.write_text("keep\n")
+    (ws / "repos.tsv").unlink()
+    (ws / "repos.tsv").symlink_to(target)
+    assert run("render", "--workspace", str(ws))[0] == 1
+    assert target.read_text() == "keep\n"
+    ws2 = copy(tmp_path / "two")
+    (ws2 / "repos.tsv").unlink()
+    with open(ws2 / "manifest.toml", "a") as f:
+        f.write('\n[[repository]]\npath = "public/x"\nrepository = "bad\\tname/x\\ny"\nvisibility = "public"\n')
+    rc, _, err = run("render", "--workspace", str(ws2))
+    assert rc == 1 and "has problems" in err
+    assert not (ws2 / "repos.tsv").exists()

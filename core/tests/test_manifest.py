@@ -109,3 +109,8 @@ def test_rows_that_leave_the_workspace_are_never_returned():
 
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__]))
+
+
+def test_a_repos_tsv_row_that_leaves_the_workspace_or_breaks_a_line_is_dropped(tmp_path):
+    f = write(tmp_path / "repos.tsv", "path\trepository\n../up\to/up\npublic/a\to/a\npublic/b\tnot a slug\n")
+    assert [r["path"] for r in manifest.read_legacy(f)] == ["public/a"]

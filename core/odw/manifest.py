@@ -173,7 +173,7 @@ def repositories(doc):
     """[{path, repository, visibility}] in manifest order, the rows that stay inside the workspace."""
     return [{"path": r["path"], "repository": r["repository"], "visibility": r.get("visibility", "public")}
             for r in doc.get("repository", []) if isinstance(r, dict) and _inside(r.get("path"))
-            and isinstance(r.get("repository"), str)]
+            and isinstance(r.get("repository"), str) and _REPOSITORY.fullmatch(r["repository"])]
 
 
 def overlay(doc):
@@ -196,11 +196,12 @@ def legacy_tsv(doc):
 
 
 def read_legacy(path, visibility="public"):
-    """[{path, repository, visibility}] from a repos.tsv (a header line, then `path<TAB>owner/repository`)."""
+    """[{path, repository, visibility}] from a repos.tsv (a header line, then `path<TAB>owner/repository`); a row
+    whose path leaves the workspace or whose repository is not owner/name is dropped."""
     out = []
     for line in pathlib.Path(path).read_text(encoding="utf-8").splitlines()[1:]:
         cols = [c.strip() for c in line.split("\t")]
-        if len(cols) >= 2 and cols[0] and cols[1] and not cols[0].startswith("#"):
+        if len(cols) >= 2 and _inside(cols[0]) and _REPOSITORY.fullmatch(cols[1]):
             out.append({"path": cols[0], "repository": cols[1], "visibility": visibility})
     return out
 

@@ -16,6 +16,7 @@ anything is installed. Spec: workspace/docs/specs/workspace-manifest.md.
 """
 import json
 import os
+import urllib.parse
 import pathlib
 import shutil
 import subprocess
@@ -54,6 +55,23 @@ def git(*args, cwd=None):
 def remote(repository):
     base = os.environ.get("ODAP_GIT_BASE") or "https://github.com/"
     return f"{base.rstrip('/')}/{repository}.git"
+
+
+def shown(text):
+    """`text` with the user and password of every URL in it removed: a remote's credentials never reach a report."""
+    out = []
+    for word in str(text).split(" "):
+        parts = urllib.parse.urlsplit(word) if "://" in word else None
+        if parts and (parts.username or parts.password):
+            word = urllib.parse.urlunsplit(parts._replace(netloc=parts.hostname + (f":{parts.port}" if parts.port else "")))
+        out.append(word)
+    return " ".join(out)
+
+
+def contained(ws, rel):
+    """True when workspace folder `rel` resolves (links followed, for the part that exists) inside the workspace."""
+    top = pathlib.Path(ws).resolve()
+    return top in (top / rel).resolve().parents
 
 
 def workspace_dir(arg):
@@ -95,7 +113,9 @@ def overlay_rows(ws, over):
     for name in (manifest.NAME, manifest.LEGACY):
         f = folder / name
         if name == manifest.NAME and manifest.is_workspace_manifest(f) or name == manifest.LEGACY and f.is_file():
-            return [r for r in manifest.entries(f, "overlay") if r["path"] != over["path"]]
+            # An overlay lists private repositories under private/ only (odw manifest check says why one is not).
+            return [r for r in manifest.entries(f, "overlay") if r["path"] != over["path"]
+                    and r["path"].startswith("private/") and r["visibility"] == "private"]
     return []
 
 
@@ -111,7 +131,10 @@ def walk(ws, public_only, act):
 
 def item(row, status, detail="", **extra):
     return {"path": row["path"], "repository": row["repository"], "visibility": row["visibility"],
-            "status": status, "detail": detail, **extra}
+            "status": status, "detail": shown(detail), **extra}
+
+
+OUTSIDE = "resolves outside the workspace (a link on its way); left as it is"
 
 
 def is_clone(path):
@@ -127,6 +150,8 @@ def hooks(path):
 
 def clone(ws, row, dry_run):
     path = ws / row["path"]
+    if not contained(ws, row["path"]):
+        return item(row, "occupied", OUTSIDE)
     if is_clone(path):
         if not dry_run:
             hooks(path)
@@ -141,6 +166,8 @@ def clone(ws, row, dry_run):
     if dry_run:
         return item(row, "would-clone", url)
     path.parent.mkdir(parents=True, exist_ok=True)
+    if not contained(ws, row["path"]):  # checked again just before git writes: an earlier clone may add a link
+        return item(row, "occupied", OUTSIDE)
     rc, _, err = git("clone", "-q", "--recurse-submodules", url, str(path))
     if rc:
         return item(row, "skipped" if row["visibility"] == "private" else "failed", err or f"git clone {url}")
@@ -164,6 +191,8 @@ def branch_state(path):
 
 def update(ws, row, dry_run, init):
     path = ws / row["path"]
+    if not contained(ws, row["path"]):
+        return item(row, "occupied", OUTSIDE)
     if not is_clone(path):
         if init:
             return clone(ws, row, dry_run)
@@ -195,6 +224,8 @@ def update(ws, row, dry_run, init):
 
 def status(ws, row):
     path = ws / row["path"]
+    if not contained(ws, row["path"]):
+        return item(row, "occupied", OUTSIDE, branch=None, upstream=None, ahead=None, behind=None, dirty=False)
     if not is_clone(path):
         return item(row, "occupied" if path.exists() and any(path.iterdir()) else "missing",
                     branch=None, upstream=None, ahead=None, behind=None, dirty=False)
