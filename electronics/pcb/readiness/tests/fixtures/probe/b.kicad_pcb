@@ -1,0 +1,5 @@
+(kicad_pcb (version 20240108)
+(footprint "Proj:R_0402" (layer "F.Cu") (at 10 20)
+  (property "Reference" "R1") (property "Value" "10k") (property "MPN" "RC0402") (property "Manufacturer" "Acme")
+  (attr smd))
+)

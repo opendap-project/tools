@@ -3,6 +3,7 @@
 #
 # Usage: odw pcb floorplan [--json] [--dry-run] [--out DIR] CONFIG.toml
 #        odw pcb fab PROJECT.kicad_pro [--out DIR] [--check | --dry-run] [--json] [--variant NAME] ...
+#        odw pcb readiness BOARD.kicad_pcb [--lines FILE] [--lands FILE] [--package DIR] [--cache] [--out DIR] [--json]
 #
 # floorplan reads a study's floorplan configuration (zones, corridors, rule areas, fixed parts and the
 # area budget; format in docs/specs/floorplan-tool.md) and writes <name>.result.json, the area budget per
@@ -15,12 +16,18 @@
 # fab builds the fab and assembly package of one KiCad project, locally, with pcb/fab.py (ERC and DRC first,
 # through hooks/kicad-check.sh); its usage is odw pcb fab --help.
 #
+# readiness checks a board's BOM lines for turn-key assembly (orderable MPN, lifecycle, datasheet, land source,
+# 3D model, CPL convention, and with --package the fab package against the board) as an evaluation matrix, with
+# pcb/readiness/readiness.py; libs is the release the component pins; its usage is odw pcb readiness --help.
+#
 # Examples:
 #   odw pcb floorplan studies/layout/floorplan/floorplan.toml
 #   odw pcb floorplan --json --out /tmp/fp floorplan.toml
 #   odw pcb fab hardware/board.kicad_pro --check
+#   odw pcb readiness hardware/board.kicad_pcb --out /tmp/ready
 #
-# Exit status: 0 written, 1 a fab check or export failed, 2 usage, configuration, libs or KiCad error.
+# Exit status: 0 written (readiness: no line fails), 1 a fab check or export failed or a readiness line fails,
+# 2 usage, configuration, libs or KiCad error.
 set -eu
 self="$(readlink -f "$0" 2>/dev/null || echo "$0")"
 here="$(cd "$(dirname "$self")/.." && pwd)"
@@ -28,21 +35,24 @@ CLI_TOOL="odw pcb"
 # shellcheck source=../lib/cli.sh
 . "$here/lib/cli.sh"
 case "${1:-}" in
-  -h|--help|help) cli_header "$self" 23; exit 0 ;;
-  "") cli_header "$self" 23; exit 2 ;;
-  floorplan|fab) verb="$1"; shift ;;
+  -h|--help|help) cli_header "$self" 30; exit 0 ;;
+  "") cli_header "$self" 30; exit 2 ;;
+  floorplan|fab|readiness) verb="$1"; shift ;;
   -*) cli_usage "unknown flag $1" ;;
-  *) cli_usage "unknown command $1 (floorplan, fab)" ;;
+  *) cli_usage "unknown command $1 (floorplan, fab, readiness)" ;;
 esac
 ODAP_PYTHON="${ODAP_PYTHON:-${ODAPKIT_PYTHON3:-$(command -v python3 || echo python3)}}"
 case "$verb" in
   fab) exec "$ODAP_PYTHON" -P "$here/pcb/fab.py" "$@" ;;
 esac
 config=""
-for a in "$@"; do case "$a" in *.toml) config="$a" ;; esac; done
+for a in "$@"; do case "$a" in *.toml) [ "$verb" = floorplan ] && config="$a" ;; *.kicad_pcb) config="$a" ;; esac; done
 if [ -z "${ODAP_KICAD_LIB_DIR:-}" ] && [ -z "${ODAP_LIBS_DIR:-}" ] && [ -n "$config" ] && [ -f "$config" ]; then
   libs="$("$ODAP_PYTHON" "$here/pcb/consumes.py" libs-dir "$(dirname "$config")")" || exit 2
   [ -n "$libs" ] && export ODAP_LIBS_DIR="$libs"
+fi
+if [ "$verb" = readiness ]; then
+  exec "$ODAP_PYTHON" -P "$here/pcb/readiness/readiness.py" "$@"
 fi
 app="${KICAD_APP:-/Applications/KiCad/KiCad.app}"
 py="${KICAD_PYTHON:-$app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3}"

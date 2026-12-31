@@ -96,10 +96,10 @@ repos:
       # The engines no other hook tests (the root run collects every suite: core/tests/test_domain_suites.py).
       - id: electronics-engine-tests
         name: core/kicad S-expressions and the electronics library generators, PCB craft, fab, floorplan, stackup, schematic craft, schematic generator and variant engines (their tests/)
-        entry: sh -c '(cd core/kicad && python3 -m unittest discover -q tests) || exit 1; cd electronics && for d in library pcb/craft pcb/fab pcb/floorplan pcb/route schematic/craft schematic/gen variant; do (cd "$d" && python3 -m unittest discover -q tests) || exit 1; done && cd pcb/stackup && uv run --quiet --locked --group engines --project ../../.. python -m unittest discover -q tests'
+        entry: sh -c '(cd core/kicad && python3 -m unittest discover -q tests) || exit 1; cd electronics && for d in library pcb/craft pcb/fab pcb/floorplan pcb/readiness pcb/route schematic/craft schematic/gen variant; do (cd "$d" && python3 -m unittest discover -q tests) || exit 1; done && cd pcb/stackup && uv run --quiet --locked --group engines --project ../../.. python -m unittest discover -q tests'
         language: system
         pass_filenames: false
-        files: ^(?:core/kicad/|electronics/(?:library|pcb/craft|pcb/fab|pcb/floorplan|pcb/route|pcb/stackup|schematic/craft|schematic/gen|variant|lib|bin)/)
+        files: ^(?:core/kicad/|core/odw/evaluate.py|electronics/(?:library|pcb/craft|pcb/fab|pcb/floorplan|pcb/readiness|pcb/route|pcb/stackup|schematic/craft|schematic/gen|variant|lib|bin)/)
   # The root's requirements and Python project, and workspace/ (odw itself)
   - repo: local
     hooks:
