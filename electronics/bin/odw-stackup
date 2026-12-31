@@ -24,6 +24,7 @@ set -eu
 self="$(readlink -f "$0" 2>/dev/null || echo "$0")"
 here="$(cd "$(dirname "$self")/.." && pwd)"
 CLI_TOOL="odw stackup"
+# shellcheck source=../lib/cli.sh
 . "$here/lib/cli.sh"
 case "${1:-}" in
   -h|--help|help) cli_header "$self" 20; exit 0 ;;

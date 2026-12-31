@@ -33,6 +33,6 @@ dev-mode-dirs = ["core", "documentation", "env", "image", "workspace"]
 "workspace/tools.toml" = "odw/tools/workspace.toml"
 
 [tool.pytest.ini_options]
-testpaths = ["core/tests", "core/component/tests", "documentation/tests", "env/tests", "image/tests/odw", "schemas/tests", "workspace/tests"]
+testpaths = ["core/tests", "core/component/tests", "documentation/tests", "env/tests", "image/tests/odw", "mechanical/tests", "schemas/tests", "workspace/tests"]
 pythonpath = ["core/tests"]  # clifixtures, the helpers several domains' tests share
 markers = ["slow: builds the package", "suites: a domain's unittest suite, run in its own folder (core/tests/test_domain_suites.py)"]

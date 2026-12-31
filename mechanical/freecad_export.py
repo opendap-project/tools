@@ -13,7 +13,9 @@ shapes = [o.Shape for o in doc.Objects
           if hasattr(o, "Shape") and not o.Shape.isNull() and o.Shape.Solids
           and not o.InList]  # top-level objects only
 if not shapes:
-    raise SystemExit(f"no solid top-level objects in {src}")
+    # freecadcmd keeps a SystemExit's status but drops its message: print it first.
+    print(f"error: no solid top-level objects in {src}", file=sys.stderr)
+    raise SystemExit(1)
 body = Part.makeCompound(shapes)
 body.exportStep(dst)
 com = body.Solids[0].CenterOfMass if len(body.Solids) == 1 else sum((s.CenterOfMass * s.Volume for s in body.Solids), FreeCAD.Vector()) / body.Volume

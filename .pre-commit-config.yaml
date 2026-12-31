@@ -24,7 +24,6 @@ repos:
     hooks:
       - id: shellcheck
         args: ["-x", "--source-path=SCRIPTDIR"]
-        files: ^image/
   # Hooks this repository provides, run from its own tree for every folder.
   - repo: local
     hooks:
@@ -117,7 +116,7 @@ repos:
         entry: uv run --quiet pytest -q -m "not suites"
         language: system
         pass_filenames: false
-        files: ^(?:(?:core|documentation|env|image|workspace)/(?:odw|tests|bin|lib|component|hooks)/|core/clihost\.py$|(?:core|documentation|env|workspace)/tools\.toml$|schemas/|pyproject\.toml$|uv\.lock$|conftest\.py$|\.pre-commit-hooks\.yaml$|electronics/(?:hooks/|pcb/dru/compose\.py$))
+        files: ^(?:(?:core|documentation|env|image|workspace)/(?:odw|tests|bin|lib|component|hooks)/|mechanical/(?:tests/|freecad_export\.py$)|core/clihost\.py$|(?:core|documentation|env|workspace)/tools\.toml$|schemas/|pyproject\.toml$|uv\.lock$|conftest\.py$|\.pre-commit-hooks\.yaml$|electronics/(?:hooks/|pcb/dru/compose\.py$))
       # The odw dispatch crate: its unit and fixture-workspace tests, built into this checkout's target/.
       - id: odw-dispatch-tests
         name: workspace odw dispatch tests (cargo test)
