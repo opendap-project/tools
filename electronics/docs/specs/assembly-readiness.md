@@ -84,8 +84,13 @@ missing, which goes to the questions for the house or the maker.
 | `process` | `reflow` or `pin-in-paste` | `press-fit` or `tht` the house offers (a separate process) | `hand` (below the prototype floor), or a process the house does not offer | no process in the facts | `mechanical` (fitted at box build) |
 | `packaging` | a packaging the house feeds by machine (`feeders`) | one it only accepts (`accepts`) | one it does not accept | none, or marked UNVERIFIED | — |
 | `msl` | MSL at most `msl_handled_max`, or not moisture sensitive | above it: dry pack and bake to the label, for the house to confirm | — | none, not a J-STD-020 level, or UNVERIFIED | — |
-| `reflow` | peak ≥ the house's `reflow_peak_c` and rated cycles ≥ the passes the board takes (1 for parts on one side, else `reflow_passes`) | cycles not stated | peak below the profile, or fewer cycles | no peak, or UNVERIFIED | not reflowed |
+| `reflow` | the part's maximum peak ≥ the house's `reflow_peak_min_c` (the lowest peak its lead-free profile runs) and rated cycles ≥ the passes the board takes (1 for parts on one side, else `reflow_passes`) | cycles not stated | maximum below that peak, or fewer cycles | no maximum, or UNVERIFIED | not reflowed |
 | `second_side` | on the hanging side, mass / solderable pad area ≤ `[second_side] max_mg_per_mm2` | above it: glue, a carrier or the other side | — | no mass, or no footprint | not on the hanging side, or a single-sided board |
+
+**Reflow profile window.** One profile reflows the whole board, so its peak has to stay at or below every part's
+maximum: the summary gives the window from `reflow_peak_min_c` to the lowest stated maximum, and the part that sets it.
+A window that closes (the lowest maximum below the house's lowest peak) fails the board (exit status 1). The window
+is the profile to ask the house for.
 
 Two refinements the geometry needs: a plated hole numbered as one of the footprint's SMD pads is a via in that pad (the
 thermal vias of an exposed pad), not a lead; and pads without a number (paste or mask apertures) are left out of the
@@ -103,7 +108,7 @@ bga_pitch_min_mm = 0.3
 accepts = ["reel", "cut-tape", "tube", "tray", "bulk"]
 feeders = ["reel", "cut-tape", "tube", "tray"]   # machine-fed
 msl_handled_max = "3"
-reflow_peak_c = 260
+reflow_peak_min_c = 235         # the lowest peak its lead-free profile runs
 reflow_passes = 2
 # each value has a *_cite string (tht_cite, chip_cite, fine_pitch_cite, bga_cite, packaging_cite, msl_cite,
 # reflow_cite) quoted in the reasons; a figure the house does not publish says UNVERIFIED there

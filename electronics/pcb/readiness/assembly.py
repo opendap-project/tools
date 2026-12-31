@@ -171,25 +171,44 @@ def msl(line, f, house):
 
 
 def reflow(line, f, house, passes=None):
-    """The part's peak reflow temperature and cycles against the house's lead-free profile and the passes the board
-    needs (one per side that carries parts)."""
+    """The part's maximum reflow peak against the lowest peak the house's lead-free profile can run (the solder paste's
+    minimum), and its rated cycles against the passes the board needs (one per side that carries parts). The board's
+    profile must also stay at or below every part's maximum: profile_window() gives that window."""
     if (f or {}).get("process") in ("mechanical", "tht", "hand", "press-fit"):
         return "n/a", f"not reflowed ({f['process']})"
     peak = (f or {}).get("reflow_peak_c")
     if peak is None:
         return "unverified", "no peak reflow temperature in the part's assembly facts"
-    need = house["reflow_peak_c"]
+    need = house["reflow_peak_min_c"]
     passes = passes or house.get("reflow_passes", 2)
     cyc = f.get("reflow_cycles")
     if _unverified(f, "reflow_peak_c"):
         return "unverified", f"peak {peak} °C marked UNVERIFIED{_cite(f)}"
     if peak < need:
-        return "fail", f"peak {peak} °C{_cite(f)} below the {need} °C lead-free profile ({house.get('reflow_cite', '')})"
+        return "fail", f"maximum peak {peak} °C{_cite(f)} below the {need} °C a lead-free profile needs ({house.get('reflow_cite', '')})"
     if cyc is not None and cyc < passes:
         return "fail", f"rated for {cyc} reflow cycle(s){_cite(f)}; the board takes {passes}"
     tail = f"; {cyc} cycles" if cyc is not None else "; cycles not stated"
     state = "pass" if cyc is not None else "warning"
-    return state, f"peak {peak} °C ≥ {need} °C{tail}{_cite(f)}"
+    return state, f"maximum peak {peak} °C ≥ {need} °C{tail}{_cite(f)}"
+
+
+def profile_window(lines, facts, house):
+    """The board's reflow peak window: from the house's lowest lead-free peak up to the lowest maximum peak of the
+    parts it reflows, and the line that sets that ceiling. None when no part states a maximum."""
+    ceiling = None
+    for line in lines:
+        f = facts_for(line, facts)
+        if not f or f.get("process") not in (None, "reflow", "pin-in-paste") or f.get("reflow_peak_c") is None:
+            continue
+        if "reflow_peak_c" in f.get("unverified", []):
+            continue
+        if ceiling is None or f["reflow_peak_c"] < ceiling[0]:
+            ceiling = (f["reflow_peak_c"], line)
+    if ceiling is None:
+        return None
+    low = house["reflow_peak_min_c"]
+    return {"min_c": low, "max_c": ceiling[0], "set_by": ceiling[1]["mpn"], "open": ceiling[0] >= low}
 
 
 def pad_area(geo):

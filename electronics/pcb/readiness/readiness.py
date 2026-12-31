@@ -136,6 +136,8 @@ def study(ctx, lines):
     s = evaluate.Study(f"assembly-readiness:{os.path.basename(ctx.board)}", f"Assembly readiness of {os.path.basename(ctx.board)}",
                        options, crit, aggregation="worst-state", recommend=False)
     m = s.run()
+    if ctx.house:
+        m["reflow_window"] = assembly.profile_window(lines, ctx.facts, ctx.house)
     for o in m["options"]:
         l = o.pop("_line")
         o.update({"line": l["line"], "mpn": l["mpn"], "value": l["value"], "footprint": l["fpid"],
@@ -158,8 +160,17 @@ def render(m, extra):
     if extra:
         head += ["", f"Package references the board does not place: {', '.join(extra['pos']) or 'none'}; "
                  f"not listed on the board: {', '.join(extra['bom']) or 'none'}."]
+    w = m.get("reflow_window")
+    if w:
+        verdict = "open" if w["open"] else "CLOSED: no profile serves every part"
+        head += ["", f"Reflow profile window: peak {w['min_c']} °C (lowest lead-free peak) to {w['max_c']} °C (set by "
+                 f"{w['set_by']}, the lowest stated maximum): {verdict}."]
     title_end = md.index("\n\n", md.index("# ")) + 1
-    return md[:title_end] + "\n".join(head) + "\n" + md[title_end:]
+    out = md[:title_end] + "\n".join(head) + "\n" + md[title_end:]
+    # Reasons quote datasheet URLs: autolinks keep the page valid Markdown (MD034), and no line keeps trailing spaces.
+    out = re.sub(r"(?<![<(])\b(https?://[^\s<>()\]]+[^\s<>()\].,;:])", r"<\1>", out)
+    out = re.sub(r"(?<![/<(`.\w])(www\.[^\s<>()\]`]+[^\s<>()\]`.,;:])", r"`\1`", out)  # a scheme-less address: code
+    return "\n".join(line.rstrip() for line in out.split("\n"))
 
 
 def long_csv(m):
@@ -232,6 +243,7 @@ def body(argv):
     elif not a.out:
         sys.stdout.write(md)
     fails = any(v["verdict"] == "fail" for v in m["verdicts"]) or bool(extra and (extra["pos"] or extra["bom"]))
+    fails = fails or bool(m.get("reflow_window") and not m["reflow_window"]["open"])
     return 1 if fails else 0
 
 

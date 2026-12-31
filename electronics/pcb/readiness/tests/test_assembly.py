@@ -12,7 +12,7 @@ HOUSE = {
     "schema": assembly.HOUSE_SCHEMA, "name": "Fab", "processes": ["smt", "tht", "press-fit"],
     "chip_min_mm": [0.4, 0.2], "fine_pitch_min_mm": 0.3, "bga_pitch_min_mm": 0.4,
     "accepts": ["reel", "cut-tape", "tray", "bulk"], "feeders": ["reel", "cut-tape"],
-    "msl_handled_max": "3", "reflow_peak_c": 260, "reflow_passes": 2,
+    "msl_handled_max": "3", "reflow_peak_min_c": 250, "reflow_passes": 2,
     "second_side": {"max_mg_per_mm2": 46.5, "cite": "rule"},
     "flex": {"published": False, "bga_pitch_min_mm": 0.5, "cite": "ask"},
 }
@@ -120,6 +120,16 @@ class Facts(unittest.TestCase):
         self.assertEqual(assembly.reflow(line(), {**f["DS A"], "reflow_cycles": 1}, HOUSE, 2)[0], "fail")
         self.assertEqual(assembly.reflow(line(), f["DS O"], HOUSE)[0], "n/a")  # hand soldered
         self.assertEqual(assembly.reflow(line(), f["family"], HOUSE)[0], "n/a")
+
+
+class Window(unittest.TestCase):
+    def test_lowest_stated_maximum_sets_the_ceiling(self):
+        lines = [line(mpn="ACME-1"), line(mpn="HOT-1"), line(mpn="NONE")]
+        w = assembly.profile_window(lines, FACTS, HOUSE)
+        self.assertEqual((w["max_c"], w["set_by"], w["open"]), (245, "HOT-1", False))
+        w = assembly.profile_window(lines[:1], FACTS, HOUSE)
+        self.assertEqual((w["max_c"], w["open"]), (260, True))
+        self.assertIsNone(assembly.profile_window([line(mpn="NONE")], FACTS, HOUSE))
 
 
 class SecondSide(unittest.TestCase):

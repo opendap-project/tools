@@ -391,6 +391,18 @@ class PackageChecks(Base):
         self.assertEqual(p.extra({"U1"}, {"U1", "U2"}), (["Q1", "R1", "R2", "U2", "U3", "X9", "Y1"], ["Q1", "R1", "U3", "Y1"]))
 
 
+class Render(Base):
+    def test_urls_become_autolinks_and_lines_lose_trailing_spaces(self):
+        m = self.matrix()
+        m["results"][0]["why"] = "see https://example.com/ds.pdf, p. 3 and <https://example.com/kept> or www.example.com/doc?31  "
+        md = self.r.render(m, None)
+        self.assertIn("<https://example.com/ds.pdf>, p. 3", md)
+        self.assertIn("<https://example.com/kept>", md)
+        self.assertIn("`www.example.com/doc?31`", md)
+        self.assertNotIn("<<", md)
+        self.assertFalse(any(line != line.rstrip() for line in md.split("\n")))
+
+
 class CommandLine(Base):
     def run_cli(self, *args):
         return subprocess.run([sys.executable, os.path.join(ENGINE, "readiness.py"), *args], capture_output=True, text=True,
@@ -414,7 +426,7 @@ class CommandLine(Base):
         with open(house, "w", encoding="utf-8") as fh:
             fh.write('schema = "opendap.assembly-house/v1"\nname = "Fab"\nprocesses = ["smt"]\nchip_min_mm = [0.4, 0.2]\n'
                      'fine_pitch_min_mm = 0.3\nbga_pitch_min_mm = 0.4\naccepts = ["reel"]\nfeeders = ["reel"]\n'
-                     'reflow_peak_c = 260\n[second_side]\nmax_mg_per_mm2 = 46.5\n')
+                     'reflow_peak_min_c = 235\n[second_side]\nmax_mg_per_mm2 = 46.5\n')
         with open(facts, "w", encoding="utf-8") as fh:
             fh.write('schema = "opendap.assembly-facts/v1"\n[[part]]\nmpns = ["RC0402"]\nprocess = "reflow"\n'
                      'packaging = ["reel"]\nmsl = "1"\nreflow_peak_c = 260\nreflow_cycles = 3\nsource = "DS"\n')
