@@ -12,7 +12,7 @@ probe = ["list", "--workspace", "{workspace}", "--root", "public/tools", "--json
 
 [[tool]]
 name = "component"
-summary = "Validate a component's export/component.yaml against the component export contract"
+summary = "Validate component exports; find a consumed export at its pinned tag"
 entry = "bin/odw-component"
 audience = "maintainer"
 stability = "preview"

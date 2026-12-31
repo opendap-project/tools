@@ -66,7 +66,7 @@
         },
         "domain": {
           "description": "The domain of the export contract table the file belongs to.",
-          "enum": ["mechanics", "renders", "electronics", "signal-paths", "power-thermal", "firmware", "software"]
+          "enum": ["mechanics", "renders", "electronics", "signal-paths", "power-thermal", "firmware", "software", "records"]
         }
       }
     },

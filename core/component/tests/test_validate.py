@@ -77,6 +77,11 @@ class Component(unittest.TestCase):
         rc, _ = self.validate(self.base.replace("domain: renders", "domain: marketing"))
         self.assertEqual(rc, 1)
 
+    def test_records_domain(self):
+        open(os.path.join(self.export, "facts.toml"), "w").close()
+        rc, item = self.validate(self.base + "  - path: facts.toml\n    domain: records\n")
+        self.assertEqual(rc, 0, item)
+
     def test_duplicates(self):
         rc, item = self.validate(self.base.replace(
             "interfaces:\n", "interfaces:\n  - name: hat-interface\n    version: \"2\"\n"))
@@ -91,6 +96,79 @@ class Component(unittest.TestCase):
     def test_bad_yaml(self):
         rc, item = self.validate("name: [unclosed\n")
         self.assertEqual(rc, 1)
+
+
+def git(repo, *args):
+    subprocess.run(["git", "-C", repo, "-c", "core.fsmonitor=false", "-c", "tag.gpgSign=false", "-c", "core.editor=false", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
+                   check=True, capture_output=True)
+
+
+@unittest.skipIf(shutil.which("uv") is None, "uv not on PATH")
+class Export(unittest.TestCase):
+    """odw component export: a consumed component's export/ at the tag the consumer pins."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.producer = os.path.join(self.tmp, "maker")
+        shutil.copytree(FIXTURE, os.path.join(self.producer, "board"))
+        git(self.producer, "init", "-q")
+        git(self.producer, "add", ".")
+        git(self.producer, "commit", "-q", "-m", "board")
+        git(self.producer, "tag", "-a", "-m", "v0.1.0", "v0.1.0")
+        self.consumer = os.path.join(self.tmp, "user")
+        os.makedirs(self.consumer)
+        self.pin("v0.1.0")
+        self.env = {**os.environ, "ODAP_MAKER_DIR": self.producer}
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def pin(self, tag):
+        with open(os.path.join(self.consumer, "component.toml"), "w") as f:
+            f.write(f'[consumes]\nmaker = "{tag}"\n')
+
+    def export(self, *args):
+        r = subprocess.run([TOOL, "export", "--json", "maker", "board", "--consumer", self.consumer, *args],
+                           capture_output=True, text=True, env=self.env)
+        self.assertIn(r.returncode, (0, 1, 2), r.stderr)
+        doc = json.loads(r.stdout)
+        return r.returncode, doc
+
+    def test_the_pinned_export(self):
+        rc, doc = self.export()
+        self.assertEqual(rc, 0, doc)
+        self.assertEqual(doc["path"], os.path.join(os.path.realpath(self.producer), "board", "export"))
+        self.assertEqual(doc["version"], "v0.1.0")
+        r = subprocess.run([TOOL, "export", "maker", "board", "--consumer", self.consumer],
+                           capture_output=True, text=True, env=self.env)
+        self.assertEqual(r.stdout.strip(), doc["path"])
+
+    def test_no_pin(self):
+        with open(os.path.join(self.consumer, "component.toml"), "w") as f:
+            f.write('[consumes]\nlibs = "v0.3.0"\n')
+        rc, doc = self.export()
+        self.assertEqual((rc, doc["error"]["code"]), (2, "component.not_pinned"))
+
+    def test_checkout_off_the_tag(self):
+        with open(os.path.join(self.producer, "later"), "w") as f:
+            f.write("x")
+        git(self.producer, "add", "later")
+        git(self.producer, "commit", "-q", "-m", "later")
+        rc, doc = self.export()
+        self.assertEqual((rc, doc["error"]["code"]), (1, "workspace.pin_mismatch"))
+
+    def test_version_must_be_the_tag(self):
+        git(self.producer, "tag", "-a", "-m", "v0.2.0", "v0.2.0")
+        self.pin("v0.2.0")
+        rc, doc = self.export()
+        self.assertEqual((rc, doc["error"]["code"]), (1, "component.version_mismatch"))
+
+    def test_invalid_export(self):
+        os.remove(os.path.join(self.producer, "board", "export", "board.glb"))
+        git(self.producer, "commit", "-q", "-am", "drop")
+        git(self.producer, "tag", "-f", "-a", "-m", "v0.1.0", "v0.1.0")
+        rc, doc = self.export()
+        self.assertEqual((rc, doc["error"]["code"]), (1, "component.export_invalid"))
 
 
 if __name__ == "__main__":

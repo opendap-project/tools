@@ -24,6 +24,7 @@ Composition is hierarchical, and not only at the top: any component may consume 
 | Power and thermal | Simulations | Dissipated power and simplified thermal geometry | Thermal simulation of the assembly |
 | Firmware | Rust | Versioned binaries | Blackbird OS image |
 | Software and OS | Rust, overlays | Crates, Blackbird OS packages, device tree overlays | Blackbird OS image composition |
+| Records | Product facts kept as data, each with its schema ([RFC 0024](https://github.com/opendap-project/rfcs/blob/main/text/0024-experience-budgets-and-status-led-as-records.md)) | The records and their JSON schemas, as the producer checks them | Programs and descriptions that repeat a fact, checked against the record (for example a device description's press durations and status LED) |
 
 ## `component.yaml` schema
 
@@ -34,7 +35,7 @@ The schema is [`schemas/component.schema.json`](../../../schemas/component.schem
 | `name` | yes | string | "name" |
 | `version` | yes | string: the tag of the producing repository the export is committed with | "version"; rules 2 and 4 |
 | `interfaces` | yes | list of `{name, version}`, both strings; empty when the component implements none | "implemented interfaces with their versions"; rule 3 |
-| `files` | yes | list of `{path, domain}`; `path` relative to `export/`; `domain` one of `mechanics`, `renders`, `electronics`, `signal-paths`, `power-thermal`, `firmware`, `software` (the rows of the table above) | "the list of exported files" |
+| `files` | yes | list of `{path, domain}`; `path` relative to `export/`; `domain` one of `mechanics`, `renders`, `electronics`, `signal-paths`, `power-thermal`, `firmware`, `software`, `records` (the rows of the table above) | "the list of exported files" |
 | `mechanics` | when a file has domain `mechanics` | `{mass_g, center_of_gravity_mm: [x, y, z]}` | "mass and center of gravity in `component.yaml`" |
 
 Besides the schema, the validator checks that interface names and file paths are listed once, that every listed file exists inside `export/`, and warns about files in `export/` that are not listed (`README.md` is not an exported file).
@@ -68,6 +69,8 @@ libs = "v0.3.13"
 - **Read** with `odw.workspace.consumed(component_toml)`, which returns `{repository: tag}` (empty without the file or the table).
 - **Enforced** with `odw.workspace.pinned_checkout(repository, tag)`: the workspace's one checkout of that repository (`ODAP_<REPOSITORY>_DIR`, else its `repos.tsv` row inside the workspace) must be at the tag; otherwise the tool stops with `workspace.repo_not_found`, `workspace.pin_unknown` or `workspace.pin_mismatch` and the command that fixes it. No copy and no submodule of the consumed repository is kept in the component.
 - **libs** (the KiCad libraries and rule sets) is reached from KiCad through the path variable `${ODAP_LIBS_DIR}` (library tables, 3D models, drawing sheet, `${ODAP_LIBS_DIR}/...` rule sources of `odw dru`, and an `odw render` `kicad_theme`). The electronics tools set it from the pin before KiCad runs, and resolve it in the paths they read themselves through one helper, `expand()` (`electronics/pcb/consumes.py`: `odw dru`, `odw render`, the craft check, `odw variant`, the `kicad-erc` and `kicad-drc` hooks, the fab package).
+
+- **Found** with `odw component export REPOSITORY COMPONENT [--consumer DIR]`: the path of `COMPONENT/export` in the pinned checkout (`pinned_checkout`), after checking that the export is valid and that its `version` is the pinned tag (`component.not_pinned`, `component.export_invalid`, `component.version_mismatch`). With `--json`, an `opendap.component-export/v1` document with `path`, `version` and `files`. A consumer's check reads the producer's files from that path, never from the producer's sources.
 
 `component.toml` is the consumer's record; `component.yaml` stays the producer's description of its export.
 
