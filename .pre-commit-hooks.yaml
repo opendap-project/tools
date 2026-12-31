@@ -14,6 +14,12 @@
   language: script
   files: \.kicad_pcb$
   require_serial: true
+- id: kicad-python-compat
+  name: KiCad's Python can run the code it runs
+  description: The files that import pcbnew and the repository modules they import stay within KiCad's bundled Python (no load-time tomllib, no run-time X | Y annotations, compiled by KiCad's own interpreter).
+  entry: electronics/hooks/kicad-python-compat.py
+  language: script
+  files: \.py$
 - id: no-fab-outputs
   name: No generated fab outputs
   description: Fab outputs (Gerbers, drill, pick-and-place) are generated locally with odw pcb fab (/opendap:electronics-fab-package), never committed.
