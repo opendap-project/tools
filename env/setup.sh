@@ -20,7 +20,7 @@ USAGE
 
 targets="aarch64-unknown-linux-gnu aarch64-unknown-linux-musl thumbv6m-none-eabi thumbv8m.main-none-eabihf riscv32imac-unknown-none-elf"
 cargo_tools="cargo-nextest cargo-deny cargo-zigbuild"
-ignore_patterns="*.noindex target .venv .pytest_cache .ruff_cache .mypy_cache"
+ignore_patterns="*.noindex target .venv .pytest_cache .ruff_cache .mypy_cache mkosi.output mkosi.cache mkosi.builddir"
 opendap_plugins="opendap-cross opendap-deploy opendap-dev-key opendap-sysroot"
 
 # True when FILE is not a link and belongs to the user running setup (POSIX: no test -O).
@@ -174,7 +174,7 @@ else
 fi
 
 echo "== Generated trees out of the Spotlight index"
-# odw noindex renames target/, .venv/ and test caches to <name>.noindex behind a symlink; the global
+# odw noindex renames target/, .venv/, test caches and mkosi trees to <name>.noindex behind a symlink; the global
 # Git ignore must cover both, because repositories ignore target/ as a directory only.
 ignore="$(global_ignore)"
 mkdir -p "$(dirname "$ignore")"; touch "$ignore"

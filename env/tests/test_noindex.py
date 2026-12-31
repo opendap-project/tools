@@ -107,3 +107,23 @@ def test_apply_waits_while_a_build_runs(tmp_path, capsys, monkeypatch):
     assert not (tmp_path / "target").is_symlink()
     assert noindex.main(["--apply", "--force", str(tmp_path)]) == 0
     assert (tmp_path / "target").is_symlink()
+
+
+def test_mkosi_trees_only_beside_a_mkosi_conf(tmp_path):
+    make(tmp_path, "os/image/mkosi.output/x", "os/image/mkosi.cache/y", "os/image/mkosi.builddir/z", "other/mkosi.output/w")
+    (tmp_path / "os/image/mkosi.conf").write_text("[Output]\n")
+    found = sorted(p.relative_to(tmp_path).as_posix() for p in noindex.candidates(tmp_path, names=noindex.DEFAULT))
+    assert found == ["os/image/mkosi.builddir", "os/image/mkosi.cache", "os/image/mkosi.output"]
+
+
+def test_an_image_build_counts_as_busy(monkeypatch):
+    calls = []
+
+    def run(cmd, capture_output):
+        calls.append(cmd)
+        return type("R", (), {"returncode": 0 if cmd[:2] == ["pgrep", "-f"] else 1})()
+
+    monkeypatch.undo()
+    monkeypatch.setattr(noindex.subprocess, "run", run)
+    assert noindex.busy() == ["mkosi"]
+    assert ["pgrep", "-f", noindex.IMAGE_BUILD] in calls

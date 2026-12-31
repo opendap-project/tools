@@ -1,13 +1,13 @@
 """odw noindex: keep generated trees out of the macOS Spotlight index.
 
 Spotlight skips any folder whose name ends in `.noindex`. Each generated tree `<name>` (a Cargo `target/`, a
-Python `.venv/`, test caches) is renamed `<name>.noindex` and replaced by a relative symlink `<name>`, so every tool keeps
+Python `.venv/`, test caches, mkosi's `mkosi.output/`, `mkosi.cache/` and `mkosi.builddir/` beside a mkosi.conf) is renamed `<name>.noindex` and replaced by a relative symlink `<name>`, so every tool keeps
 using the old path while builds stop feeding the indexer.
 
 Usage: odw noindex [--apply [--force] | --check | --dry-run] [--node-modules] [--json] [PATH...]
 (default PATH: the current folder). Without --apply (or with --dry-run) it lists what it would change; --check fails while a generated tree is not linked. --apply moves
 nothing while a build runs (cargo, rustc, pytest), since moving a tree under a running build breaks it: it says
-it skipped and exits 0, so a check stage that ends with it never fails for that; --force moves anyway.
+it skipped and exits 0 (an image build in the VM counts: it writes mkosi.output and mkosi.cache), so a check stage that ends with it never fails for that; --force moves anyway.
 Exit status: 0 done or skipped, 1 refused (a `<name>.noindex` already exists beside a real `<name>`) or, with
 --check, a tree not linked, 2 usage. --json prints opendap.noindex/v1 (`applied`, `paths`).
 """
@@ -22,19 +22,25 @@ from odw import clikit
 TOOL = "odw noindex"
 SCHEMA = "opendap.noindex/v1"
 
-DEFAULT = frozenset({"target", ".venv", ".pytest_cache", ".ruff_cache", ".mypy_cache"})
-# mkosi output and cache trees are left out until a symlinked tree is verified inside the build VM.
+# mkosi's output, cache and build trees: verified behind a `<name>.noindex` symlink inside the build VM (mkosi 25.3
+# writes and reuses them through the symlink; the image definitions name them relative to their mkosi.conf).
+MKOSI = frozenset({"mkosi.output", "mkosi.cache", "mkosi.builddir"})
+DEFAULT = frozenset({"target", ".venv", ".pytest_cache", ".ruff_cache", ".mypy_cache"}) | MKOSI
 SKIP = frozenset({".git", ".hg", ".svn"})
 # A tree is linked only when it carries the marker its own tool writes, so a folder that merely has the name
 # (a package's sources called `target`, an Xcode build cache) is left alone. CACHEDIR.TAG: Cargo, pytest, ruff,
 # mypy; pyvenv.cfg: every Python virtual environment.
 MARKERS = {"target": ("CACHEDIR.TAG",), ".pytest_cache": ("CACHEDIR.TAG",), ".ruff_cache": ("CACHEDIR.TAG",),
            ".mypy_cache": ("CACHEDIR.TAG",), ".venv": ("pyvenv.cfg",), "node_modules": ()}
+# mkosi writes no marker inside its trees: they are its trees when a mkosi.conf sits beside them.
+SIBLING_MARKERS = {name: "mkosi.conf" for name in MKOSI}
 # Dependency trees are never searched: their insides are other projects' files.
 NEVER_DESCEND = frozenset({"node_modules"})
 
 
 BUILDS = ("cargo", "rustc", "pytest")
+# An image build runs in the build VM; on this machine it is the `limactl shell … sudo mkosi … build` that drives it.
+IMAGE_BUILD = "sudo mkosi .*build"
 
 
 def busy():
@@ -44,6 +50,8 @@ def busy():
         r = subprocess.run(["pgrep", "-x", name], capture_output=True)
         if r.returncode == 0:
             out.append(name)
+    if subprocess.run(["pgrep", "-f", IMAGE_BUILD], capture_output=True).returncode == 0:
+        out.append("mkosi")
     return out
 
 
@@ -59,7 +67,10 @@ def candidates(root, names):
             path = pathlib.Path(dirpath) / d
             if d in SKIP or d.endswith(".noindex") or path.is_symlink():
                 continue
-            if d in names and all((path / m).exists() for m in MARKERS.get(d, ())):
+            sibling = SIBLING_MARKERS.get(d)
+            marked = all((path / m).exists() for m in MARKERS.get(d, ())) and (
+                sibling is None or (path.parent / sibling).is_file())
+            if d in names and marked:
                 yield path
                 continue
             if d in NEVER_DESCEND:

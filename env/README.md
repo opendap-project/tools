@@ -38,7 +38,7 @@ Every command-line surface, from the `opendap` and `odw` umbrellas and their plu
 - `docs/guides/maintainers/development-workflow.md` — how code is built, tested and run (host, build VM, virtual T1)
 - `bin/odw-vmnet` — a LAN address for virtual devices: `odw vmnet install` once, as yourself (it asks for administrator rights only for the socket_vmnet daemon, and only on a terminal); `status [--json]`, `uninstall`; `--dry-run` names the steps
 - `bin/odw-qemu` — the QEMU that virtual devices run: `odw qemu install` builds QEMU's pinned release with the patches in `qemu/patches/` into `~/.local/opt/opendap` and links it into `~/.local/bin` (no administrator rights); `status [--json]`; `install --dry-run` names the steps
-- `bin/odw-noindex` — keeps generated trees (`target/`, `.venv/`, test caches) out of the Spotlight index: `odw noindex --apply <path>` ([development workflow](docs/guides/maintainers/development-workflow.md), Generated trees)
+- `bin/odw-noindex` — keeps generated trees (`target/`, `.venv/`, test caches, mkosi trees) out of the Spotlight index: `odw noindex --apply <path>` ([development workflow](docs/guides/maintainers/development-workflow.md), Generated trees)
 - `qemu/patches/` — the patches OpenDAP carries to QEMU's audio, applied in order by `odw qemu install`
 - `build-vm.yaml` — the build VM's Lima configuration, which `odw image vm` fills in and starts
 - `odw/noindex.py` — the `odw` package's module behind `odw noindex`
