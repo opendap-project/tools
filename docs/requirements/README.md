@@ -27,3 +27,11 @@ The requirements of the former toolkit repositories, gathered here (HL-71). Thei
 ## Image and host setup
 
 No requirements of their own yet. Context for image: [RFC 0008](https://github.com/opendap-project/rfcs/blob/main/text/0008-repository-restructure.md), which moved those tools here from blackbird-os `build/` and system `scripts/`.
+
+## Accepted RFCs applied here
+
+- [RFC 0003](https://github.com/opendap-project/rfcs/blob/main/text/0003-blackbird-os.md): the tools name the operating system Blackbird OS (`env/Brewfile`, `env/setup.sh`, the component export contract).
+- [RFC 0005](https://github.com/opendap-project/rfcs/blob/main/text/0005-blackbird-ui.md): links to the design system point to Blackbird UI, the `blackbird` root's `ui/` folder.
+- [RFC 0006](https://github.com/opendap-project/rfcs/blob/main/text/0006-development-workflow.md): the [development workflow guide](../../env/docs/guides/maintainers/development-workflow.md) states it; `env/Brewfile` installs `zig` and `lima`, `env/setup.sh` installs `cargo-zigbuild`.
+- [RFC 0007](https://github.com/opendap-project/rfcs/blob/main/text/0007-virtual-devices.md): the development workflow guide runs software on the virtual devices of the `blackbird` root's `emulator/` folder, as runtimes.
+- [RFC 0012](https://github.com/opendap-project/rfcs/blob/main/text/0012-composer-and-os-shell.md): the development workflow guide names the composer; no tool or document here uses the former `odap-shell` name.
