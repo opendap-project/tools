@@ -34,8 +34,8 @@ SCRIPTS = {"pcb-craft-check": os.path.join(ROOT, "pcb", "craft", "pcb-craft-chec
 SPEC = os.path.join(HERE, "fixtures", "craft-rules", "pcb-craft-standard.md")
 TOOL = os.path.join(ROOT, "bin", "odw-craft")
 # sha256 of kicad/docs/specs/pcb-craft-standard.md as libs renders it from this rules file, unmarked (since libs
-# d8c9e4d; CRAFT-45's flex via since then)
-SPEC_SHA256 = "29b8dbcc8bc0b7d78a1bcbc618c543d284985d4c59f3e6e122b66032ebf4974c"
+# d8c9e4d; CRAFT-45's flex via and its 0.125 / 0.275 mm laser since then)
+SPEC_SHA256 = "544efed839fbf3460609a421da1f330c698d71083228f4fdab010046b5d1cfb4"
 
 sys.path.insert(0, os.path.join(ROOT, "craft"))
 sys.path.insert(0, os.path.join(ROOT, "pcb", "craft"))
