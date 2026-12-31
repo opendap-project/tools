@@ -66,12 +66,16 @@ def test_the_inputs_come_from_the_table_not_from_a_case_per_profile(bb):
 def test_mkosi_args_pass_the_bsp_and_fonts_and_bsp_replaces_it(bb, tmp_path, monkeypatch):
     monkeypatch.setattr(build, "dev_key_tree", lambda dry: tmp_path / "tree")
     args = build.mkosi_args("qemu", dry_run=True)
-    assert args == [f"--extra-tree={tmp_path / 'tree'}", f"--include={bb / 'emulator/export/bsp'}",
+    assert args == [f"--extra-tree={tmp_path / 'tree'}", f"--include={(bb / 'emulator/export/bsp').resolve()}",
                     f"--extra-tree={bb / 'ui/export/fonts'}:/usr/share/fonts/blackbird"]
     other = tmp_path / "board-bsp"
     other.mkdir()
     (other / "mkosi.conf").write_text("[Content]\n")
-    assert f"--include={other.resolve()}" in build.mkosi_args("qemu", bsp=str(other), dry_run=True)
+    with_other = build.mkosi_args("qemu", bsp=str(other), dry_run=True)
+    assert f"--include={other.resolve()}" in with_other
+    assert not any(str(tmp_path / "tree") in a for a in with_other)   # another board's image gets no dev key
+    with_own = build.mkosi_args("qemu", bsp=str(bb / "emulator/export/bsp"), dry_run=True)
+    assert with_own[0] == f"--extra-tree={tmp_path / 'tree'}"
     assert build.mkosi_args("sysroot", dry_run=True) == []
 
 

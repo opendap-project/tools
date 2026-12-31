@@ -35,15 +35,17 @@ def dev_key_tree(dry_run):
 
 
 def mkosi_args(profile, bsp=None, dry_run=False):
-    """The mkosi options that pass `profile` its inputs: the BSP (--bsp, else the profile's), the development key
-    tree and the fonts, as profiles.toml says."""
+    """The mkosi options that pass `profile` its inputs: the development key tree (only with the profile's own BSP),
+    the BSP (--bsp, else the profile's) and the fonts, as profiles.toml says."""
     profiles.profile_dir(profile)
     want = profiles.inputs(profile)
     args = []
-    if want["dev_key"]:
+    default_bsp = profiles.blackbird_dir(want["bsp"]).resolve() if want["bsp"] else None
+    bsp_dir = pathlib.Path(bsp).resolve() if bsp else default_bsp
+    # The development key opens root SSH: it goes only into an image for the profile's own board (the virtual
+    # board), never into one built with another board's BSP.
+    if want["dev_key"] and bsp_dir == default_bsp:
         args.append(f"--extra-tree={dev_key_tree(dry_run)}")
-    bsp_dir = pathlib.Path(bsp).resolve() if bsp else (
-        profiles.blackbird_dir(want["bsp"]) if want["bsp"] else None)
     if bsp_dir:
         if not (bsp_dir / "mkosi.conf").is_file():
             raise clikit.CliError("image.bsp_invalid", f"{bsp_dir} is not a board support package (no mkosi.conf)",
