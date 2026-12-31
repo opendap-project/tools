@@ -5,14 +5,18 @@
 #        odw dru check [--json] [MANIFEST...]     verify; no manifest = every *.dru.toml in the repo
 #        odw dru board [--check] [TESTBOARD.toml...]   a rule set's test boards from data (--check: no KiCad)
 #        odw dru test TESTBOARD.toml...           regenerate the boards, compare, run their DRC (KiCad)
+#        odw dru test BOARD.kicad_pcb...          only the DRC check of a rule test board (KiCad)
 #
 # compose and check run pcb/dru/compose.py, the kicad-dru-composed hook's engine; board and
 # test run pcb/dru/boards.py, the dru-testboards hook's engine (board --check). Formats in
-# pcb/dru/README.md.
+# pcb/dru/README.md. test on a .kicad_pcb (a product's rules test board, built by its own script)
+# runs pcb/dru/drctest.py of the tools release the board's component pins ([consumes] tools, or
+# ODAP_TOOLS_DIR when set): another tools checkout hands the run to that one's drctest.py.
 #
 # Examples:
 #   odw dru check --json
 #   odw dru board --check kicad/design-rules/pcbway-hdi/test/testboard.toml
+#   odw dru test board/hardware/rules/test/t1-main-board-rules-test.kicad_pcb
 #
 # Exit status: 0 success, 1 stale, missing, invalid or failing, 2 usage error.
 set -eu
@@ -22,11 +26,35 @@ CLI_TOOL="odw dru"
 # shellcheck source=../lib/cli.sh
 . "$here/lib/cli.sh"
 case "${1:-}" in
-  -h|--help|help) cli_header "$self" 17; exit 0 ;;
-  "") cli_header "$self" 17; exit 2 ;;
+  -h|--help|help) cli_header "$self" 21; exit 0 ;;
+  "") cli_header "$self" 21; exit 2 ;;
 esac
 command -v python3 >/dev/null 2>&1 || cli_fail "tool.missing" "python3 not found" \
   "the composition runs with Python 3.11 or later" "\"\${ODAP_TOOLS_DIR:-<tools>}/env/setup.sh\""
+# test on boards: the DRC check of the tools release the component pins, handed over once
+if [ "$1" = test ]; then
+  pcb=""; data=""
+  for a in "$@"; do case "$a" in *.kicad_pcb) pcb="$a" ;; *.toml) data="$a" ;; esac; done
+  [ -n "$pcb" ] && [ -n "$data" ] && cli_usage "test takes testboard.toml files or .kicad_pcb boards, not both"
+  if [ -n "$pcb" ] && [ -z "${ODAP_DRU_ENGINE:-}" ]; then
+    if [ -z "${ODAP_TOOLS_DIR:-}" ]; then
+      tools="$(python3 "$here/pcb/consumes.py" repo-dir tools "$(dirname "$pcb")")" || exit 2
+      [ -n "$tools" ] && export ODAP_TOOLS_DIR="$tools"
+    fi
+    if [ -n "${ODAP_TOOLS_DIR:-}" ]; then
+      pinned="$(cd "$ODAP_TOOLS_DIR" 2>/dev/null && pwd -P)" || cli_fail "input.invalid" "ODAP_TOOLS_DIR $ODAP_TOOLS_DIR is not a folder" \
+        "ODAP_TOOLS_DIR is a tools checkout, or unset to use the component's [consumes] tools pin" "unset ODAP_TOOLS_DIR" 2
+      this="$(cd "$here/.." && pwd -P)"
+      if [ "$pinned" != "$this" ]; then
+        check="$pinned/electronics/pcb/dru/drctest.py"
+        [ -f "$check" ] || cli_fail "engine.missing" "the pinned tools checkout $pinned has no electronics/pcb/dru/drctest.py" \
+          "the DRC check came with tools v0.5.25: pin that release or a later one" "set [consumes] tools to v0.5.25 or later in component.toml" 2
+        shift
+        ODAP_DRU_ENGINE="$this" exec python3 "$check" "$@"
+      fi
+    fi
+  fi
+fi
 case "$1" in
   board|test) exec python3 "$here/pcb/dru/boards.py" "$@" ;;
 esac

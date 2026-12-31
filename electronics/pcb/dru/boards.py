@@ -26,6 +26,8 @@ Usage:
     boards.py test TESTBOARD.toml...              regenerate each board in a temporary folder, compare it byte for
                                                   byte with the committed files, and run its DRC check (drctest.py:
                                                   every rule fires as expected, nothing else does; kicad-cli)
+    boards.py test BOARD.kicad_pcb...             only the DRC check of each board (a product's rules test board, built
+                                                  by its own script): its .kicad_dru and .expected.json beside it
 
 Exit status: 0 current and passing, 1 invalid data, a stale board or a failed check, 2 usage error.
 Python 3.11 or later; the board builder (boardbuild.py) runs under KiCad's Python.
@@ -340,6 +342,8 @@ def cmd_test(args):
     if not args:
         return usage()
     import drctest
+    if all(a.endswith(".kicad_pcb") for a in args):
+        return 0 if all([drctest.check(p) for p in args]) else 1
     bad, pcbs = [], []
     for path in args:
         try:
@@ -363,7 +367,8 @@ def cmd_test(args):
 
 
 def usage():
-    print("odw dru: error input.invalid: board [--check] [TESTBOARD.toml...] or test TESTBOARD.toml...\n"
+    print("odw dru: error input.invalid: board [--check] [TESTBOARD.toml...], test TESTBOARD.toml... "
+          "or test BOARD.kicad_pcb...\n"
           "  fix: odw dru --help", file=sys.stderr)
     return 2
 
