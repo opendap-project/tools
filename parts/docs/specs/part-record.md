@@ -49,6 +49,8 @@ An id is `<manufacturer key>/<MPN key>/<kind>`:
 
 The id is not derived from the sha256, because one file (a connector series catalogue, for example) can serve several MPNs.
 
+Ids are permanent. When a manufacturer whose ids were derived later gets a library, the new library folder takes the key its ids already use, and the ids are never rewritten.
+
 Both commands take the libs checkout from `--libs DIR`, or else from the folder above the manifest's `parts/` folder when it holds `kicad/generator`. Without one, every key is derived from the name, and `check` says so.
 
 `odw parts manifest ids MANIFEST --write` gives an id to each entry that has none, and adds the `schema` key when it is missing. It changes no other line, keeps comments and order, and never changes an id already written. A new entry therefore takes the first free id, and an id stays valid after its entry's other fields are corrected. Without `--write` it prints the result; `--check` writes nothing and fails when an id is missing.

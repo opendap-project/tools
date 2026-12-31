@@ -145,5 +145,6 @@ def errors(doc, keys=None):
             want = keys.key(entry["manufacturer"])
             if fid.split("/")[0] != want:
                 out.append(f"file/{i}/id: '{fid}' starts with '{fid.split('/')[0]}', but the library key of "
-                           f"'{entry['manufacturer']}' is '{want}'")
+                           f"'{entry['manufacturer']}' is '{want}' (ids are permanent: a new library takes the key the "
+                           f"manifest already uses)")
     return out
