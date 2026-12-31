@@ -7,7 +7,7 @@ Workspace health is measured, never estimated: `odw audit` reads every repositor
 
 ## Inputs
 
-- Repositories: every `repos.tsv` at the workspace root or two levels below it. A listed repository without a clone is reported under `repositories.missing`.
+- Repositories: every workspace list (`manifest.toml`, else `repos.tsv`) at the workspace root or two levels below it. A listed repository without a clone is reported under `repositories.missing`.
 - `--rename-map TSV`: a programme's map of moves (`old` column, `*` globs allowed); tracked files no row covers are listed under `rename_map.unmapped`.
 
 ## Metrics

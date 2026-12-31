@@ -1,0 +1,6 @@
+schema = "opendap.workspace-manifest/v1"
+
+[[repository]]
+path = "../outside"
+repository = "o/r"
+visibility = "public"

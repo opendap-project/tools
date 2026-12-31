@@ -25,13 +25,25 @@ opendap_plugins="opendap-cross opendap-deploy opendap-dev-key opendap-sysroot"
 # True when FILE is not a link and belongs to the user running setup (POSIX: no test -O).
 mine() { [ ! -L "$1" ] && [ -n "$(find "$1" -prune -user "$(id -u)" 2>/dev/null)" ]; }
 
-# The workspace's host checkout: ODAP_HOST_DIR, else the host row of the workspace's repos.tsv, read only from a
-# repos.tsv this user owns (as every workspace lookup: a manifest someone else wrote never names code to build).
+# The workspace's host checkout: ODAP_HOST_DIR, else the host row of the workspace manifest (manifest.toml, else
+# repos.tsv before HL-28), read only from a list this user owns (as every workspace lookup: a manifest someone else
+# wrote never names code to build).
 host_dir() {
   [ -n "${ODAP_HOST_DIR:-}" ] && { echo "$ODAP_HOST_DIR"; return; }
   ws="$(cd "$here/../../.." && pwd)"
-  mine "$ws/repos.tsv" || return 1
-  row="$(awk -F'\t' 'NR > 1 && $2 ~ /\/host$/ && $1 !~ /(^\/|\.\.)/ { print $1; exit }' "$ws/repos.tsv")"
+  if [ -f "$ws/manifest.toml" ] && grep -q '^schema *= *"opendap.workspace-manifest/v1"' "$ws/manifest.toml"; then
+    mine "$ws/manifest.toml" || return 1
+    row="$(awk '
+      /^\[\[repository\]\]/ { t = 1; p = ""; r = ""; next }
+      /^\[/ { t = 0 }
+      t && /^path *=/ { split($0, a, "\""); p = a[2] }
+      t && /^repository *=/ { split($0, a, "\""); r = a[2] }
+      t && p != "" && r != "" { if (r ~ /\/host$/ && p !~ /(^\/|\.\.)/) { print p; exit } p = ""; r = "" }
+    ' "$ws/manifest.toml")"
+  else
+    mine "$ws/repos.tsv" || return 1
+    row="$(awk -F'\t' 'NR > 1 && $2 ~ /\/host$/ && $1 !~ /(^\/|\.\.)/ { print $1; exit }' "$ws/repos.tsv")"
+  fi
   [ -n "$row" ] && echo "$ws/$row"
 }
 
@@ -151,7 +163,7 @@ if [ -n "$host" ] && [ -f "$host/cli/Cargo.toml" ] && mine "$host" && mine "$hos
   (cd "$host" && CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-4}" cargo install --locked --path cli --root "$HOME/.local")
   echo "installed opendap and $opendap_plugins in ~/.local/bin"
 else
-  echo "no host checkout of yours (ODAP_HOST_DIR, or the host row of a repos.tsv you own): clone it with scripts/bootstrap.sh and run setup.sh again" >&2
+  echo "no host checkout of yours (ODAP_HOST_DIR, or the host row of a workspace manifest you own): clone it with scripts/bootstrap.sh and run setup.sh again" >&2
 fi
 
 echo "== Generated trees out of the Spotlight index"

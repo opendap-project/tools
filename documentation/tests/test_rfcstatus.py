@@ -235,6 +235,22 @@ def test_a_former_repository_resolves_to_its_folder_in_a_root(ws):
     assert (row["state"], row["citations"]) == ("recorded", ["docs/adr/0001-x.md"])
 
 
+def test_former_repositories_come_from_the_manifest(ws):
+    """HL-28: the workspace manifest's [[former]] tables replace former-repos.tsv, which is then not read."""
+    rows = "".join(f'\n[[repository]]\npath = "public/{n}"\nrepository = "opendap-project/{n}"\nvisibility = "public"\n'
+                   for n in ("alpha", "beta", "gamma", "rfcs"))
+    (ws / "manifest.toml").write_text('schema = "opendap.workspace-manifest/v1"\n' + rows +
+                                      '\n[[former]]\nname = "old-board"\npath = "public/alpha/board"\n'
+                                      '\n[[former]]\nname = "escape"\npath = "../outside"\n')
+    former(ws, [("old-case", "public/alpha/case")])
+    write_rfc(ws, "0001", rfc("0001", "old-board, old-case, escape"))
+    cite(ws, "alpha", "board/docs/adr/0001-x.md", "Follows RFC 0001.\n")
+    rows = {r["repository"]: r for r in rfcstatus.status(ws)["rfcs"][0]["rows"]}
+    assert (rows["old-board"]["path"], rows["old-board"]["state"]) == ("public/alpha/board", "recorded")
+    assert rows["old-case"]["state"] == "unresolved"
+    assert rows["escape"]["state"] == "unresolved"
+
+
 def test_a_former_repository_records_only_in_its_own_folder(ws):
     former(ws, [("old-board", "public/alpha/board"), ("old-case", "public/alpha/case")])
     write_rfc(ws, "0001", rfc("0001", "old-board, old-case"))

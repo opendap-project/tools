@@ -17,7 +17,7 @@ A directory path is searched for Markdown, leaving out build trees (`target/`, `
 |---|---|---|
 | `link` | error | A relative link whose target does not exist |
 | `cross-repo-link` | error | A relative link that leaves the repository; links between repositories are GitHub URLs |
-| `private-link` | error | A link from a public repository to a private one (names from the private overlay's `repos.tsv`, when present); private repositories may link each other by GitHub URL |
+| `private-link` | error | A link from a public repository to a private one (names from the private overlay's manifest, when present); private repositories may link each other by GitHub URL |
 | `term` | error | Project terms in lower case outside code: `Open Source`, `Open Hardware`, `Digital Audio Player` |
 | `working-note` | warning | `for now`, `not started`, `TODO`, `FIXME`, `will take this over`, and `next step` when it announces the document's own work (`Next step:`, `the next step is`), outside an `## Open items` section and outside a private repository's `plans/` folders, where working notes belong. Wording in double quotes, and `next step` as what a message tells the user (`the reason and the next step`), is not a working note |
 | `status` | warning | A header status outside the vocabulary |
@@ -36,16 +36,16 @@ Writes `COMPONENT/CHANGELOG.md` for a component folder (a repository root, or a 
 
 An accepted RFC becomes Implemented when every repository it affects has recorded the outcome. The tool reads each RFC in the rfcs repository's `text/` and reports one row per affected repository:
 
-- **Affected repositories.** The header item `Affected repositories`, inline or as a bullet list under it: repository names as in `repos.tsv` (`workspace` for the workspace root), separated by commas, semicolons or "and". A note in parentheses after a name is ignored, except `(formerly X)`, `(from X)` and `(becomes Y)`, which declare a rename that every RFC may use. Text before a colon is ignored.
-- **Former repositories.** A name that is not in `repos.tsv` is followed through the declared renames, then looked up in the workspace's `former-repos.tsv` (header `name<TAB>path`, `#` comments): a repository merged into a root ([RFC 0017](https://github.com/opendap-project/rfcs/blob/main/text/0017-naming-and-topology.md) §2) resolves to the workspace folder that holds its content now, such as `hat-standard` to `public/hats/standard`, reported as `hats/standard`. A path that is absolute or leaves the workspace is ignored. Accepted RFCs keep the names they were accepted with.
+- **Affected repositories.** The header item `Affected repositories`, inline or as a bullet list under it: repository names as in the workspace manifests (`workspace` for the workspace root), separated by commas, semicolons or "and". A note in parentheses after a name is ignored, except `(formerly X)`, `(from X)` and `(becomes Y)`, which declare a rename that every RFC may use. Text before a colon is ignored.
+- **Former repositories.** A name that is not in the workspace manifests is followed through the declared renames, then looked up in the public manifest's `[[former]]` tables (`name`, `path`; the workspace's `former-repos.tsv`, header `name<TAB>path`, where the manifest has none): a repository merged into a root ([RFC 0017](https://github.com/opendap-project/rfcs/blob/main/text/0017-naming-and-topology.md) §2) resolves to the workspace folder that holds its content now, such as `hat-standard` to `public/hats/standard`, reported as `hats/standard`. A path that is absolute or leaves the workspace is ignored. Accepted RFCs keep the names they were accepted with.
 - **Recorded.** A Markdown or TOML file under one of the repository's or folder's `docs/requirements/`, `docs/adr/` or `docs/specs/` cites the RFC by number (`RFC 0000`, `RFCs 0000 and 0000`) or by its GitHub URL. Every `docs/` folder counts: its own and each component's (`board/docs/`, `faceplates/touch/docs/`), never one inside a nested repository or a hidden folder (`.state/`). A repository or folder without its own `docs/requirements/` or `docs/adr/` (the workspace root, whose `docs/` holds only specs; rfcs; a root made of components) may also record it in its `README.md` or `CONTRIBUTING.md`, with the same citation forms; a generated index (`<!-- index:start -->` to `<!-- index:end -->`) lists every RFC and does not count.
 
 | Row state | Meaning |
 |---|---|
 | `recorded` | The repository cites the RFC; the citing files are listed |
 | `missing` | The repository is cloned and cites nothing |
-| `absent` | The repository is in `repos.tsv` but not cloned here, or holds the folder of a former repository and is not cloned |
-| `unresolved` | The name matches no repository, no declared rename and no former repository, or the folder `former-repos.tsv` names is not in its cloned root |
+| `absent` | The repository is in the workspace manifest but not cloned here, or holds the folder of a former repository and is not cloned |
+| `unresolved` | The name matches no repository, no declared rename and no former repository, or the folder its `[[former]]` entry names is not in its cloned root |
 
 The check fails (exit status 1) when an RFC whose status is `accepted` or `implemented` has a `missing` or `unresolved` row, or no `Affected repositories` item; `absent` rows never fail, since checkouts differ in access. Accepted RFCs whose rows are all `recorded` are listed as ready to be marked Implemented. Exit status 2 is a usage error or a workspace without an rfcs repository (`workspace.no_rfcs`). `--json` prints the report as `opendap.rfc-status/v1`; `--dry-run` with `--write` names the file and writes nothing; `--write DIR` writes `DIR/rfc-application.toml` (generated, never edited by hand: one `[[rfc]]` table per RFC, one `[[rfc.row]]` per affected repository).
 

@@ -1,0 +1,3 @@
+{"schema": "opendap.workspace-clones/v1", "command": "update", "workspace": "/ws", "dry_run": false, "items": [
+ {"path": "public/alpha", "repository": "example-org/alpha", "visibility": "public", "status": "dirty", "detail": "tracked changes; left as it is",
+  "branch": "main", "upstream": "origin/main", "ahead": 0, "behind": 1, "dirty": true}]}

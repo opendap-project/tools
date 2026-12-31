@@ -49,3 +49,35 @@ entry = "bin/odw-license"
 audience = "maintainer"
 stability = "preview"
 probe = ["check", "--policy-only", "--json", "--policy", "{root}/tests/fixtures/license/licensing.toml", "{root}/tests/fixtures/license/repo"]
+
+[[tool]]
+name = "init"
+summary = "Clone every repository the workspace manifest lists that is missing here"
+entry = "bin/odw-init"
+audience = "maintainer"
+stability = "preview"
+probe = ["--workspace", "{workspace}", "--public-only", "--dry-run", "--json"]
+
+[[tool]]
+name = "update"
+summary = "Fast-forward the workspace's clean clones to their upstream; report the dirty ones and touch none"
+entry = "bin/odw-update"
+audience = "maintainer"
+stability = "preview"
+probe = ["--workspace", "{workspace}", "--public-only", "--dry-run", "--json"]
+
+[[tool]]
+name = "status"
+summary = "Each clone of the workspace: branch, ahead/behind its upstream and dirty state"
+entry = "bin/odw-status"
+audience = "maintainer"
+stability = "preview"
+probe = ["--workspace", "{workspace}", "--public-only", "--json"]
+
+[[tool]]
+name = "manifest"
+summary = "The workspace manifest: check it, and render the repos.tsv kept beside it for one release"
+entry = "bin/odw-manifest"
+audience = "maintainer"
+stability = "preview"
+probe = ["check", "--workspace", "{root}/tests/fixtures/manifest/ws", "--json"]

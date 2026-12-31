@@ -3,7 +3,7 @@
 Usage: odw sync [--workspace DIR] [--templates DIR] (--check | --apply [--dry-run]) [--json]
 
 `<templates>/sync.toml` (opendap.sync/v1) lists [[file]] entries: a `template` path, the `target` path inside each
-repository, the repository globs it applies to (`repos`, over the paths in every repos.tsv) and `when`: `always`
+repository, the repository globs it applies to (`repos`, over the paths in every workspace manifest) and `when`: `always`
 (the file must exist and match) or `present` (it must match where a repository has it). [[generated]] entries render a `target` per repository
 from a workspace `source` with a named `generator` (`codeowners`: .github/CODEOWNERS from owners.tsv, odw.owners);
 `repos` may include `.`, the workspace repository. [[block]] entries keep one managed block in a file, made of

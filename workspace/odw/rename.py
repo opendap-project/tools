@@ -396,7 +396,7 @@ def _main(argv):
     try:
         ws = pathlib.Path(args.workspace) if args.workspace else workspace.root()
         if ws is None:
-            raise Refused("rename.no-workspace", "not inside a workspace (no repos.tsv)", "run it from the workspace",
+            raise Refused("rename.no-workspace", "not inside a workspace (no manifest.toml)", "run it from the workspace",
                           "odw rename plan ROOT --workspace <workspace>", 2)
         map_path = args.map or os.environ.get("ODAP_RENAME_MAP")
         if not map_path or not pathlib.Path(map_path).is_file():

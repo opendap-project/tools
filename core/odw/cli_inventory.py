@@ -17,7 +17,7 @@ import re
 import subprocess
 import tomllib
 
-from odw import audit
+from odw import audit, manifest, workspace
 
 SCHEMA = "opendap.cli-inventory/v1"
 KINDS = ("umbrella", "plugin", "device-binary", "host-binary", "script", "hook")
@@ -67,10 +67,10 @@ RUNS = re.compile(r"python3?\"?\s+(?:(?:-[A-Za-z]+\s+)*-m\s+([\w.]+)|\"?\$\w+/([
                   r"|^from\s+([\w.]+)\s+import|^\s*kicad_check=\"\$here/([\w./-]+)\"", re.M)
 
 
-def roots_in(repos_tsv):
-    """The roots a repos.tsv lists, in its order (the public list; overlays are not read)."""
-    lines = pathlib.Path(repos_tsv).read_text().splitlines()[1:]
-    return [line.split("\t")[0] for line in lines if line.strip()]
+def roots_in(public_list):
+    """The roots the workspace's public list (manifest.toml, or a repos.tsv) names, in its order; overlays are
+    not read."""
+    return [r["path"] for r in manifest.entries(public_list, "public")] if public_list else []
 
 
 def tracked_modes(repo):
@@ -333,10 +333,10 @@ def declarations(ws, root):
 
 
 def inventory(ws, roots=None):
-    """Every executable of the public roots (the workspace's repos.tsv), sorted by path."""
+    """Every executable of the public roots (the workspace's manifest), sorted by path."""
     ws = pathlib.Path(ws)
     items = []
-    for root in roots_in(ws / "repos.tsv"):
+    for root in roots_in(workspace.public_list(ws)):
         repo = ws / root
         if roots and root not in roots or not (repo / ".git").exists():
             continue

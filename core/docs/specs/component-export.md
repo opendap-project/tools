@@ -59,7 +59,7 @@ files:
 
 ## `component.toml`: what a component consumes
 
-A component pins the releases it consumes in `component.toml` at its root (the folder that holds its `export/`; in a repository that merged several components, each component's folder). Its `[consumes]` table holds one key per consumed repository, named as in the workspace's `repos.tsv`, and the tag that component reads (rule 2):
+A component pins the releases it consumes in `component.toml` at its root (the folder that holds its `export/`; in a repository that merged several components, each component's folder). Its `[consumes]` table holds one key per consumed repository, named as in the workspace manifest, and the tag that component reads (rule 2):
 
 ```toml
 [consumes]
@@ -67,7 +67,7 @@ libs = "v0.3.13"
 ```
 
 - **Read** with `odw.workspace.consumed(component_toml)`, which returns `{repository: tag}` (empty without the file or the table).
-- **Enforced** with `odw.workspace.pinned_checkout(repository, tag)`: the workspace's one checkout of that repository (`ODAP_<REPOSITORY>_DIR`, else its `repos.tsv` row inside the workspace) must be at the tag; otherwise the tool stops with `workspace.repo_not_found`, `workspace.pin_unknown` or `workspace.pin_mismatch` and the command that fixes it. No copy and no submodule of the consumed repository is kept in the component.
+- **Enforced** with `odw.workspace.pinned_checkout(repository, tag)`: the workspace's one checkout of that repository (`ODAP_<REPOSITORY>_DIR`, else its workspace manifest row inside the workspace) must be at the tag; otherwise the tool stops with `workspace.repo_not_found`, `workspace.pin_unknown` or `workspace.pin_mismatch` and the command that fixes it. No copy and no submodule of the consumed repository is kept in the component.
 - **libs** (the KiCad libraries and rule sets) is reached from KiCad through the path variable `${ODAP_LIBS_DIR}` (library tables, 3D models, drawing sheet, `${ODAP_LIBS_DIR}/...` rule sources of `odw dru`, and an `odw render` `kicad_theme`). The electronics tools set it from the pin before KiCad runs, and resolve it in the paths they read themselves through one helper, `expand()` (`electronics/pcb/consumes.py`: `odw dru`, `odw render`, the craft check, `odw variant`, the `kicad-erc` and `kicad-drc` hooks, the fab package).
 
 - **Found** with `odw component export REPOSITORY COMPONENT [--consumer DIR]`: the path of `COMPONENT/export` in the pinned checkout (`pinned_checkout`), after checking that the export is valid and that its `version` is the pinned tag (`component.not_pinned`, `component.export_invalid`, `component.version_mismatch`). With `--json`, an `opendap.component-export/v1` document with `path`, `version` and `files`. A consumer's check reads the producer's files from that path, never from the producer's sources.

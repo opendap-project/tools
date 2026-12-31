@@ -20,11 +20,11 @@ OFF = {"no", "false", "0", "none"}
 
 
 def blackbird_dir(folder):
-    """A folder of the blackbird root (os, ui, emulator): ODAP_BLACKBIRD_DIR, else blackbird's repos.tsv row."""
+    """A folder of the blackbird root (os, ui, emulator): ODAP_BLACKBIRD_DIR, else blackbird's row in the workspace manifest."""
     root = workspace.repo_dir("blackbird")
     if not root:
         raise clikit.CliError("repo.not_found", "no blackbird checkout",
-                              "set ODAP_BLACKBIRD_DIR, or add blackbird to the workspace (its repos.tsv row)",
+                              "set ODAP_BLACKBIRD_DIR, or add blackbird to the workspace (its manifest.toml [[repository]])",
                               "scripts/bootstrap.sh (workspace root)", status=2)
     d = pathlib.Path(root) / folder
     if not d.is_dir():

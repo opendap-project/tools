@@ -166,3 +166,50 @@ def test_a_linked_repos_tsv_is_no_workspace_even_to_a_file_this_user_owns(tmp_pa
     (other / "repos.tsv").symlink_to(mine / "repos.tsv")
     assert workspace.root(mine) == mine
     assert workspace.root(other) is None
+
+
+def manifest_with(folder, rows, visibility="public", overlay=None):
+    text = 'schema = "opendap.workspace-manifest/v1"\n'
+    if overlay:
+        text += f'\n[overlay]\npath = "{overlay}"\nrepository = "opendap-project/{overlay.split("/")[-1]}"\n'
+    text += "".join(f'\n[[repository]]\npath = "{p}"\nrepository = "opendap-project/{n}"\nvisibility = "{visibility}"\n'
+                    for p, n in rows)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "manifest.toml").write_text(text)
+    return folder
+
+
+def test_the_manifest_is_the_workspace_and_comes_before_a_repos_tsv(tmp_path):
+    ws = manifest_with(tmp_path, [("public/libs", "libs")])
+    (ws / "repos.tsv").write_text("path\trepository\npublic/other\topendap-project/libs\n")
+    (ws / "public/libs/parts").mkdir(parents=True)
+    (ws / "public/other").mkdir(parents=True)
+    assert workspace.root(ws / "public/libs/parts") == ws
+    assert workspace.public_list(ws) == ws / "manifest.toml"
+    assert workspace.repo_dir("libs", ws) == ws / "public/libs"
+    assert [(r.path, r.visibility) for r in workspace.rows(ws)] == [("public/libs", "public")]
+
+
+def test_another_manifest_toml_never_makes_a_workspace(tmp_path):
+    ws = manifest_with(tmp_path, [("public/libs", "libs")])
+    (ws / "public/libs/parts").mkdir(parents=True)
+    (ws / "public/libs/parts/manifest.toml").write_text('schema = "opendap.part/v1"\n')
+    (ws / "public/devkit").mkdir(parents=True)
+    (ws / "public/devkit/manifest.toml").write_text('schema = "opendap.devkit/v1"\n')
+    assert workspace.root(ws / "public/libs/parts") == ws
+    assert workspace.lists(ws) == [ws / "manifest.toml"]
+
+
+def test_an_overlay_manifest_names_its_private_repositories(tmp_path):
+    ws = manifest_with(tmp_path, [("public/libs", "libs")], overlay="private/overlay")
+    manifest_with(ws / "private/overlay", [("private/overlay", "overlay"), ("private/notes", "notes")], "private")
+    (ws / "private/notes").mkdir()
+    assert workspace.repo_dir("notes", ws) == ws / "private/notes"
+    assert [r.name for r in workspace.rows(ws, overlays_only=True)] == ["overlay", "notes"]
+    assert {r.visibility for r in workspace.rows(ws, overlays_only=True)} == {"private"}
+
+
+def test_a_manifest_someone_else_owns_is_no_workspace(tmp_path, monkeypatch):
+    ws = manifest_with(tmp_path, [])
+    monkeypatch.setattr(workspace.clikit, "owned", lambda p: False)
+    assert workspace.root(ws) is None

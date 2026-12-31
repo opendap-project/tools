@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/opendap-project/tools/blob/main/schemas/workspace-clones.schema.json",
+  "title": "What odw init and odw update print with --json: one item per repository of the workspace manifest and what happened to its clone",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "command",
+    "workspace",
+    "dry_run",
+    "items"
+  ],
+  "properties": {
+    "schema": {
+      "const": "opendap.workspace-clones/v1"
+    },
+    "command": {
+      "enum": [
+        "init",
+        "update"
+      ]
+    },
+    "workspace": {
+      "type": "string"
+    },
+    "dry_run": {
+      "type": "boolean"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "repository",
+          "visibility",
+          "status",
+          "detail"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "repository": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$"
+          },
+          "visibility": {
+            "enum": [
+              "public",
+              "private"
+            ]
+          },
+          "detail": {
+            "type": "string"
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "upstream": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ahead": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "behind": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "dirty": {
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "cloned",
+              "present",
+              "would-clone",
+              "skipped",
+              "failed",
+              "occupied",
+              "missing",
+              "updated",
+              "would-update",
+              "current",
+              "dirty",
+              "diverged",
+              "detached",
+              "no-upstream"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

@@ -147,14 +147,14 @@ def parser():
 
 def run(args):
     ws = pathlib.Path(args.workspace) if args.workspace else workspace.root()
-    if ws is None or not (ws / "repos.tsv").is_file():
-        raise UsageError("workspace.not_found", "no workspace (no repos.tsv here or above)",
+    if ws is None or workspace.public_list(ws) is None:
+        raise UsageError("workspace.not_found", "no workspace (no manifest.toml here or above)",
                          "run inside a workspace checkout or name one", f"{TOOL} {args.verb} --workspace DIR")
-    known = cli_inventory.roots_in(ws / "repos.tsv")
+    known = cli_inventory.roots_in(workspace.public_list(ws))
     unknown = [r for r in args.root if r not in known]
     if unknown:
-        raise UsageError("root.not_found", f"no root {', '.join(unknown)} in repos.tsv",
-                         "a root is a path from the workspace's repos.tsv", f"{TOOL} list --json")
+        raise UsageError("root.not_found", f"no root {', '.join(unknown)} in the workspace manifest",
+                         "a root is a [[repository]] path of the workspace's manifest.toml", f"{TOOL} list --json")
     items = cli_inventory.inventory(ws, roots=args.root or None)
     if args.verb == "list":
         if args.json:

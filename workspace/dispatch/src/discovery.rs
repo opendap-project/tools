@@ -357,6 +357,31 @@ mod tests {
     }
 
     #[test]
+    fn the_manifest_comes_before_a_repos_tsv() {
+        // HL-28: manifest.toml lists the roots; a repos.tsv beside it (kept one release) is not read.
+        let manifest = "schema = \"opendap.workspace-manifest/v1\"\n\
+            [[repository]]\npath = \"r/b\"\nrepository = \"o/b\"\nvisibility = \"public\"\n";
+        let host = Fake::default()
+            .file("/ws/manifest.toml", manifest, false)
+            .file("/ws/repos.tsv", REPOS, false)
+            .file("/ws/r/a/tools.toml", &tools_toml(&["plan"]), false)
+            .file("/ws/r/a/bin/odw-plan", "#!/bin/sh\n", true)
+            .file("/ws/r/b/tools.toml", &tools_toml(&["sim"]), false)
+            .file("/ws/r/b/bin/odw-sim", "#!/bin/sh\n", true);
+        let c = discover(&host, &Front::ODW, &search(&[]));
+        assert!(c.get("plan").is_none());
+        assert_eq!(c.get("sim").unwrap().declared.as_ref().unwrap().root, "r/b");
+        // Another kind of manifest.toml (no workspace schema) leaves the repos.tsv in force.
+        let host = Fake::default()
+            .file("/ws/manifest.toml", "schema = \"opendap.part/v1\"\n", false)
+            .file("/ws/repos.tsv", REPOS, false)
+            .file("/ws/r/a/tools.toml", &tools_toml(&["plan"]), false)
+            .file("/ws/r/a/bin/odw-plan", "#!/bin/sh\n", true);
+        let c = discover(&host, &Front::ODW, &search(&[]));
+        assert!(c.get("plan").is_some());
+    }
+
+    #[test]
     fn a_root_override_and_no_repository_name_matching() {
         let host = Fake::default()
             .file("/ws/repos.tsv", REPOS, false)

@@ -73,7 +73,7 @@ def up():
     """Start the VM, creating it on first use with this workspace and the host data folder mounted."""
     ws = workspace.root()
     if not ws:
-        raise clikit.CliError("workspace.not_found", "no workspace (repos.tsv) above this checkout",
+        raise clikit.CliError("workspace.not_found", "no workspace (manifest.toml) above this checkout",
                               "the build VM mounts the workspace", "cd <workspace> && odw image vm start", status=2)
     data = profiles.data_dir()
     data.mkdir(parents=True, exist_ok=True)

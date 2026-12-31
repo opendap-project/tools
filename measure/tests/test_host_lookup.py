@@ -34,12 +34,14 @@ def git_init(d):
     subprocess.run(["git", "init", "-q", d], check=True, env=ENV)
 
 
-def build(tmp, layout, folder, files, host=True):
+def build(tmp, layout, folder, files, host=True, listing="tsv"):
     """A workspace; returns the folder that holds this checkout's files.
 
     merged: public/tools, one repository whose folders are core/ and <folder>/, the only row of repos.tsv.
     row: this checkout is a repository of its own (public/other/<folder>), and the workspace's tools row
     (public/tools) holds core/.
+    listing: the workspace's list is a repos.tsv (tsv), a manifest.toml (manifest), or both, the repos.tsv then
+    naming a tools folder that does not exist (HL-28: the manifest comes first).
     """
     ws = os.path.join(tmp, "ws")
     tools = os.path.join(ws, "public", "tools")
@@ -56,8 +58,15 @@ def build(tmp, layout, folder, files, host=True):
     git_init(tools)
     if layout == "row":
         git_init(mine)
-    with open(os.path.join(ws, "repos.tsv"), "w") as f:
-        f.write("path\trepository\n" + "\n".join(rows) + "\n")
+    if listing in ("tsv", "both"):
+        with open(os.path.join(ws, "repos.tsv"), "w") as f:
+            listed = rows if listing == "tsv" else [r.replace("public/tools\t", "public/nowhere\t") for r in rows]
+            f.write("path\trepository\n" + "\n".join(listed) + "\n")
+    if listing in ("manifest", "both"):
+        with open(os.path.join(ws, "manifest.toml"), "w") as f:
+            f.write('schema = "opendap.workspace-manifest/v1"\n' + "".join(
+                f'\n[[repository]]\npath = "{r.split(chr(9))[0]}"\nrepository = "{r.split(chr(9))[1]}"\n'
+                f'visibility = "public"\n' for r in rows))
     return mine
 
 
@@ -79,9 +88,9 @@ class MotionHelpers(unittest.TestCase):
     """motion/cli.py: core/ of the same repository first (the merged tools root), then
     $ODAP_TOOLS_DIR/core, then core/ of the tools row of repos.tsv; the former per-folder variable is never read."""
 
-    def found(self, layout, host=True, tools=False, former=False):
+    def found(self, layout, host=True, tools=False, former=False, listing="tsv"):
         with tempfile.TemporaryDirectory() as tmp:
-            mine = build(tmp, layout, FOLDER, FILES, host)
+            mine = build(tmp, layout, FOLDER, FILES, host, listing)
             extra = {}
             if tools:  # ODAP_TOOLS_DIR: a tools root elsewhere, whose core/ holds the helpers (HL-71)
                 fake_core(os.path.join(tmp, "troot", "core"), "troot")
@@ -106,6 +115,10 @@ class MotionHelpers(unittest.TestCase):
 
     def test_a_checkout_of_its_own_reads_the_tools_row(self):
         self.assertEqual(self.found("row"), "host")
+
+    def test_a_checkout_of_its_own_reads_the_manifest_first(self):
+        self.assertEqual(self.found("row", listing="manifest"), "host")
+        self.assertEqual(self.found("row", listing="both"), "host")
 
     def test_the_tools_root_comes_before_the_tools_row(self):
         self.assertEqual(self.found("row", tools=True), "troot")

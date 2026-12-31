@@ -2,7 +2,7 @@
 
 Usage: odw audit [--workspace DIR] [--rename-map TSV] [--write DIR [--dry-run]] [--json]
 
-Repositories come from every repos.tsv at the workspace root or two levels below it (the public list and any
+Repositories come from every workspace list (manifest.toml, else repos.tsv) at the workspace root or two levels below it (the public list and any
 overlay). Metrics keep the keys of a programme's baseline so snapshots compare over time; --write appends a dated
 snapshot to DIR/drift.toml and rewrites DIR/conformance.toml (one table per repository). With --rename-map, tracked
 files that no row covers are listed; --dry-run with --write names the files and writes nothing. --json prints

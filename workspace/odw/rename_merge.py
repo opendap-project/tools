@@ -300,7 +300,7 @@ def _pairs(values):
 def run(a):
     ws = pathlib.Path(a.workspace) if a.workspace else workspace.root()
     if ws is None:
-        raise Refused("merge.no-workspace", "not inside a workspace (no repos.tsv)", "run it from the workspace",
+        raise Refused("merge.no-workspace", "not inside a workspace (no manifest.toml)", "run it from the workspace",
                       "odw rename merge ROOT --workspace <workspace>", 2)
     map_path = a.map or os.environ.get("ODAP_RENAME_MAP")
     if not map_path or not pathlib.Path(map_path).is_file():

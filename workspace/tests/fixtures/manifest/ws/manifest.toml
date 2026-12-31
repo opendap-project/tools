@@ -1,0 +1,20 @@
+# A workspace manifest fixture (odw manifest check, odw init's probe).
+schema = "opendap.workspace-manifest/v1"
+
+[overlay]
+path = "private/overlay"
+repository = "example-org/overlay"
+
+[[repository]]
+path = "public/alpha"
+repository = "example-org/alpha"
+visibility = "public"
+
+[[repository]]
+path = "public/beta"
+repository = "example-org/beta"
+visibility = "public"
+
+[[former]]
+name = "alpha-old"
+path = "public/alpha/old"

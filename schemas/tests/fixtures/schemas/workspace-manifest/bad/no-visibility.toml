@@ -1,0 +1,5 @@
+schema = "opendap.workspace-manifest/v1"
+
+[[repository]]
+path = "public/a"
+repository = "o/a"

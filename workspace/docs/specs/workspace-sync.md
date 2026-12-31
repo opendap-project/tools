@@ -13,7 +13,7 @@ The boilerplate every repository shares (agent settings and rules, lint configur
 |---|---|
 | `template` | Path under `templates/` |
 | `target` | Path inside each repository |
-| `repos` | Globs over the repository paths listed in every `repos.tsv` |
+| `repos` | Globs over the repository paths listed in every workspace manifest |
 | `exclude` | Globs left out (a repository with a variant of its own on purpose) |
 | `when` | `always`: the file must exist and match; `present`: it must match where the repository has it |
 
@@ -45,7 +45,7 @@ A `[[generated]]` entry renders one `target` per repository from a workspace `so
 |---|---|---|
 | `codeowners` | `owners.tsv` at the workspace root (`schemas/owners.schema.json`) | `.github/CODEOWNERS` |
 
-`owners.tsv` is tab-separated with the header `path<TAB>owner`; lines starting with `#` are comments. `path` is a glob over repository paths as `repos.tsv` writes them (`*` also crosses `/`; `.` is the workspace repository), optionally followed by `:` and a CODEOWNERS pattern inside the repository (default `*`). `owner` is one or more GitHub handles or teams (`@user`, `@org/team`) separated by spaces. The file is public and never names a private path. Rows are written in file order, so a later row wins as GitHub reads CODEOWNERS. An invalid file is the error `owners.invalid`.
+`owners.tsv` is tab-separated with the header `path<TAB>owner`; lines starting with `#` are comments. `path` is a glob over repository paths as the workspace manifest writes them (`*` also crosses `/`; `.` is the workspace repository), optionally followed by `:` and a CODEOWNERS pattern inside the repository (default `*`). `owner` is one or more GitHub handles or teams (`@user`, `@org/team`) separated by spaces. The file is public and never names a private path. Rows are written in file order, so a later row wins as GitHub reads CODEOWNERS. An invalid file is the error `owners.invalid`.
 
 ## Commands
 

@@ -1,15 +1,16 @@
-"""The workspace: the folder that holds repos.tsv. One implementation for every maintainer tool.
+"""The workspace: the folder that holds the workspace manifest (manifest.toml, opendap.workspace-manifest/v1; a
+repos.tsv where there is no manifest yet). One implementation for every maintainer tool.
 
-A workspace found by walking up is trusted only when this user owns its repos.tsv, and a repository's row is
-used only when it resolves (symlinks included) inside the workspace: a repos.tsv someone else wrote never
-chooses which files a tool reads or writes.
+A workspace found by walking up is trusted only when this user owns its manifest, and a repository's row is used
+only when it resolves (symlinks included) inside the workspace: a manifest someone else wrote never chooses which
+files a tool reads or writes. The lists themselves are read by odw.manifest.
 """
 import os
 import pathlib
 import re
 import subprocess
 
-from odw import clikit
+from odw import clikit, manifest
 
 # A tag or repository name as a consumer may write it: one path component, no traversal, no revision syntax.
 _PLAIN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]*")
@@ -21,37 +22,40 @@ root = clikit.workspace_root
 
 
 class Row(tuple):
-    """One repository row of a workspace list: its workspace path, its GitHub repository (owner/name) and the
-    list it comes from."""
+    """One repository row of a workspace list: its workspace path, its GitHub repository (owner/name), the list it
+    comes from and its visibility (public or private)."""
     __slots__ = ()
 
-    def __new__(cls, path, repository, source):
-        return tuple.__new__(cls, (path, repository, source))
+    def __new__(cls, path, repository, source, visibility="public"):
+        return tuple.__new__(cls, (path, repository, source, visibility))
 
     path = property(lambda self: self[0])
     repository = property(lambda self: self[1])
     source = property(lambda self: self[2])
+    visibility = property(lambda self: self[3])
     name = property(lambda self: self[1].rsplit("/", 1)[-1])
 
 
 def lists(ws):
-    """The workspace's repository lists: its own repos.tsv, then each overlay's (a repos.tsv two folders down,
-    such as private/overlay/repos.tsv), the ones that exist."""
-    ws = pathlib.Path(ws)
-    return [f for f in [ws / "repos.tsv", *sorted(ws.glob("*/*/repos.tsv"))] if f.is_file()]
+    """The workspace's repository lists: its own manifest.toml (else repos.tsv), then each overlay's (a manifest or
+    repos.tsv two folders down, such as private/overlay/manifest.toml), the ones that exist."""
+    return [f for f, _ in manifest.lists(pathlib.Path(ws))]
+
+
+def public_list(ws):
+    """The workspace's own list (manifest.toml, else repos.tsv), or None."""
+    found = manifest.lists(pathlib.Path(ws))
+    return found[0][0] if found and found[0][1] == "public" else None
 
 
 def rows(ws, overlays_only=False):
     """Every Row of the workspace's lists, in list order (the public list first). The rows only name
     repositories: use repo_dir to reach one, which checks where the row points."""
     out = []
-    for f in lists(ws):
-        if overlays_only and f.parent == pathlib.Path(ws):
+    for f, kind in manifest.lists(pathlib.Path(ws)):
+        if overlays_only and kind == "public":
             continue
-        for line in f.read_text().splitlines()[1:]:
-            cols = [c.strip() for c in line.split("\t")]
-            if len(cols) >= 2 and cols[0] and cols[1]:
-                out.append(Row(cols[0], cols[1], f))
+        out += [Row(e["path"], e["repository"], f, e["visibility"]) for e in manifest.entries(f, kind)]
     return out
 
 
@@ -62,14 +66,14 @@ def state_dir(start=None):
 
 
 def _overlay(ws, source, listed, name):
-    """True when an overlay list may name repository `name`: a private overlay (private/<repo>/repos.tsv, never a
-    public clone's file) that this user owns, for a repository the public list does not name."""
+    """True when an overlay list may name repository `name`: a private overlay (private/<repo>/manifest.toml or
+    repos.tsv, never a public clone's file) that this user owns, for a repository the public list does not name."""
     return source.parent.parent == ws / "private" and _owned(source) and name not in listed
 
 
 def repo_dir(name, start=None):
-    """Repository `name`'s checkout: ODAP_<NAME>_DIR, else its row in the workspace's lists (the public repos.tsv,
-    then a private overlay's, private/<repo>/repos.tsv, when this user owns it and the public list does not name the
+    """Repository `name`'s checkout: ODAP_<NAME>_DIR, else its row in the workspace's lists (the public manifest,
+    then a private overlay's, private/<repo>/manifest.toml, when this user owns it and the public list does not name the
     repository) when the folder exists inside
     the workspace (after resolving symlinks); None otherwise."""
     env = os.environ.get("ODAP_" + name.upper().replace("-", "_") + "_DIR")
@@ -78,7 +82,7 @@ def repo_dir(name, start=None):
     ws = root(start)
     if not ws:
         return None
-    top, public = ws.resolve(), ws / "repos.tsv"
+    top, public = ws.resolve(), public_list(ws)
     listed = {r.name for r in rows(ws) if r.source == public}
     for r in rows(ws):
         if r.name != name or (r.source != public and not _overlay(ws, r.source, listed, name)):
@@ -107,7 +111,7 @@ def _git(repo, *args):
 def pinned_checkout(name, tag, start=None):
     """Repository `name` at `tag`: the one copy of it in the workspace that a consumer reads (D-LIBS-PIN).
 
-    The repository's checkout (repo_dir) when it is at the tag. A checkout from repos.tsv that has moved on (the
+    The repository's checkout (repo_dir) when it is at the tag. A checkout from the manifest that has moved on (the
     maintainers' working copy, usually on main) is not changed: the tag is read from a detached worktree of it,
     <workspace>/.state/pins/<name>@<tag>, made on first use. A checkout named by ODAP_<NAME>_DIR is the
     caller's choice and must be at the tag itself. Raises clikit.CliError with the command that fixes it."""
@@ -119,8 +123,8 @@ def pinned_checkout(name, tag, start=None):
     repo = repo_dir(name, start)
     if not repo or not (repo / ".git").exists():
         raise clikit.CliError("workspace.repo_not_found", f"no {name} checkout",
-                              f"set {var}, or add {name} to the workspace (its repos.tsv row)",
-                              "scripts/bootstrap.sh (workspace root)", status=2)
+                              f"set {var}, or add {name} to the workspace (its manifest.toml [[repository]])",
+                              "odw init (or scripts/bootstrap.sh at the workspace root)", status=2)
     want = _git(repo, "rev-parse", "--verify", "-q", "--end-of-options", f"refs/tags/{tag}^{{commit}}")
     if not want:
         raise clikit.CliError("workspace.pin_unknown", f"{name} has no tag {tag}",

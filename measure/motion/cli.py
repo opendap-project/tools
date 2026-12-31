@@ -70,9 +70,27 @@ def _sibling_host(start):
     return None
 
 
+def _workspace_rows(d):
+    """[(path, owner/name)] of the workspace list in folder `d` that this user owns (its manifest.toml with the
+    workspace schema, else its repos.tsv), or None. Read without the helpers: they are what this looks for."""
+    import re
+    for name in ("manifest.toml", "repos.tsv"):
+        f = os.path.join(d, name)
+        if not os.path.isfile(f) or os.path.islink(f) or os.lstat(f).st_uid != os.getuid():
+            continue
+        text = open(f, encoding="utf-8").read()
+        if name == "repos.tsv":
+            return [tuple(line.split("\t")[:2]) for line in text.splitlines()[1:] if line.count("\t")]
+        if re.search(r'^schema\s*=\s*"opendap\.workspace-manifest/v1"', text, re.M):
+            return [(re.search(r'^path\s*=\s*"([^"]*)"', t, re.M)[1], re.search(r'^repository\s*=\s*"([^"]*)"', t, re.M)[1])
+                    for t in text.split("[[repository]]")[1:]
+                    if re.search(r'^path\s*=', t, re.M) and re.search(r'^repository\s*=', t, re.M)]
+    return None
+
+
 def _host_dir():
     """The helpers: core/ of this repository (the merged tools root), else $ODAP_TOOLS_DIR/core (odw sets
-    ODAP_TOOLS_DIR), else core/ of the tools row in the workspace's repos.tsv."""
+    ODAP_TOOLS_DIR), else core/ of the tools row in the workspace manifest (manifest.toml, else repos.tsv)."""
     d = HERE
     sibling = _sibling_host(os.path.join(HERE, ".."))
     if sibling:
@@ -81,10 +99,9 @@ def _host_dir():
     if tools and os.path.isfile(os.path.join(tools, "core", "odw", "clikit.py")):
         return os.path.join(tools, "core")
     while d != os.path.dirname(d):
-        tsv = os.path.join(d, "repos.tsv")
-        if os.path.isfile(tsv) and not os.path.islink(tsv) and os.lstat(tsv).st_uid == os.getuid():
-            for line in open(os.path.join(d, "repos.tsv")).read().splitlines()[1:]:
-                path, _, slug = line.partition("\t")
+        rows = _workspace_rows(d)
+        if rows is not None:
+            for path, slug in rows:
                 full = os.path.realpath(os.path.join(d, path))  # only a folder inside the workspace
                 core = os.path.join(full, "core")
                 if slug.split("/")[-1] == "tools" and full.startswith(os.path.realpath(d) + os.sep) \

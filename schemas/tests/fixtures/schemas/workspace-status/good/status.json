@@ -1,0 +1,5 @@
+{"schema": "opendap.workspace-status/v1", "workspace": "/ws", "items": [
+ {"path": "public/alpha", "repository": "example-org/alpha", "visibility": "public", "status": "clone", "detail": "",
+  "branch": "main", "upstream": "origin/main", "ahead": 1, "behind": 0, "dirty": false},
+ {"path": "public/beta", "repository": "example-org/beta", "visibility": "public", "status": "missing", "detail": "",
+  "branch": null, "upstream": null, "ahead": null, "behind": null, "dirty": false}]}

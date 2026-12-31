@@ -16,7 +16,7 @@ not exported files).
 export prints the path of COMPONENT/export (COMPONENT a folder of REPOSITORY, "." for its root) at the
 tag the consumer pins: DIR/component.toml's [consumes] REPOSITORY (DIR default: the current folder). The
 checkout is the workspace's one copy of REPOSITORY at that tag (odw.workspace.pinned_checkout:
-ODAP_<REPOSITORY>_DIR, else its repos.tsv row or the pinned worktree .state/pins/REPOSITORY@TAG); the
+ODAP_<REPOSITORY>_DIR, else its workspace manifest row or the pinned worktree .state/pins/REPOSITORY@TAG); the
 export must be valid and its version the pinned tag (rules 2 and 4). With --json: an
 opendap.component-export/v1 document {path, version, files}.
 
@@ -177,7 +177,7 @@ def export_main(args, as_json):
     if len(args) != 2 or any(a.startswith("-") for a in args):
         return clikit.report(TOOL, clikit.CliError(
             "input.invalid", "usage: odw component export [--json] REPOSITORY COMPONENT [--consumer DIR]",
-            "REPOSITORY as in repos.tsv; COMPONENT a folder of it", f"{TOOL} --help", status=2), as_json)
+            "REPOSITORY as in the workspace manifest; COMPONENT a folder of it", f"{TOOL} --help", status=2), as_json)
     try:
         folder, doc = export(args[0], args[1], os.path.abspath(consumer))
     except clikit.CliError as e:

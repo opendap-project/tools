@@ -1,7 +1,7 @@
 """odw owners: who owns what, from the workspace's owners.tsv, and the CODEOWNERS file generated from it.
 
 owners.tsv is a tab-separated file at the workspace root with the header `path<TAB>owner`; lines starting with
-`#` are comments. `path` is a glob over repository paths as repos.tsv writes them (`*` also crosses `/`; `.` is
+`#` are comments. `path` is a glob over repository paths as the workspace manifest writes them (`*` also crosses `/`; `.` is
 the workspace repository itself), optionally followed by `:` and a CODEOWNERS pattern inside the repository
 (default `*`). `owner` is one or more GitHub handles or teams separated by spaces (`@user`, `@org/team`). The
 file is public, so it never names a private path. Rows apply in file order; in CODEOWNERS a later matching
@@ -59,6 +59,6 @@ def render(rows, repo):
 
 
 def candidates(ws, repos):
-    """The repositories a generated file may apply to: the workspace itself, then every repos.tsv path."""
+    """The repositories a generated file may apply to: the workspace itself, then every workspace manifest path."""
     ws = pathlib.Path(ws)
     return [r for r in [".", *repos] if (ws / r / ".git").exists()]

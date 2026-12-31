@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/opendap-project/tools/blob/main/schemas/workspace-status.schema.json",
+  "title": "What odw status prints with --json: each repository of the workspace manifest, its branch, ahead/behind its upstream (as of the last fetch) and whether it has tracked changes",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "workspace",
+    "items"
+  ],
+  "properties": {
+    "schema": {
+      "const": "opendap.workspace-status/v1"
+    },
+    "workspace": {
+      "type": "string"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "repository",
+          "visibility",
+          "status",
+          "detail",
+          "branch",
+          "upstream",
+          "ahead",
+          "behind",
+          "dirty"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "repository": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$"
+          },
+          "visibility": {
+            "enum": [
+              "public",
+              "private"
+            ]
+          },
+          "detail": {
+            "type": "string"
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "upstream": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ahead": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "behind": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "dirty": {
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "clone",
+              "missing",
+              "occupied"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

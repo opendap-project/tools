@@ -141,7 +141,7 @@ def _public_roots(clikit):
     if ws is None:
         return []
     return [d for d in (workspace.repo_dir(r.name, ws) for r in workspace.rows(ws)
-                        if r.source == ws / "repos.tsv" and r.name != "libs") if d is not None]
+                        if r.source == workspace.public_list(ws) and r.name != "libs") if d is not None]
 
 
 def cmd_rekey(clikit, args):

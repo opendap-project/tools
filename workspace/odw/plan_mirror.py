@@ -9,7 +9,7 @@ task's id, title and status, and the evidence commits of public repositories; pr
 notes are never read into it.
 
 Before anything is printed or sent, the generated text is checked for private facts: a `private/` path, the
-name or GitHub slug of a repository listed under private/ in any repos.tsv, a path of the programme's own
+name or GitHub slug of a repository listed under private/ in any workspace manifest, a path of the programme's own
 files, or the id of one of its decisions. One is enough to refuse the whole run (`mirror.private_fact`); the fix
 is a `[public_title]` entry, a reworded title or a private task, never an edit of the issue.
 

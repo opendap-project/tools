@@ -10,7 +10,7 @@ import pathlib
 import re
 import subprocess
 
-from odw import audit, workspace
+from odw import audit, manifest, workspace
 from odw.rename_merge_git import LANDING
 
 ORDER = ["libs", "tools", "hats", "host", "t1", "blackbird"]
@@ -85,10 +85,10 @@ class Map:
 
     def cut(self, root, override=None, ws=None):
         """The roots already cut when `root` is: the override; else the roots the workspace already has as one
-        repository (repos.tsv), and itself; else (no workspace) those before it in ORDER, and itself."""
+        repository (the workspace manifest), and itself; else (no workspace) those before it in ORDER, and itself."""
         if override:
             return list(dict.fromkeys([*override, root]))
-        if ws is not None and (pathlib.Path(ws) / "repos.tsv").is_file():
+        if ws is not None and workspace.public_list(ws) is not None:
             return cut_roots(ws, root)
         if root in ORDER:
             return ORDER[:ORDER.index(root) + 1]
@@ -158,13 +158,12 @@ def _landing(text, root, notes):
 
 
 def cut_roots(ws, root):
-    """Roots the workspace has as one repository at public/<root> (repos.tsv), in ORDER, then `root`; a repository
+    """Roots the workspace has as one repository at public/<root> (its manifest), in ORDER, then `root`; a repository
     that only shares a root's name somewhere else (the t1 product repository today) is not a cut root."""
     names = set()
-    for line in (pathlib.Path(ws) / "repos.tsv").read_text().splitlines()[1:]:
-        cols = line.split("\t")
-        if len(cols) >= 2 and cols[0].strip() == f"public/{cols[1].strip().rsplit('/', 1)[-1]}":
-            names.add(cols[1].strip().rsplit("/", 1)[-1])
+    for r in manifest.entries(workspace.public_list(ws), "public"):
+        if r["path"] == f"public/{r['repository'].rsplit('/', 1)[-1]}":
+            names.add(r["repository"].rsplit("/", 1)[-1])
     return list(dict.fromkeys([r for r in ORDER if r in names and r != root] + [root]))
 
 

@@ -11,8 +11,8 @@
 - `load_toml(path, code, shown, fix, status)`: a TOML file's contents; a file that does not parse is `CliError(code)` with
   its file and line (`error.file`, `error.line` in the JSON document), never a traceback.
 - `main(tool, body, argv)`: runs `body(argv)` and turns `--help` into 0 and a `CliError` into its report.
-- `workspace_root(start)`: the workspace (the nearest folder holding a repos.tsv this user owns; ODAP_WORKSPACE_DIR
-  overrides), read-only; `odw.workspace.root` is this function.
+- `workspace_root(start)`: the workspace (the nearest folder holding a workspace manifest, manifest.toml, or else a
+  repos.tsv, that this user owns; ODAP_WORKSPACE_DIR overrides), read-only; `odw.workspace.root` is this function.
 
 Shell tools use the same contract through `lib/cli.sh`. Spec: docs/specs/cli-conformance.md (Shared helper).
 """
@@ -40,11 +40,31 @@ def _tools_tomls():
 @functools.lru_cache(maxsize=None)
 def summary(name, tools_toml=None):
     """The summary a tools.toml (the domain folders' by default) declares for tool `name`: the one source of the --help
-    first line. tomllib is imported here, so the module itself loads on Python 3.9 (KiCad's)."""
-    import tomllib
+    first line. tomllib is imported here, so the module itself loads on Python 3.9 (KiCad's); there, without tomllib,
+    the entry's `name` and `summary` lines are read as written (one basic string each)."""
     files = [pathlib.Path(tools_toml)] if tools_toml else _tools_tomls()
+    try:
+        import tomllib
+    except ImportError:  # Python 3.9 / 3.10: the tools that must run there (odw init) still get their first line
+        return next((s for f in files if f.is_file() for n, s in _entries(f.read_text()) if n == name), None)
     tools = [t for f in files if f.is_file() for t in tomllib.loads(f.read_text()).get("tool", [])]
     return next((t["summary"] for t in tools if t["name"] == name), None)
+
+
+def _entries(text):
+    """(name, summary) of each [[tool]] of a tools.toml, from its `name = "…"` and `summary = "…"` lines."""
+    import re
+    out, name = [], None
+    for line in text.splitlines():
+        m = re.match(r'\s*(name|summary)\s*=\s*"((?:[^"\\]|\\.)*)"', line)
+        if line.strip() == "[[tool]]":
+            name = None
+        elif m and m[1] == "name":
+            name = m[2]
+        elif m and name is not None:
+            out.append((name, m[2].replace('\\"', '"')))
+            name = None
+    return out
 
 
 class CliError(Exception):
@@ -92,20 +112,24 @@ def owned(path):
 
 
 def workspace_root(start=None):
-    """The nearest folder at or above `start` (default: the current folder) that holds a repos.tsv this user owns,
-    or None. ODAP_WORKSPACE_DIR overrides the search."""
+    """The nearest folder at or above `start` (default: the current folder) that holds the workspace manifest
+    (manifest.toml with schema opendap.workspace-manifest/v1) or, where there is none, a repos.tsv, when this user
+    owns the folder and the list; else None. ODAP_WORKSPACE_DIR overrides the search."""
+    from odw import manifest  # standard library only; loads on Python 3.9
     env = os.environ.get("ODAP_WORKSPACE_DIR")
     if env:
         return pathlib.Path(env)
     d = pathlib.Path(start or os.getcwd()).resolve()
     for p in (d, *d.parents):
-        if (p / "repos.tsv").is_file():
-            return p if owned(p) and owned(p / "repos.tsv") else None  # the folder and the list, never a link
+        for f in (p / manifest.NAME, p / manifest.LEGACY):
+            if f.name == manifest.NAME and not manifest.is_workspace_manifest(f) or not f.is_file():
+                continue
+            return p if owned(p) and owned(f) else None  # the folder and the list, never a link
     return None
 
 
 def no_workspace(tool):
-    return CliError("workspace.not_found", "not inside a workspace (no repos.tsv here or above)",
+    return CliError("workspace.not_found", "not inside a workspace (no manifest.toml here or above)",
                     "run it inside a workspace checkout, or name one", f"{tool} --workspace DIR", status=2)
 
 

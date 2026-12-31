@@ -3,8 +3,8 @@
 An RFC's `- **Affected repositories:**` header item (inline, or a bullet list under it) lists repository names
 separated by commas, semicolons or "and"; a note in parentheses after a name is ignored, except `(formerly X)`,
 `(from X)` and `(becomes Y)`, which declare a rename that every RFC's list may use. A name resolves through the
-workspace's repos.tsv files (`workspace` is the workspace root), then through its former-repos.tsv: a repository
-merged into a root, resolved to the folder that holds its content now. A repository or folder recorded the outcome
+workspace manifests (`workspace` is the workspace root), then through the public manifest's [[former]] tables
+(a former-repos.tsv before HL-28): a repository merged into a root, resolved to the folder that holds its content now. A repository or folder recorded the outcome
 when a Markdown or TOML file under one of its `docs/requirements/`, `docs/adr/` or `docs/specs/` (its own or a
 component's, never a nested repository's or a hidden folder's) cites the RFC by number (`RFC 0004`) or by its GitHub
 URL; one without its own docs/requirements/ or docs/adr/ (the workspace root, rfcs, a root of components) may also
@@ -18,7 +18,7 @@ import os
 import pathlib
 import re
 
-from odw import workspace
+from odw import manifest, workspace
 
 FIELD = re.compile(r"^- \*\*Affected repositories:\*\* ?(.*)$")
 CONTINUATION = re.compile(r"^\s+(?:- )?(\S.*)$")
@@ -110,13 +110,19 @@ def parse_affected(text):
 
 
 def _repos(ws):
-    """{repository name: workspace-relative path} from every repos.tsv, plus `workspace` for the root."""
+    """{repository name: workspace-relative path} from every workspace list, plus `workspace` for the root."""
     return {"workspace": ".", **{r.name: r.path for r in workspace.rows(ws)}}
 
 
 def _former(ws):
-    """{former repository name: workspace-relative folder} from the workspace's former-repos.tsv; a path that is
-    absolute or leaves the workspace is dropped."""
+    """{former repository name: workspace-relative folder} from the public manifest's [[former]] tables, else the
+    workspace's former-repos.tsv (before HL-28); a path that is absolute or leaves the workspace is dropped."""
+    top = workspace.public_list(ws)
+    if top is not None and top.name == manifest.NAME:
+        try:
+            return manifest.former(manifest.load(top))
+        except manifest.ManifestError:
+            return {}
     f = pathlib.Path(ws) / FORMER
     out = {}
     for line in (f.read_text(errors="replace").splitlines() if f.is_file() else []):

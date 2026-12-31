@@ -3,7 +3,7 @@
 //! summary, audience and stability, as text or `opendap.tools-list/v1`; run by replacing the process.
 //!
 //! Layers: [`model`] (domain), [`manifest`] (the `tools.toml` format), [`workspace`] (where the
-//! workspace is and its `repos.tsv` roots), [`discovery`]
+//! workspace is and its manifest's roots), [`discovery`]
 //! (the core, behind the [`discovery::Host`] port), [`help`] and [`cli`] (the interface), [`fs`] (the
 //! machine adapter), [`check`], [`doctor`] and [`report`] (`odw check`, `odw doctor`,
 //! `opendap.check-result/v1`). A front is

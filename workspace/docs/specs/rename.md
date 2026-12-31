@@ -70,7 +70,7 @@ Every text file of the root (UTF-8, no NUL byte, at most 8 MiB) is read once. Fi
 
 **Generated files** are never rewritten. A requirements README (`docs/requirements/README.md` beside a `requirements.toml`) is rendered from its source: the rewrites go to `requirements.toml`, and the README is rendered again from the rewritten TOML, so `odw req render --check` passes after the cut. The plan lists such files under `generated` (path and source); `check` fails `rename.generated:<path>` for a generated file that does not match its source.
 
-**Which roots are cut.** URLs and identifiers are rewritten only for roots already cut: the roots the workspace's `repos.tsv` already lists as their own repository (`opendap-project/<root>`), and ROOT itself, since cuts need not follow RFC 0017's order; without a `repos.tsv`, the roots before ROOT in that order (`libs`, `tools`, `hats`, `host`, `t1`, `blackbird`). `--cut a,b` overrides both. A reference to a root not cut yet stays until that root's cut.
+**Which roots are cut.** URLs and identifiers are rewritten only for roots already cut: the roots the workspace manifest already lists as their own repository (`opendap-project/<root>`), and ROOT itself, since cuts need not follow RFC 0017's order; without a workspace manifest, the roots before ROOT in that order (`libs`, `tools`, `hats`, `host`, `t1`, `blackbird`). `--cut a,b` overrides both. A reference to a root not cut yet stays until that root's cut.
 
 **Identifier status.** Each identifier row found in the root is one of:
 
@@ -183,7 +183,7 @@ odw rename links --map rename-map.tsv --apply                # rewrite what land
 odw rename links --map rename-map.tsv --apply --find-in engineering --keep 'data/*.result.json'
 ```
 
-It reads the tracked files of the workspace and of every repository `repos.tsv` names, and of those the `repos.tsv` of any overlay cloned two folders down names, and fails three kinds of URL:
+It reads the tracked files of the workspace and of every repository the workspace manifest names, and of those the manifest of any overlay cloned two folders down names, and fails three kinds of URL:
 
 | Result | URL |
 | --- | --- |

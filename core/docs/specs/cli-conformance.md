@@ -10,7 +10,7 @@
 
 ## Inventory
 
-Roots are the paths of the workspace's `repos.tsv`; `--root` limits the run to some of them. An executable is:
+Roots are the `[[repository]]` paths of the workspace manifest (`manifest.toml`, [workspace manifest](../../../workspace/docs/specs/workspace-manifest.md); a `repos.tsv` where there is none); `--root` limits the run to some of them. An executable is:
 
 - a tracked file in a `bin/`, `scripts/`, `tools/` or `hooks/` folder, or anywhere below a folder that declares tools in its own `tools.toml` (the tools root's domain folders: an engine there sits in a subfolder such as `pcb/craft/`; HL-71), at any depth, that has mode 755, a shebang or a Python `__main__` block; below a folder that declares tools, the modules of the `odw` package and an engine's `__main__.py` are not executables, since their plugin runs them; tests (`test_*`, `tests/`), fixtures, `vendor/` trees, `__init__.py` and library modules are not executables;
 - a binary target of a Cargo package: each `[[bin]]`, else `src/main.rs`, and every `src/bin/*.rs`.
@@ -65,7 +65,7 @@ Every tool of this repository gets the plugin contract (command standard §6) fr
 | `odw.clikit` (`core/odw/clikit.py`) | Python tools | `CliError(code, message, hint, fix, status, details)`; `report()` (text on stderr, `opendap.error/v1` on stdout with `--json`, `details` added to its `error`); `load_toml(path, code, shown, fix, status)`, a TOML file that does not parse as `CliError(code)` with its file, line and column, never a traceback; `Parser`, an argparse whose `--help` starts `<front> <tool>: <summary>` and ends with examples, and whose usage errors are `input.invalid` with exit 2; `summary(name, tools_toml)` from a root's `tools.toml` (this one by default); the module loads on Python 3.9, KiCad's, while `summary` needs 3.11; `main()`, which maps `--help`, errors and results to exit status 0, 1, 2; `workspace_root(start)`, the workspace lookup (read-only; `odw.workspace.root` is this function, so a tool that only reads the workspace imports no writes) |
 | `lib/cli.sh` (`core/lib/cli.sh`) | POSIX shell tools | `cli_fail CODE MSG HINT FIX [STATUS]`, `cli_usage`, `cli_json_str`, `cli_help` (first line from `tools.toml`), `cli_summary`, and `cli_interactive`, true only with a terminal on stdin and stdout and neither `CI` nor `ODAP_NONINTERACTIVE` set |
 
-The error text is `<front> <tool>: error <code>: <message>`, then an indented `hint: <hint>` line and an indented `fix: <command>` line. Codes are dotted, lower case, and stable once published (`input.invalid`, `workspace.not_found`, `tool.not_found`, `task.claimed`, …). A tool in another folder of the `tools` root finds the helpers as `core/` of the same repository, else as `$ODAP_TOOLS_DIR/core` (`odw` exports `ODAP_TOOLS_DIR` for the tools it runs), else as `core/` of the `tools` row of the workspace's `repos.tsv`, as for any other repository.
+The error text is `<front> <tool>: error <code>: <message>`, then an indented `hint: <hint>` line and an indented `fix: <command>` line. Codes are dotted, lower case, and stable once published (`input.invalid`, `workspace.not_found`, `tool.not_found`, `task.claimed`, …). A tool in another folder of the `tools` root finds the helpers as `core/` of the same repository, else as `$ODAP_TOOLS_DIR/core` (`odw` exports `ODAP_TOOLS_DIR` for the tools it runs), else as `core/` of the `tools` row of the workspace manifest, as for any other repository.
 
 ## Output
 

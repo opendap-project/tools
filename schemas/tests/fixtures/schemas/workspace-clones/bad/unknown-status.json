@@ -1,0 +1,1 @@
+{"schema": "opendap.workspace-clones/v1", "command": "init", "workspace": "/ws", "dry_run": false, "items": [{"path": "public/a", "repository": "o/a", "visibility": "public", "status": "pulled", "detail": ""}]}

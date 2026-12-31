@@ -1,7 +1,7 @@
 """odw sync: per-folder copies of root config (HL-32).
 
 A root keeps one `.gitignore`, `.gitattributes`, `REUSE.toml`, `.pre-commit-config.yaml` and `.claude/`. The
-`[nested]` table of sync.toml names the repositories (`repos`, globs over repos.tsv paths) and the config `names`
+`[nested]` table of sync.toml names the repositories (`repos`, globs over workspace manifest paths) and the config `names`
 checked; a tracked copy of one inside a folder of such a repository is drift, `nested`, unless an `[[nested.allow]]`
 entry (`repos`, `paths` globs from the repository root, a `reason`) keeps it. --apply never moves or deletes one:
 hoisting a copy into the root file needs a proof that nothing changes, so the drift stays until it is done by hand.

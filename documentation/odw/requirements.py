@@ -137,7 +137,7 @@ def is_current(toml_path, readme_path):
 
 
 def index(ws):
-    """Every requirement of every repository listed in a repos.tsv, skipping nested repositories (submodules)."""
+    """Every requirement of every repository listed in a workspace manifest, skipping nested repositories (submodules)."""
     from odw import audit
     ws = pathlib.Path(ws)
     out = []

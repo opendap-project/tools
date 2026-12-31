@@ -3,7 +3,7 @@
 Usage: odw rename links [--workspace DIR] [--map TSV] [--apply] [--find-in REPO ...] [--keep GLOB ...]
        [--json | --text]
 
-Reads the tracked files of every repository of the workspace (the workspace itself, repos.tsv and the repos.tsv of any
+Reads the tracked files of every repository of the workspace (the workspace itself, the workspace manifest and the manifest of any
 overlay cloned two folders down) and reports, as opendap.check-result/v1, every GitHub URL that still names
 the source repository of a cut root at a movable ref (`rename.old-url`), every URL or pin at a tag or commit of
 such an archived source (`rename.old-ref`: it stops resolving once the archive is deleted; never rewritten), and

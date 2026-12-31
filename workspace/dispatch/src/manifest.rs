@@ -1,5 +1,5 @@
-//! Reading a root's `tools.toml` (`opendap.tools/v1`, command standard §3) and the workspace manifest
-//! (`repos.tsv`). Pure parsing: the caller supplies the text.
+//! Reading a root's `tools.toml` (`opendap.tools/v1`, command standard §3); the workspace manifest is
+//! read in `workspace`. Pure parsing: the caller supplies the text.
 
 use serde::Deserialize;
 

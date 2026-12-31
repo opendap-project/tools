@@ -1,0 +1,1 @@
+{"schema": "opendap.workspace-status/v1", "workspace": "/ws", "items": [{"path": "public/a", "repository": "o/a", "visibility": "public", "status": "clone", "detail": ""}]}

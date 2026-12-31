@@ -95,9 +95,12 @@ pub fn tools_toml(entries: &[(&str, &str)]) -> String {
 /// Two roots: `public/devtools` (plan, internal secret) and `public/other` (sim, plan again).
 pub fn workspace() -> Fixture {
     let f = Fixture::new();
+    // The workspace manifest (HL-28); tests/doctor.rs keeps a workspace with only a repos.tsv.
     f.write(
-        "ws/repos.tsv",
-        "path\trepository\npublic/devtools\topendap-project/devtools\npublic/other\topendap-project/other\n",
+        "ws/manifest.toml",
+        "schema = \"opendap.workspace-manifest/v1\"\n\n\
+         [[repository]]\npath = \"public/devtools\"\nrepository = \"opendap-project/devtools\"\nvisibility = \"public\"\n\n\
+         [[repository]]\npath = \"public/other\"\nrepository = \"opendap-project/other\"\nvisibility = \"public\"\n",
         false,
     );
     f.write(

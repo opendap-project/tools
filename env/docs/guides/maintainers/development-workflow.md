@@ -13,7 +13,7 @@
 2. **The build VM builds images and the sysroot, nothing else.** It runs mkosi, because mkosi needs Linux; toolkit-image's `odw image` drives it.
 3. **Virtual devices and the T1 are runtimes.** Software reaches them as development system extensions (package layer L3 of ADR 0011), without rebuilding the image.
 4. **The fastest loop that can show a change is the one to use:** domain and core crates natively, the product UI in a window, the virtual device for the Linux device stack, the T1 for the hardware.
-5. **Tools are one task each, named by their domain** (`odw image`, `odap-vdev`…), find other repositories through the workspace's `repos.tsv`, and pass other repositories' content to builds as inputs, never as paths written into a definition.
+5. **Tools are one task each, named by their domain** (`odw image`, `odap-vdev`…), find other repositories through the workspace manifest (`manifest.toml`), and pass other repositories' content to builds as inputs, never as paths written into a definition.
 
 ## 2. Roles
 
@@ -44,7 +44,7 @@ On a Linux host the build VM is optional: mkosi can run on the host itself. Only
   - It is built from the image definition, so binaries link against exactly what the image ships.
   - macOS volumes are case-insensitive and Linux headers are not (`ipt_ecn.h` and `ipt_ECN.h`), so it lives in a case-sensitive APFS sparse image under `~/.cache/opendap/`, with Spotlight indexing off.
   - Rebuild it (`odw image build sysroot`) and install it again (`opendap sysroot install --from "$(odw image path sysroot)"`) when the image's package set changes.
-- **`odw`.** `odw TOOL` finds the tool in the `tools.toml` of each workspace root (`repos.tsv` order; `ODAP_<ROOT>_DIR` moves a root, so `ODAP_TOOLS_DIR=<worktree>` runs a worktree's tools), then as `odw-TOOL` on `PATH`, and replaces itself with it. Its earlier name, the `odapkit` alias, was removed in tools v0.5.20. Rebuild `odw` after changing `workspace/dispatch` (run `setup.sh` again, or the `cargo build` above); `tools.toml` changes need no rebuild.
+- **`odw`.** `odw TOOL` finds the tool in the `tools.toml` of each workspace root (manifest order; `ODAP_<ROOT>_DIR` moves a root, so `ODAP_TOOLS_DIR=<worktree>` runs a worktree's tools), then as `odw-TOOL` on `PATH`, and replaces itself with it. Its earlier name, the `odapkit` alias, was removed in tools v0.5.20. Rebuild `odw` after changing `workspace/dispatch` (run `setup.sh` again, or the `cargo build` above); `tools.toml` changes need no rebuild.
 - **Pinning the remaining tools** (zig, cargo-zigbuild, QEMU) is open. Homebrew installs current versions today; mise is a candidate.
 
 ## 4. Loops
@@ -64,7 +64,7 @@ On a Linux host the build VM is optional: mkosi can run on the host itself. Only
 | Content | Repository | Reaches the device as |
 |---|---|---|
 | Services, the composer, the boot UI, the product host, the SDK | `system` | Development: an extension. Release: `.deb` packages in the OpenDAP repositories (L2), built with cargo-deb (**not built yet**) |
-| Tokens, fonts, icons, brand files | blackbird `ui/export/` and `ui/brand/svg/` | Compiled in at build time, found through `repos.tsv` |
+| Tokens, fonts, icons, brand files | blackbird `ui/export/` and `ui/brand/svg/` | Compiled in at build time, found through the workspace manifest |
 | Image definition: packages, units, session, boot | blackbird `os/image/` | The image (L1); its outputs in `image/mkosi.output/` |
 | Virtual hardware: layers, models, the virtual board's support package | blackbird `emulator/` | QEMU's devices; the support package passed into `qemu` images by `odw image`; the description through fw_cfg |
 | Maintainer tools: image builds (the sysroot archive among them), security check | `tools` (`image/`) | Host only |

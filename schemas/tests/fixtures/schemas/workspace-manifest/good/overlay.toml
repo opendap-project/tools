@@ -1,0 +1,11 @@
+schema = "opendap.workspace-manifest/v1"
+
+[[repository]]
+path = "private/overlay"
+repository = "example-org/overlay"
+visibility = "private"
+
+[[repository]]
+path = "private/notes"
+repository = "example-org/notes"
+visibility = "private"

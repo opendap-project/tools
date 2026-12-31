@@ -12,7 +12,7 @@ Usage:
                                                      numbering, amendments kept out of the body, reciprocal links
 
 Errors: broken relative links, relative links that leave the repository (links between repositories are GitHub
-URLs), links from a public repository to a private one (names from the private overlay's repos.tsv), lower-case project terms outside
+URLs), links from a public repository to a private one (names from the private overlay's manifest), lower-case project terms outside
 code. Warnings (errors with --strict): working-note phrases outside an `## Open items` section (a private repository's `plans/` folders hold
 them freely), a status outside the vocabulary (draft, accepted, confirmed, superseded, withdrawn, implemented). The header is the bullet list of
 `**Key:**` items right after the title. check --json prints opendap.check-result/v1 (an error fails, a warning
@@ -334,8 +334,8 @@ def _rfc_status(args):
     ws = pathlib.Path(args.workspace) if args.workspace else workspace.root()
     report = rfcstatus.status(ws) if ws else None
     if report is None:
-        raise clikit.CliError("workspace.no_rfcs", "no workspace with an rfcs repository (repos.tsv)",
-                              "run it inside a workspace whose repos.tsv lists rfcs, or name one",
+        raise clikit.CliError("workspace.no_rfcs", "no workspace with an rfcs repository (manifest.toml)",
+                              "run it inside a workspace whose manifest lists rfcs, or name one",
                               f"{TOOL} rfc-status --workspace DIR", status=2)
     if args.write:
         if args.dry_run:
