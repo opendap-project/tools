@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/opendap-project/tools/blob/main/schemas/adr-front-matter.schema.json",
+  "title": "opendap.adr-front-matter/v1: an ADR's front matter, the `- **Key:** value` items after its title, keys in lower case",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "status",
+    "date"
+  ],
+  "properties": {
+    "status": {
+      "type": "string",
+      "description": "Draft, Accepted or Withdrawn, optionally dated, or Superseded by one ADR link, optionally dated; nothing else.",
+      "pattern": "^(Draft|(Accepted|Withdrawn)( \\(\\d{4}-\\d{2}-\\d{2}\\)\\.)?|Superseded by \\[([a-z0-9-]+ )?ADR \\d{4}\\]\\([^)\\s]+\\)( \\(\\d{4}-\\d{2}-\\d{2}\\)\\.)?)$"
+    },
+    "date": {
+      "type": "string",
+      "description": "The date of the record, optionally with the date the decision was taken.",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}( \\(decision taken( by the maintainers)?( on)? \\d{4}-\\d{2}-\\d{2}\\))?$"
+    },
+    "basis": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The requirements, decisions and sources the decision rests on."
+    },
+    "supersedes": {
+      "type": "string",
+      "pattern": "^\\[([a-z0-9-]+ )?ADR \\d{4}\\]\\([^)\\s]+\\)",
+      "description": "The ADRs this one replaces whole; their Status names this one."
+    },
+    "amends": {
+      "type": "string",
+      "pattern": "^\\[([a-z0-9-]+ )?ADR \\d{4}\\]\\([^)\\s]+\\)",
+      "description": "The ADRs this one changes in part, and which part; each names this one in Amended by."
+    },
+    "amended by": {
+      "type": "string",
+      "pattern": "^\\[([a-z0-9-]+ )?ADR \\d{4}\\]\\([^)\\s]+\\)",
+      "description": "The later ADRs that change this one in part, each with its date and the part; each names this one in Amends."
+    },
+    "replaces": {
+      "type": "string",
+      "minLength": 1,
+      "description": "An earlier choice made outside an ADR (a BOM line) that this decision replaces."
+    },
+    "why restated": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Why an unchanged decision is stated again in a new ADR."
+    },
+    "notes": {
+      "type": "string",
+      "pattern": "^\\(\\d{4}-\\d{2}-\\d{2}\\) ",
+      "description": "Dated facts learned after acceptance that no ADR changed, each starting with its date in parentheses; the decision text above stays as accepted."
+    }
+  }
+}

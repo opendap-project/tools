@@ -8,6 +8,8 @@ Usage:
                                                      the component's ADRs and its specs' Version items
     odw docs rfc-status [--workspace DIR] [--write DIR [--dry-run]] [--json]   which affected repositories
                                                      recorded each RFC
+    odw docs adr [--json] ADR_DIR...                 each ADR's front matter against opendap.adr-front-matter/v1,
+                                                     numbering, amendments kept out of the body, reciprocal links
 
 Errors: broken relative links, relative links that leave the repository (links between repositories are GitHub
 URLs), links from a public repository to a private one (names from the private overlay's repos.tsv), lower-case project terms outside
@@ -203,7 +205,7 @@ def _parser():
     ap = clikit.Parser(prog=TOOL, summary=clikit.summary("docs"), description="Docs gates and the docs index.",
                        examples=["odw docs check --strict docs/", "odw docs check --json README.md",
                                  "odw docs index docs --dry-run", "odw docs changelog board --check",
-                                 "odw docs rfc-status --json"])
+                                 "odw docs rfc-status --json", "odw docs adr board/docs/adr"])
     sub = ap.add_subparsers(dest="cmd", required=True, parser_class=clikit.Parser)
     ck = sub.add_parser("check")
     ck.add_argument("paths", nargs="+")
@@ -225,6 +227,9 @@ def _parser():
     rs.add_argument("--write", metavar="DIR", help="write DIR/rfc-application.toml")
     rs.add_argument("--dry-run", action="store_true", help="with --write: name the file and write nothing")
     rs.add_argument("--json", action="store_true")
+    ad = sub.add_parser("adr")
+    ad.add_argument("folders", nargs="+", help="docs/adr folders")
+    ad.add_argument("--json", action="store_true")
     return ap
 
 
@@ -234,6 +239,8 @@ def _main(argv):
         return _rfc_status(args)
     if args.cmd == "changelog":
         return _changelog(args)
+    if args.cmd == "adr":
+        return _adr(args)
     if args.cmd == "index":
         d = pathlib.Path(args.docs_dir)
         readme = pathlib.Path(args.readme) if args.readme else d / "README.md"
@@ -262,6 +269,25 @@ def _main(argv):
         for f in findings:
             print(f"{f.path}:{f.line}: {f.severity}: {f.rule}: {f.message}")
     return 1 if failing else 0
+
+
+def _adr(args):
+    from odw import adr  # noqa: PLC0415 (adr imports this module)
+
+    findings = []
+    for d in map(pathlib.Path, args.folders):
+        if not d.is_dir():
+            raise clikit.CliError("input.invalid", f"{d} is not a folder", "ADR_DIR is a docs/adr folder",
+                                  "odw docs adr --help", status=2)
+        findings += adr.check_folder(d)
+    if args.json:
+        result = check_result(findings)
+        result["tool"]["name"] = f"{TOOL} adr"
+        print(json.dumps(result, ensure_ascii=False, indent=1))
+    else:
+        for f in findings:
+            print(f"{f.path}:{f.line}: {f.severity}: {f.rule}: {f.message}")
+    return 1 if findings else 0
 
 
 def _changelog(args):

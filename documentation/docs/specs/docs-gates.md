@@ -48,6 +48,31 @@ An accepted RFC becomes Implemented when every repository it affects has recorde
 
 The check fails (exit status 1) when an RFC whose status is `accepted` or `implemented` has a `missing` or `unresolved` row, or no `Affected repositories` item; `absent` rows never fail, since checkouts differ in access. Accepted RFCs whose rows are all `recorded` are listed as ready to be marked Implemented. Exit status 2 is a usage error or a workspace without an rfcs repository (`workspace.no_rfcs`). `--json` prints the report as `opendap.rfc-status/v1`; `--dry-run` with `--write` names the file and writes nothing; `--write DIR` writes `DIR/rfc-application.toml` (generated, never edited by hand: one `[[rfc]]` table per RFC, one `[[rfc.row]]` per affected repository).
 
+## ADR front matter (`odw docs adr ADR_DIR...`)
+
+An ADR's front matter is its header, read with keys in lower case, and is the only part of an accepted ADR that changes later: the decision text stays as it was accepted. It follows `opendap.adr-front-matter/v1` ([`schemas/adr-front-matter.schema.json`](../../../schemas/adr-front-matter.schema.json)):
+
+| Key | Required | Value |
+|---|---|---|
+| `Status` | yes | `Draft`, `Accepted` or `Withdrawn`, optionally `(YYYY-MM-DD).`; or `Superseded by [ADR NNNN](file)`, optionally dated. Nothing else: a scope, a reason or a history goes into the keys below |
+| `Date` | yes | `YYYY-MM-DD`, optionally `(decision taken YYYY-MM-DD)` |
+| `Basis` | no | The requirements, decisions and sources the decision rests on |
+| `Supersedes` | no | The ADRs it replaces whole, as links; each names it in its `Status` |
+| `Amends` | no | The ADRs it changes in part, as links, with the part; each names it in `Amended by` |
+| `Amended by` | no | The later ADRs that change it in part, each with its date and the part |
+| `Replaces` | no | An earlier choice made outside an ADR (a BOM line) that the decision replaces |
+| `Why restated` | no | Why an unchanged decision is stated again in a new ADR |
+| `Notes` | no | Facts learned after acceptance that no ADR changed, each starting with its date in parentheses |
+
+| Rule | Finds |
+|---|---|
+| `adr-name` | A file not named `NNNN-slug.md`, or a title `# ADR NNNN:` with another number |
+| `adr-header` | Front matter that fails the schema: a status with prose, an unknown key (`Decided by`, `Note (date)`), an undated note |
+| `adr-amendment-in-body` | An `## Amendment` section in the body |
+| `adr-reciprocal` | Within one folder, a `Supersedes` or `Amends` link the other ADR does not answer with `Superseded by` or `Amended by`, or the reverse; links to another component's ADRs are not followed |
+
+Every finding is an error; `--json` prints `opendap.check-result/v1`. The shared hook `adr-front-matter` runs it on each folder that holds a changed ADR; a repository adopts it once its ADRs pass.
+
 ## Accepted ADRs
 
 An accepted ADR is never rewritten: a change of decision is a new ADR that supersedes it. Editorial corrections that leave the meaning unchanged (capitalisation of project terms, a broken link, a typo) are allowed and say so in the commit message.

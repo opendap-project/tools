@@ -1,0 +1,8 @@
+{
+ "status": "Accepted (2026-10-27).",
+ "date": "2026-10-28 (decision taken by the maintainers on 2026-10-27)",
+ "basis": "BRD-010",
+ "supersedes": "[ADR 0023](0023-x.md)",
+ "amended by": "[ADR 0028](0028-y.md) (2026-12-22): the rails take no test pad",
+ "notes": "(2026-10-24) the pair is a 50-contact DF40 (BOM v1.2)"
+}

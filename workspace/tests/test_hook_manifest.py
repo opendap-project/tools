@@ -30,9 +30,11 @@ def test_ids_entries_and_files():
     for g in ("kigen", "bga", "generic", "fpctail"):
         assert got[f"{g}-current"][0] == f"electronics/bin/odw-library {g} --check"
     # The part record, libs parts/manifest.toml, against opendap.part/v1 (HL-14).
+    # ADR front matter on the folders of changed ADRs (T1-07).
+    assert got["adr-front-matter"] == ("workspace/hooks/adr-front-matter.sh", r"(^|/)docs/adr/[0-9]{4}-[^/]*\.md$")
     assert got["part-record"] == ("parts/hooks/part-record.sh", r"^parts/manifest\.toml$")
     assert set(got) == {"kicad-erc", "kicad-drc", "no-fab-outputs", "no-stray-files", "kicad-dru-composed",
-                        "outputs-current", "outputs-regenerate", "crate-folders", "docs-check", "requirement-ids",
+                        "outputs-current", "outputs-regenerate", "crate-folders", "docs-check", "adr-front-matter", "requirement-ids",
                         "craft-rules-current",
                         "kigen-current", "bga-current", "generic-current", "fpctail-current", "dru-testboards",
                         "part-record"}

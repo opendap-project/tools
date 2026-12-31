@@ -69,6 +69,12 @@
   language: script
   types: [markdown]
   exclude: (^|/)(tests?/fixtures|vendor)/
+- id: adr-front-matter
+  name: ADR front matter (odw docs adr)
+  description: Every docs/adr folder that holds a changed ADR passes odw docs adr - each front matter against opendap.adr-front-matter/v1, title numbers, no amendment section in the body, Supersedes and Amends answered in the same folder.
+  entry: workspace/hooks/adr-front-matter.sh
+  language: script
+  files: (^|/)docs/adr/[0-9]{4}-[^/]*\.md$
 - id: requirement-ids
   name: Requirement ids registered and resolved (odw req prefixes, odw req refs)
   description: When a requirements file or the id-prefix registry changes, every prefix is registered for its owner and no file in the workspace cites an unknown requirement.
