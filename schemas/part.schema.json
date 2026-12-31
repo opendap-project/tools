@@ -1,0 +1,223 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/opendap-project/tools/blob/main/schemas/part.schema.json",
+  "title": "OpenDAP part record: the external files of the parts (libs parts/manifest.toml)",
+  "description": "Every external file of a part OpenDAP designs with (datasheet, manufacturer model), with its official URL, revision, date and sha256, so it can be fetched into the local cache and verified (odw parts sync, parts/sync.py). Each entry has a stable id that other records cite. Ids are unique within the manifest (checked by odw parts manifest check). Specification: parts/docs/specs/part-record.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "file"
+  ],
+  "properties": {
+    "schema": {
+      "const": "opendap.part/v1"
+    },
+    "file": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/file"
+      }
+    }
+  },
+  "$defs": {
+    "file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "mpn",
+        "manufacturer",
+        "kind",
+        "url",
+        "redistributable"
+      ],
+      "properties": {
+        "id": {
+          "description": "Stable identifier, <manufacturer key>/<MPN key>/<kind>[-n]: the manufacturer's name in lower-case kebab case, the MPN with every character outside A-Z a-z 0-9 . _ - replaced by a hyphen, the kind, and -2, -3 ... for further files of the same part and kind. Assigned once (odw parts manifest ids) and never changed.",
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*/[A-Za-z0-9._-]+/[a-z]+(-[0-9]+)?$"
+        },
+        "mpn": {
+          "description": "Manufacturer part number, or the series name for a file that covers a series.",
+          "type": "string",
+          "minLength": 1
+        },
+        "manufacturer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "enum": [
+            "datasheet",
+            "step",
+            "ibis",
+            "spice",
+            "touchstone",
+            "thermal",
+            "other"
+          ]
+        },
+        "url": {
+          "description": "Official URL of the file; empty when no public file exists.",
+          "type": "string"
+        },
+        "revision": {
+          "description": "The document's revision as the manufacturer states it.",
+          "type": "string",
+          "minLength": 1
+        },
+        "date": {
+          "description": "The document's date as the manufacturer states it.",
+          "type": "string",
+          "pattern": "^[0-9]{4}(-[0-9]{2}(-[0-9]{2})?)?$"
+        },
+        "sha256": {
+          "description": "SHA-256 of the file as fetched from url.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "redistributable": {
+          "description": "Whether the file's licence allows committing it (ADR 0001 of libs parts).",
+          "type": "boolean"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "datasheet"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "id": {
+                "pattern": "/datasheet(-[0-9]+)?$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "step"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "id": {
+                "pattern": "/step(-[0-9]+)?$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "ibis"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "id": {
+                "pattern": "/ibis(-[0-9]+)?$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "spice"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "id": {
+                "pattern": "/spice(-[0-9]+)?$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "touchstone"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "id": {
+                "pattern": "/touchstone(-[0-9]+)?$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "thermal"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "id": {
+                "pattern": "/thermal(-[0-9]+)?$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "other"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "id": {
+                "pattern": "/other(-[0-9]+)?$"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

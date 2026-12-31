@@ -111,3 +111,9 @@
   language: script
   pass_filenames: false
   always_run: true
+- id: part-record
+  name: Part record valid (odw parts manifest check, opendap.part/v1)
+  description: libs parts/manifest.toml is a valid opendap.part/v1 record (schemas/part.schema.json) in which every external file has an id no other entry has; reads the manifest only and fetches nothing.
+  entry: parts/bin/odw-parts manifest check
+  language: script
+  files: ^parts/manifest\.toml$

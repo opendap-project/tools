@@ -138,13 +138,14 @@ repos:
   # parts/
   - repo: local
     hooks:
-      # odw parts: the engine offline on synthetic fixtures, and the contract of odw parts and its file sync (sync.py).
+      # odw parts: the engine offline on synthetic fixtures, the part record (opendap.part/v1), and the contract of
+      # odw parts and its file sync (sync.py).
       - id: parts-tests
-        name: parts odw parts and odw parts sync tests (sourcing/tests, tests)
-        entry: sh -c 'cd parts && python3 -m unittest discover -s sourcing/tests && python3 -m unittest discover -s tests'
+        name: parts odw parts, odw parts manifest and odw parts sync tests (sourcing/tests, record/tests, tests)
+        entry: sh -c 'cd parts && python3 -m unittest discover -s sourcing/tests && python3 -m unittest discover -s record/tests && python3 -m unittest discover -s tests'
         language: system
         pass_filenames: false
-        files: ^(?:core/clihost\.py$|core/odw/(?:fetch|workspace)\.py$|parts/)
+        files: ^(?:core/clihost\.py$|core/odw/(?:fetch|workspace|schemas)\.py$|schemas/part\.schema\.json$|parts/)
   # sim/
   - repo: local
     hooks:

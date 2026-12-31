@@ -124,5 +124,59 @@ class PartsSync(unittest.TestCase):
             self.assertEqual(json.loads(r.stdout)["items"][0]["status"], "error")
             self.assertFalse(os.path.exists(os.path.join(tmp, "cache")))
 
+
+class Manifest(unittest.TestCase):
+    LEGACY = ('[[file]]\nmpn = "X1"\nmanufacturer = "Acme Corp"\nkind = "datasheet"\n'
+              'url = "https://example.invalid/x1.pdf"\nredistributable = false\n')
+
+    def write(self, tmp, text):
+        path = os.path.join(tmp, "manifest.toml")
+        with open(path, "w") as fh:
+            fh.write(text)
+        return path
+
+    def test_check_fails_on_a_manifest_without_ids(self):  # negative control
+        with tempfile.TemporaryDirectory() as tmp:
+            r = run(TOOL, "manifest", "check", self.write(tmp, self.LEGACY))
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("'id' is a required property", r.stderr)
+
+    def test_ids_check_fails_and_writes_nothing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self.write(tmp, self.LEGACY)
+            r = run(TOOL, "manifest", "ids", path, "--check")
+            self.assertEqual(r.returncode, 1)
+            self.assertEqual(open(path).read(), self.LEGACY)
+
+    def test_ids_write_then_check_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self.write(tmp, self.LEGACY)
+            self.assertEqual(run(TOOL, "manifest", "ids", path, "--write").returncode, 0)
+            self.assertIn('id = "acme-corp/X1/datasheet"', open(path).read())
+            r = run(TOOL, "manifest", "check", path)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(run(TOOL, "manifest", "ids", path, "--check").returncode, 0)
+
+    def test_ids_prints_the_result_without_write(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self.write(tmp, self.LEGACY)
+            r = run(TOOL, "manifest", "ids", path)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn('schema = "opendap.part/v1"', r.stdout)
+            self.assertEqual(open(path).read(), self.LEGACY)
+
+    def test_check_json_is_a_check_result(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = run(TOOL, "manifest", "check", self.write(tmp, self.LEGACY), "--json")
+            doc = json.loads(r.stdout)
+            self.assertEqual(doc["schema"], "opendap.check-result/v1")
+            self.assertEqual(doc["results"][0]["verdict"], "fail")
+
+    def test_unreadable_manifest_exits_2(self):
+        r = run(TOOL, "manifest", "check", "/no/such/manifest.toml")
+        self.assertEqual(r.returncode, 2)
+        self.assertRegex(r.stderr, r"error manifest\.unreadable: ")
+
+
 if __name__ == "__main__":
     unittest.main()

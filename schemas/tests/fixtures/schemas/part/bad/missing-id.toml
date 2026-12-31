@@ -1,0 +1,8 @@
+schema = "opendap.part/v1"
+
+[[file]]
+mpn = "EX1234-Q1"
+manufacturer = "Example Semiconductor"
+kind = "datasheet"
+url = "https://example.com/ex1234.pdf"
+redistributable = false

@@ -29,10 +29,13 @@ def test_ids_entries_and_files():
     # The library generators at a consumer's pinned release, on the data its args name (HL-19).
     for g in ("kigen", "bga", "generic", "fpctail"):
         assert got[f"{g}-current"][0] == f"electronics/bin/odw-library {g} --check"
+    # The part record, libs parts/manifest.toml, against opendap.part/v1 (HL-14).
+    assert got["part-record"] == ("parts/bin/odw-parts manifest check", r"^parts/manifest\.toml$")
     assert set(got) == {"kicad-erc", "kicad-drc", "no-fab-outputs", "no-stray-files", "kicad-dru-composed",
                         "outputs-current", "outputs-regenerate", "crate-folders", "docs-check", "requirement-ids",
                         "craft-rules-current",
-                        "kigen-current", "bga-current", "generic-current", "fpctail-current", "dru-testboards"}
+                        "kigen-current", "bga-current", "generic-current", "fpctail-current", "dru-testboards",
+                        "part-record"}
 
 
 def test_every_entry_is_an_executable_here():

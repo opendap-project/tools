@@ -8,6 +8,8 @@ Usage:
                          [--density 16,32,64] [--supported] [--format csv|json|toml]
     odw parts channels
     odw parts sync [MANIFEST] [--json] [--check] [--mpn MPN]...
+    odw parts manifest check [MANIFEST...] [--json]
+    odw parts manifest ids MANIFEST [--write | --check]
 
 matrix       reads the candidates (docs/specs/sourcing-matrix.md), collects every candidate's
              listings per channel (Digi-Key, Mouser, Newark, Arrow, TTI, LCSC; FindChips for the
@@ -27,6 +29,9 @@ rk-ddr-list  reads Rockchip's DDR SDRAM Support List (PDF, through poppler's pdf
 channels     prints how each channel is read on this host (keys present or not).
 sync         fetches the external part files libs parts/manifest.toml lists into the hash-verified cache
              (~/.cache/opendap/parts/) and verifies their sha256; its options are in odw parts sync --help.
+manifest     the part record, opendap.part/v1 (libs parts/manifest.toml): check validates it and finds ids used
+             twice; ids gives every [[file]] without one its stable id (docs/specs/part-record.md;
+             odw parts manifest --help). It validates through odw.schemas, so it needs jsonschema.
 
 Keyed channels (optional; skipped, and reported as such, when unset): MOUSER_API_KEY,
 ELEMENT14_API_KEY (Newark), ARROW_API_KEY with ARROW_LOGIN, TTI_API_KEY.
@@ -37,7 +42,8 @@ Example: odw parts matrix candidates.toml --out ../private/sourcing --dry-run
 
 Exit status: 0 done, 1 a fetch or parse failed for every channel, 2 usage or file error
 (including a --render JSON without columns, or a column no candidate has).
-Standard library only (Python 3.11 or later); rk-ddr-list on a PDF needs pdftotext.
+Standard library only (Python 3.11 or later), except manifest check (jsonschema, through odw.schemas); rk-ddr-list
+on a PDF needs pdftotext.
 """
 import json
 import os
@@ -248,5 +254,8 @@ def main(argv):
     if cmd == "sync":
         import sync  # parts/sync.py, the part file sync over core's fetch cache (HL-126)
         return sync.main(args)
+    if cmd == "manifest":
+        from record import cli as record_cli
+        return record_cli.main(clikit, args)
     return usage(f"unknown command {cmd}")
 

@@ -1,0 +1,28 @@
+schema = "opendap.part/v1"
+
+[[file]]
+id = "example-semi/EX1234-Q1/datasheet"
+mpn = "EX1234-Q1"
+manufacturer = "Example Semiconductor"
+kind = "datasheet"
+url = "https://example.com/ex1234.pdf"
+revision = "Rev B"
+date = "2026-01-15"
+sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+redistributable = false
+
+[[file]]
+id = "example-semi/EX1234-Q1/datasheet-2"
+mpn = "EX1234-Q1"
+manufacturer = "Example Semiconductor"
+kind = "datasheet"
+url = ""
+redistributable = false
+
+[[file]]
+id = "example-semi/EX1234-Q1/spice"
+mpn = "EX1234-Q1"
+manufacturer = "Example Semiconductor"
+kind = "spice"
+url = "https://example.com/ex1234.lib"
+redistributable = true
