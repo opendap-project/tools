@@ -46,6 +46,20 @@ def _rect_poly(r):
     return [(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)]
 
 
+def _segment_poly(a, b, r):
+    """A closed polygon that covers a track segment of half-width r: its sides and two half-octagon caps,
+    circumscribed so the round ends stay inside."""
+    (x0, y0), (x1, y1) = a, b
+    ang = math.atan2(y1 - y0, x1 - x0) if (x1, y1) != (x0, y0) else 0.0
+    R = r / math.cos(math.pi / 8)
+    pts = []
+    for cx, cy, base in ((x1, y1, ang), (x0, y0, ang + math.pi)):
+        for k in range(5):
+            t = base - math.pi / 2 + k * math.pi / 4
+            pts.append((cx + R * math.cos(t), cy + R * math.sin(t)))
+    return pts + [pts[0]]
+
+
 def _poly_form(layer, pts):
     form = ["polygon", layer, "0"]
     for x, y in pts:
@@ -187,22 +201,35 @@ def rewrite(pcb, p, stage_name=None, wiring=None, rules=None):
     network[:] = [k for k in network if not (isinstance(k, list) and k[0] == "class"
                                              and not any(not isinstance(n, list) for n in k[2:]))]   # no nets left
     network[:] = [k for k in network if not (isinstance(k, list) and k[0] == "net" and k[1] not in keep)]
-    # Wiring: earlier stages' copper, protected. Copper of a net the stage leaves out has no net: Freerouting
-    # drops a wire or via whose net is not in the network, so it loads as an obstacle instead.
+    # Wiring: earlier stages' copper of the stage's nets, protected. Copper of a net the stage leaves out is
+    # keep-outs on its layers: Freerouting drops a wire or via whose net is not in the network, and files net-less
+    # wiring under the plane net, which would let the plane's fanout join it.
     w = kid(pcb, "wiring")
     if w is None:
         w = ["wiring"]
         pcb.append(w)
-
-    def net_of(n):
-        return [["net", Quoted(n)]] if n in keep else []
+    vias = {v["name"]: v for v in p["via"]}
     for t in (wiring or {}).get("tracks", []):
+        if t["net"] not in keep:
+            for a, b in zip(t["points"], t["points"][1:]):
+                structure.append(["keepout", Quoted(""), _poly_form(t["layer"], _segment_poly(a, b, t["width_mm"] / 2))])
+            continue
         path = ["path", t["layer"], um(t["width_mm"])]
         for x, y in t["points"]:
             path += pt(x, y)
-        w.append(["wire", path] + net_of(t["net"]) + [["type", "protect"]])
+        w.append(["wire", path, ["net", Quoted(t["net"])], ["type", "protect"]])
     for v in (wiring or {}).get("vias", []):
-        w.append(["via", Quoted(v["via"])] + pt(*v["at"]) + net_of(v["net"]) + [["type", "protect"]])
+        if v["net"] not in keep:
+            via = vias.get(v["via"])
+            span = order
+            if via:
+                i0, i1 = sorted(order.index(L) for L in via["layers"])
+                span = order[i0:i1 + 1]
+            pad = via["pad_mm"] if via else max(x["pad_mm"] for x in p["via"])
+            for L in span:
+                structure.append(["keepout", Quoted(""), ["circle", L, um(pad)] + pt(*v["at"])])
+            continue
+        w.append(["via", Quoted(v["via"])] + pt(*v["at"]) + [["net", Quoted(v["net"])], ["type", "protect"]])
     # earlier stages' zones: planes of their nets (the router connects the stage's nets to them; a zone of a net
     # outside the stage, like the copper of one, loads as an obstacle without a net)
     for z in (wiring or {}).get("zones", []):

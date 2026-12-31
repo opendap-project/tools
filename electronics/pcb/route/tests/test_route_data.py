@@ -169,26 +169,40 @@ class Rewrite(unittest.TestCase):
         self.assertEqual(sorted(n[1] for n in specctra.kids(net, "net")), ["/DDR DQ0"])
 
     def test_earlier_copper_is_protected_wiring(self):
-        wiring = {"tracks": [{"net": "SIG", "layer": "F.Cu", "width_mm": 0.1, "points": [[1, 2], [3, 2]]}],
-                  "vias": [{"net": "SIG", "via": "through", "at": [3, 2]}]}
+        wiring = {"tracks": [{"net": "/DDR DQ0", "layer": "F.Cu", "width_mm": 0.1, "points": [[1, 2], [3, 2]]}],
+                  "vias": [{"net": "/DDR DQ0", "via": "through", "at": [3, 2]}]}
         w = specctra.kid(self.rewritten("ddr", wiring), "wiring")
         wire, via = specctra.kid(w, "wire"), specctra.kid(w, "via")
         self.assertEqual(specctra.kid(wire, "path"), ["path", "F.Cu", "100", "1000", "-2000", "3000", "-2000"])
         self.assertEqual(specctra.kid(wire, "type"), ["type", "protect"])
         self.assertEqual(via[:4], ["via", "through", "3000", "-2000"])
 
-    def test_earlier_copper_of_a_net_outside_the_stage_has_no_net(self):
-        # Freerouting drops a wire or via whose net is not in the network ("net not found"): copper of a net the
-        # stage leaves out loads as a netless obstacle, still protected; the stage's own nets keep theirs.
-        wiring = {"tracks": [{"net": "SIG", "layer": "F.Cu", "width_mm": 0.1, "points": [[1, 2], [3, 2]]},
+    def test_earlier_copper_of_a_net_outside_the_stage_is_a_keepout(self):
+        # Freerouting drops a wire or via whose net is not in the network ("net not found"), and files net-less
+        # wiring under the plane net: copper of a net the stage leaves out becomes keep-outs on its layers (a
+        # track segment a polygon around it, a via a circle on each layer of its span); the stage's own nets keep
+        # their wiring.
+        wiring = {"tracks": [{"net": "SIG", "layer": "F.Cu", "width_mm": 0.2, "points": [[1, 2], [3, 2]]},
                              {"net": "/DDR DQ0", "layer": "F.Cu", "width_mm": 0.1, "points": [[1, 3], [3, 3]]}],
-                  "vias": [{"net": "SIG", "via": "through", "at": [3, 2]},
+                  "vias": [{"net": "SIG", "via": "f-in2", "at": [3, 2]},
                            {"net": "/DDR DQ0", "via": "through", "at": [3, 3]}]}
-        w = specctra.kid(self.rewritten("ddr", wiring), "wiring")
-        wires, vias = specctra.kids(w, "wire"), specctra.kids(w, "via")
-        self.assertEqual([specctra.kid(x, "net") for x in wires], [None, ["net", "/DDR DQ0"]])
-        self.assertEqual([specctra.kid(x, "net") for x in vias], [None, ["net", "/DDR DQ0"]])
-        self.assertEqual([specctra.kid(x, "type") for x in wires + vias], [["type", "protect"]] * 4)
+        t = self.rewritten("ddr", wiring)
+        w = specctra.kid(t, "wiring")
+        self.assertEqual([specctra.kid(x, "net") for x in specctra.kids(w, "wire") + specctra.kids(w, "via")],
+                         [["net", "/DDR DQ0"], ["net", "/DDR DQ0"]])
+        ko = [specctra.parse(specctra.dump(k)) for k in specctra.kids(specctra.kid(t, "structure"), "keepout")]
+        circles = [k[2] for k in ko if k[2][0] == "circle"]
+        self.assertEqual(sorted(c[1] for c in circles), ["F.Cu", "In1.Cu", "In2.Cu"])
+        self.assertTrue(all(c[2:] == ["275", "3000", "-2000"] for c in circles))
+        polys = [k[2] for k in ko if k[2][0] == "polygon" and k[2][1] == "F.Cu"]
+        segs = [q for q in polys if all(800 <= float(x) <= 3200 for x in q[3::2])
+                and all(1800 <= -float(y) <= 2200 for y in q[4::2])]
+        self.assertEqual(len(segs), 1)
+        xs, ys = [float(x) for x in segs[0][3::2]], [-float(y) for y in segs[0][4::2]]
+        self.assertLessEqual(min(xs), 900.0)
+        self.assertGreaterEqual(max(xs), 3100.0)
+        self.assertLessEqual(min(ys), 1900.0)
+        self.assertGreaterEqual(max(ys), 2100.0)
 
     def test_earlier_zones_are_planes_of_their_nets(self):
         wiring = {"tracks": [], "vias": [], "zones": [
