@@ -8,7 +8,7 @@
 
 Is every line of a board's BOM ready for turn-key assembly? For each line: can it be ordered (Manufacturer and MPN), does the part record give its lifecycle and its datasheet, does its land come from a cited drawing, does it have a 3D model, and does its footprint follow the pick-and-place (CPL) convention? With `--package`, are the BOM and the pick-and-place file that `odw pcb fab` wrote the same as the board?
 
-It reads files only and needs no KiCad: the board (`.kicad_pcb`), its `fp-lib-table`, the libs checkout the component pins, and the optional inputs below. Commercial facts (stock, prices, lead times, suppliers) are not checked here; `odw parts matrix` evaluates them into a private folder.
+It reads files only and needs no KiCad: the board (`.kicad_pcb`), its `fp-lib-table`, the libs checkout the component pins, and the optional inputs below. Sourcing facts are not checked here; `odw parts matrix` evaluates them into a private folder.
 
 ## 2. Usage
 
