@@ -86,6 +86,54 @@ class Hook(unittest.TestCase):
         self.assertIn("study/pkg/stacks.py:1: tomllib", r.stdout)
         self.assertNotIn("tools/build.py", r.stdout)  # not reached from a pcbnew file
 
+    def test_module_reached_through_sys_path_is_in_the_closure(self):
+        # The case that broke the T1 main board's build (t1 dfbbc15): the pcbnew script imports geometry beside it, and
+        # geometry puts the repository's interfaces/ folder on sys.path and imports interfaces from there, whose
+        # module-level tomllib KiCad's Python 3.9 does not have.
+        self.write({
+            "board/hardware/main-board/pcb/build.py": "import pcbnew\nimport geometry\n",
+            "board/hardware/main-board/pcb/geometry.py": """\
+                import os
+                import sys
+
+                sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), *[os.pardir] * 4, "interfaces"))
+                import interfaces  # noqa: E402
+                """,
+            "interfaces/interfaces.py": "import pathlib\nimport tomllib\n",
+        })
+        r = self.run_hook("interfaces/interfaces.py")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("interfaces/interfaces.py:2: tomllib", r.stdout)
+
+    def test_sys_path_forms(self):
+        # The sys.path forms the consumer repositories use: module-level names, "..", pathlib parents and "/"
+        files = {
+            "a/b/run.py": """\
+                import os
+                import pathlib
+                import sys
+
+                import pcbnew
+
+                HERE = os.path.dirname(os.path.abspath(__file__))
+                ROOT = pathlib.Path(__file__).resolve().parents[2]
+                sys.path.insert(0, os.path.join(HERE, "..", "lib"))
+                sys.path.append(str(ROOT / "shared" / "pkg"))
+                sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "other"))
+                import one
+                import two
+                import three
+                """,
+            "a/lib/one.py": "X = 1\n",
+            "shared/pkg/two.py": "X = 2\n",
+            "a/other/three.py": "X = 3\n",
+            "elsewhere/four.py": "import tomllib\n",  # not reached
+        }
+        self.write(files)
+        r = self.run_hook()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.compiled(), ["a/b/run.py", "a/lib/one.py", "a/other/three.py", "shared/pkg/two.py"])
+
     def test_closure_is_what_kicads_python_compiles(self):
         self.write(ENGINE)
         r = self.run_hook("study/pkg/stacks.py")

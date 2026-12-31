@@ -8,7 +8,9 @@ The engine of the kicad-python-compat pre-commit hook (.pre-commit-hooks.yaml), 
 bundles its own Python (3.9 in KiCad 10), older than the host's, and a script that imports pcbnew runs under it. The
 hook takes the closure of such code: every tracked .py file that imports pcbnew, and every module of the repository
 it imports, at any depth (a name resolves against the importing file's folder and each folder above it, up to the
-root, so a package imported by its name is found). Files that only the host runs (a build script that starts KiCad's
+root, so a package imported by its name is found, and against each repository folder the file puts on sys.path with
+sys.path.insert or append: the path is evaluated from __file__, os.path, os.pardir, pathlib parents and "/", and the
+module-level names bound to them, such as HERE or ROOT; a path it cannot evaluate is left out). Files that only the host runs (a build script that starts KiCad's
 Python as a separate process) are outside the closure. With FILE arguments the hook checks only when one of them is
 in the closure; with none it checks the whole closure.
 
@@ -81,15 +83,15 @@ def imported(tree):
             yield n.module or "", [a.name for a in n.names], n.level
 
 
-def resolve(importer, module, names, level, files):
-    """The repository files an import of `importer` loads."""
+def resolve(importer, module, names, level, files, extra=()):
+    """The repository files an import of `importer` loads; `extra` are the folders the importer puts on sys.path."""
     here = os.path.dirname(importer)
     if level:
         for _ in range(level - 1):
             here = os.path.dirname(here)
         bases = [here]
     else:
-        bases, d = [], here
+        bases, d = list(extra), here
         while True:
             bases.append(d)
             if not d:
@@ -108,6 +110,95 @@ def resolve(importer, module, names, level, files):
     return out
 
 
+class _Unknown(Exception):
+    """A path expression the hook does not evaluate."""
+
+
+def _attr(node):
+    """The dotted name of an attribute chain or name (os.path.join), or None."""
+    parts = []
+    while isinstance(node, ast.Attribute):
+        parts.append(node.attr)
+        node = node.value
+    if isinstance(node, ast.Name):
+        return ".".join([node.id] + parts[::-1])
+    return None
+
+
+def _path(node, path, names):
+    """The repository-relative path an expression evaluates to in the file `path`; raises _Unknown otherwise."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.Name):
+        if node.id == "__file__":
+            return path
+        if node.id in names:
+            return names[node.id]
+        raise _Unknown
+    dotted = _attr(node)
+    if dotted == "os.pardir":
+        return os.pardir
+    if isinstance(node, ast.Attribute) and node.attr == "parent":        # pathlib: .parent
+        return os.path.dirname(os.path.normpath(_path(node.value, path, names)))
+    if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Attribute) and node.value.attr == "parents":
+        index = node.slice
+        if isinstance(index, ast.Constant) and isinstance(index.value, int):
+            p = os.path.normpath(_path(node.value.value, path, names))
+            for _ in range(index.value + 1):
+                p = os.path.dirname(p)
+            return p
+        raise _Unknown
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):     # pathlib: a / b
+        return os.path.join(_path(node.left, path, names), _path(node.right, path, names))
+    if isinstance(node, ast.Call):
+        f = _attr(node.func) or (node.func.attr if isinstance(node.func, ast.Attribute) else None)
+        args = node.args
+        if f in ("os.path.abspath", "os.path.realpath", "os.path.normpath", "str", "pathlib.Path", "Path") \
+                and len(args) == 1:
+            return os.path.normpath(_path(args[0], path, names))
+        if isinstance(node.func, ast.Attribute) and node.func.attr in ("resolve", "absolute") and not args:
+            return _path(node.func.value, path, names)
+        if f == "os.path.dirname" and len(args) == 1:
+            return os.path.dirname(os.path.normpath(_path(args[0], path, names)))
+        if f == "os.path.join":
+            parts = []
+            for a in args:
+                if isinstance(a, ast.Starred):                           # *[os.pardir] * 4
+                    v = a.value
+                    if isinstance(v, ast.BinOp) and isinstance(v.op, ast.Mult) and isinstance(v.left, ast.List) \
+                            and isinstance(v.right, ast.Constant) and isinstance(v.right.value, int):
+                        parts += [_path(e, path, names) for e in v.left.elts] * v.right.value
+                    else:
+                        raise _Unknown
+                else:
+                    parts.append(_path(a, path, names))
+            if parts:
+                return os.path.join(*parts)
+    raise _Unknown
+
+
+def sys_path_dirs(path, tree):
+    """The repository folders the file puts on sys.path (sys.path.insert or append at module level), evaluated."""
+    names, out = {}, []
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            try:
+                names[node.targets[0].id] = _path(node.value, path, names)
+            except (_Unknown, TypeError, ValueError):
+                names.pop(node.targets[0].id, None)
+        call = node.value if isinstance(node, ast.Expr) else None
+        if isinstance(call, ast.Call) and _attr(call.func) in ("sys.path.insert", "sys.path.append") and call.args:
+            try:
+                p = os.path.normpath(_path(call.args[-1], path, names))
+            except (_Unknown, TypeError, ValueError):
+                continue
+            if p == ".":
+                p = ""
+            if not (p == os.pardir or p.startswith(os.pardir + os.sep) or os.path.isabs(p)):
+                out.append(p)
+    return out
+
+
 def closure(files, trees):
     """Every file reached from a file that imports pcbnew."""
     fileset = set(files)
@@ -115,8 +206,9 @@ def closure(files, trees):
     seen = set(todo)
     while todo:
         f = todo.pop()
+        extra = sys_path_dirs(f, trees[f]) if trees.get(f) else []
         for m, names, level in imported(trees[f]) if trees.get(f) else ():
-            for g in resolve(f, m, names, level, fileset) - seen:
+            for g in resolve(f, m, names, level, fileset, extra) - seen:
                 seen.add(g)
                 todo.append(g)
     return sorted(seen)
