@@ -31,13 +31,17 @@ KNOWN_FRANCHISED = {"newark", "mouser electronics", "digi-key", "digikey", "arro
                     "tti, inc.", "future electronics", "tme", "rs", "farnell", "avnet"}
 
 
+# The makers' own stores as FindChips names them, with the manufacturer names their listings carry. Only these
+# count as the maker (an authorized source): a name that merely ends in "Direct" proves nothing.
+MAKER_STORES = {
+    "coilcraft direct": {"coilcraft", "coilcraft inc", "coilcraft, inc."},
+}
+
+
 def maker_direct(seller, manufacturer):
-    """The maker's own store ("Coilcraft Direct" selling Coilcraft parts): an authorized source (the maker)."""
-    s = seller.lower().strip()
-    if not s.endswith(" direct"):
-        return False
-    brand = s[:-len(" direct")].split()[0] if s[:-len(" direct")].split() else ""
-    return bool(brand) and manufacturer.lower().split()[:1] == [brand]
+    """The maker's own store selling its own parts ("Coilcraft Direct" listing Coilcraft): authorized."""
+    names = MAKER_STORES.get(seller.lower().strip())
+    return bool(names) and manufacturer.lower().strip() in names
 
 
 def parse_findchips(text, fetched=""):

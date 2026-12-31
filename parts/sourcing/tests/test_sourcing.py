@@ -336,6 +336,8 @@ class EndToEnd(unittest.TestCase):
         self.assertFalse(maker_direct("Coilcraft Direct", "Murata"))
         self.assertFalse(maker_direct("Rochester Electronics", "Coilcraft Inc"))
         self.assertFalse(maker_direct("Direct", "Direct Inc"))
+        self.assertFalse(maker_direct("Texas Direct", "Texas Instruments"))   # shares a first word only
+        self.assertFalse(maker_direct("Coilcraft Direct", "Coilcraft Imitations"))
 
     def test_refused_channel_is_not_read(self):
         class F:
