@@ -17,6 +17,10 @@ export ODAP_BLACKBIRD_DIR="$tmp/bb"
 mkdir -p "$tmp/bb/os/image/mkosi.profiles/qemu" "$tmp/bb/os/image/mkosi.profiles/sysroot" "$tmp/bb/emulator/export/bsp" \
   "$tmp/bb/ui/export/fonts"
 printf 'OTTO' > "$tmp/bb/ui/export/fonts/Test.otf"
+# Each profile names its output in its own mkosi.conf; a BSP is a mkosi config directory.
+printf '[Output]\nOutput=blackbird-os-qemu\nFormat=disk\n' > "$tmp/bb/os/image/mkosi.profiles/qemu/mkosi.conf"
+printf '[Output]\nOutput=blackbird-os-sysroot\nFormat=tar\n' > "$tmp/bb/os/image/mkosi.profiles/sysroot/mkosi.conf"
+printf '[Content]\n' > "$tmp/bb/emulator/export/bsp/mkosi.conf"
 
 run() { out="$("$@" 2>"$tmp/err")"; rc=$?; err="$(cat "$tmp/err")"; }
 json_schema() { printf '%s' "$1" | python3 -c 'import json,sys; print(json.load(sys.stdin)["schema"])' 2>/dev/null; }

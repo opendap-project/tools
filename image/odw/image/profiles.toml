@@ -1,0 +1,20 @@
+# What `odw image build` passes to each Blackbird OS image profile from other repositories (blackbird
+# os/image/mkosi.profiles/<profile>). The engine has no case per profile: it reads this table. Paths are
+# folders of the blackbird root; they are passed to mkosi as inputs and never written into its definition.
+#   bsp      the board support package, a mkosi config directory included with --include (--bsp PATH
+#            replaces it): its file tree, drivers and trimming
+#   dev_key  the development key tree (odw dev-key tree): root SSH access, only for the virtual board
+#   fonts    Blackbird UI's fonts, an extra tree at /usr/share/fonts/blackbird (Git LFS objects: a
+#            checkout without them is refused)
+# A profile missing here gets no inputs.
+schema = "opendap.image-profiles/v1"
+
+[profile.qemu]
+bsp = "emulator/export/bsp"
+dev_key = true
+fonts = "ui/export/fonts"
+
+[profile.oci]
+fonts = "ui/export/fonts"
+
+[profile.sysroot]

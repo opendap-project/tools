@@ -1,0 +1,158 @@
+"""odw image (pytest, in the root run's testpaths): output names from the profiles' mkosi.conf, the inputs table,
+the mkosi options, and the idle watcher's timing and lock; no VM, no Lima, no network."""
+import os
+import time
+
+import pytest
+
+from odw import clikit
+from odw.image import build, cli, profiles, vm
+
+
+@pytest.fixture
+def bb(tmp_path, monkeypatch):
+    root = tmp_path / "bb"
+    for p, conf in {"qemu": "Output=blackbird-os-qemu\nFormat=disk\n",
+                    "sysroot": "Output=blackbird-os-sysroot\nFormat=tar\n",
+                    "oci": "Output=blackbird-os-oci\nFormat=oci\n"}.items():
+        d = root / "os/image/mkosi.profiles" / p
+        d.mkdir(parents=True)
+        (d / "mkosi.conf").write_text(f"[Output]\n{conf}")
+    (root / "emulator/export/bsp").mkdir(parents=True)
+    (root / "emulator/export/bsp/mkosi.conf").write_text("[Content]\n")
+    (root / "ui/export/fonts").mkdir(parents=True)
+    (root / "ui/export/fonts/A.otf").write_bytes(b"OTTO....")
+    monkeypatch.setenv("ODAP_BLACKBIRD_DIR", str(root))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    monkeypatch.setenv("ODAP_BUILD_VM", "test-vm")
+    return root
+
+
+def test_the_output_is_named_from_the_profile_s_mkosi_conf(bb):
+    out = bb / "os/image/mkosi.output"
+    assert profiles.output("qemu") == out / "blackbird-os-qemu.raw"
+    assert profiles.output("sysroot") == out / "blackbird-os-sysroot.tar.zst"
+    assert profiles.output("oci") == out / "blackbird-os-oci"
+
+
+def test_compress_output_off_and_a_drop_in_are_read(bb):
+    d = bb / "os/image/mkosi.profiles/sysroot"
+    (d / "mkosi.conf.d").mkdir()
+    (d / "mkosi.conf.d/10-plain.conf").write_text("[Output]\nCompressOutput=no\nOutput=plain\n")
+    assert profiles.output("sysroot").name == "plain.tar"
+
+
+@pytest.mark.parametrize("name", ["nope", "../qemu", ".hidden", ""])
+def test_an_unknown_or_unsafe_profile_is_refused(bb, name):
+    with pytest.raises(clikit.CliError) as e:
+        profiles.output(name)
+    assert e.value.code == "image.no_profile" and e.value.status == 2
+
+
+def test_a_profile_without_output_or_with_an_unknown_format_is_refused(bb):
+    (bb / "os/image/mkosi.profiles/oci/mkosi.conf").write_text("[Output]\nFormat=floppy\nOutput=x\n")
+    with pytest.raises(clikit.CliError) as e:
+        profiles.output("oci")
+    assert e.value.code == "image.profile_invalid"
+
+
+def test_the_inputs_come_from_the_table_not_from_a_case_per_profile(bb):
+    assert profiles.inputs("qemu") == {"bsp": "emulator/export/bsp", "dev_key": True, "fonts": "ui/export/fonts"}
+    assert profiles.inputs("sysroot") == {"bsp": None, "dev_key": False, "fonts": None}
+    assert profiles.inputs("unlisted") == {"bsp": None, "dev_key": False, "fonts": None}
+
+
+def test_mkosi_args_pass_the_bsp_and_fonts_and_bsp_replaces_it(bb, tmp_path, monkeypatch):
+    monkeypatch.setattr(build, "dev_key_tree", lambda dry: tmp_path / "tree")
+    args = build.mkosi_args("qemu", dry_run=True)
+    assert args == [f"--extra-tree={tmp_path / 'tree'}", f"--include={bb / 'emulator/export/bsp'}",
+                    f"--extra-tree={bb / 'ui/export/fonts'}:/usr/share/fonts/blackbird"]
+    other = tmp_path / "board-bsp"
+    other.mkdir()
+    (other / "mkosi.conf").write_text("[Content]\n")
+    assert f"--include={other.resolve()}" in build.mkosi_args("qemu", bsp=str(other), dry_run=True)
+    assert build.mkosi_args("sysroot", dry_run=True) == []
+
+
+def test_a_bsp_without_mkosi_conf_is_refused(bb, tmp_path, monkeypatch):
+    monkeypatch.setattr(build, "dev_key_tree", lambda dry: tmp_path / "tree")
+    with pytest.raises(clikit.CliError) as e:
+        build.mkosi_args("qemu", bsp=str(tmp_path), dry_run=True)
+    assert e.value.code == "image.bsp_invalid"
+
+
+def test_a_git_lfs_pointer_is_not_a_font(bb, tmp_path, monkeypatch):
+    monkeypatch.setattr(build, "dev_key_tree", lambda dry: tmp_path / "tree")
+    (bb / "ui/export/fonts/B.otf").write_text("version https://git-lfs.github.com/spec/v1\n")
+    with pytest.raises(clikit.CliError) as e:
+        build.mkosi_args("oci", dry_run=True)
+    assert e.value.code == "fonts.not_fonts"
+
+
+def test_a_dry_run_build_changes_nothing(bb, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(build, "dev_key_tree", lambda dry: tmp_path / "tree")
+    out = build.build("sysroot", dry_run=True)
+    assert out == profiles.output("sysroot")
+    assert "would build sysroot" in capsys.readouterr().err
+    assert not (tmp_path / "cache").exists() and not out.parent.exists()
+
+
+def test_path_json(bb, capsys):
+    assert cli.main(["path", "qemu", "--json"]) == 0
+    doc = capsys.readouterr().out
+    assert '"schema": "opendap.image-output/v1"' in doc and '"building": false' in doc
+
+
+def test_an_unknown_vm_command_is_a_usage_error(bb, capsys):
+    assert cli.main(["vm", "reboot", "--json"]) == 2
+    assert "opendap.error/v1" in capsys.readouterr().out
+
+
+def test_idle_remaining_follows_the_stamp_and_waits_a_period_while_in_use(bb, monkeypatch):
+    monkeypatch.setenv("ODAP_BUILD_VM_IDLE", "10")
+    monkeypatch.setattr(vm, "_shell_open", lambda: False)
+    assert vm.remaining() == 0                       # no stamp: idle
+    vm.used()
+    past = time.time() - 240
+    os.utime(vm.stamp(), (past, past))
+    assert 355 <= vm.remaining() <= 360              # 4 of 10 minutes gone
+    out = profiles.output("qemu")
+    out.parent.mkdir(parents=True)
+    out.with_name(out.name + ".building").touch()
+    assert vm.remaining() == 600                     # a build: one more period
+    monkeypatch.setenv("ODAP_BUILD_VM_IDLE", "nope")
+    with pytest.raises(clikit.CliError):
+        vm.idle_minutes()
+
+
+def test_the_watcher_sleeps_until_the_stamp_expires_then_stops_the_vm(bb, monkeypatch):
+    monkeypatch.setenv("ODAP_BUILD_VM_IDLE", "1")
+    monkeypatch.setattr(vm, "_shell_open", lambda: False)
+    states, calls, sleeps = ["Running", "Running"], [], []
+    monkeypatch.setattr(vm, "status", lambda: states.pop(0) if states else "Stopped")
+    monkeypatch.setattr(vm, "_lima", lambda *a, **k: calls.append(a))
+    vm.used()
+    past = time.time() - 30
+    os.utime(vm.stamp(), (past, past))
+
+    def sleep(s):
+        sleeps.append(s)
+        os.utime(vm.stamp(), (past - 60, past - 60))   # time passes: the stamp is now old
+
+    assert vm.idle_stop(sleep) == 0
+    assert len(sleeps) == 1 and 29 <= sleeps[0] <= 32  # one wake, at the expiry, not a fixed poll
+    assert calls == [("stop", "test-vm")]
+    assert not (profiles.cache_dir() / "test-vm.idle-watch").exists()
+
+
+def test_one_watcher_per_vm_and_a_dead_one_s_lock_is_taken_over(bb, monkeypatch):
+    monkeypatch.setenv("ODAP_BUILD_VM_IDLE", "1")
+    lock = profiles.cache_dir() / "test-vm.idle-watch"
+    lock.mkdir(parents=True)
+    (lock / "pid").write_text(str(os.getpid()))        # alive: a second watcher leaves
+    monkeypatch.setattr(vm, "status", lambda: pytest.fail("a second watcher must not run"))
+    assert vm.idle_stop() == 0 and lock.exists()
+    (lock / "pid").write_text("999999")                # dead: taken over
+    monkeypatch.setattr(vm, "status", lambda: "Stopped")
+    assert vm.idle_stop() == 0 and not lock.exists()

@@ -117,7 +117,7 @@ repos:
         entry: uv run --quiet pytest -q -m "not suites"
         language: system
         pass_filenames: false
-        files: ^(?:(?:core|documentation|env|workspace)/(?:odw|tests|bin|lib|component|hooks)/|core/clihost\.py$|(?:core|documentation|env|workspace)/tools\.toml$|schemas/|pyproject\.toml$|uv\.lock$|conftest\.py$|\.pre-commit-hooks\.yaml$|electronics/(?:hooks/|pcb/dru/compose\.py$))
+        files: ^(?:(?:core|documentation|env|image|workspace)/(?:odw|tests|bin|lib|component|hooks)/|core/clihost\.py$|(?:core|documentation|env|workspace)/tools\.toml$|schemas/|pyproject\.toml$|uv\.lock$|conftest\.py$|\.pre-commit-hooks\.yaml$|electronics/(?:hooks/|pcb/dru/compose\.py$))
       # The odw dispatch crate: its unit and fixture-workspace tests, built into this checkout's target/.
       - id: odw-dispatch-tests
         name: workspace odw dispatch tests (cargo test)
@@ -134,7 +134,7 @@ repos:
         entry: sh -c 'cd image && tests/cli.sh'
         language: system
         pass_filenames: false
-        files: ^image/(?:(bin|lib|tests)/|tools\.toml$)
+        files: ^image/(?:(bin|lib|odw|tests)/|tools\.toml$)
   # parts/
   - repo: local
     hooks:
