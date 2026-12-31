@@ -225,7 +225,8 @@ def route_once(tree, p, stage, wiring, work, tag, opts, extra_keepouts=None, onl
     q = copy.deepcopy(p)
     if only_nets is not None:
         keep = set(only_nets)
-        q.setdefault("stage", []).append({"name": "_group", "names": sorted(keep)})
+        q.setdefault("stage", []).append({"name": "_group", "names": sorted(keep),
+                                          "planes": opts.get("planes", True)})
         stage = "_group"
     if extra_keepouts:
         q.setdefault("keepout", []).extend(extra_keepouts)
@@ -307,6 +308,7 @@ def cmd_run(a):
     tree = export_tree(board, work)
     report_classes(tree, p)
     st = prof.stage(p, stage) if stage else None
+    opts["planes"] = (st or {}).get("planes", True)
     acc = read_wiring(wiring) or {"tracks": [], "vias": []}
     if "confine" not in p and not p.get("area_rule"):
         data = route_once(tree, p, stage, acc, work, "stage", opts)
@@ -316,7 +318,7 @@ def cmd_run(a):
         data = {"tracks": [], "vias": []}
         order = sorted(groups, key=lambda k: (-len(groups[k][1]), k))
         for i, k in enumerate(order):
-            opts["planes_once"] = i == 0
+            opts["planes_once"] = i == 0 and opts["planes"]
             part = route_once(tree, p, None, ses.merge(acc, data), work, "group%02d" % i, opts,
                               kos.get(k), groups[k][1])
             print("group %s: %d nets, %d tracks, %d vias" % (k, len(groups[k][1]), len(part["tracks"]),

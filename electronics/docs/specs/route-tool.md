@@ -74,7 +74,7 @@ Lengths in mm, in the board's KiCad coordinates (y down). `schema = "opendap.rou
 | `[[plane]]` | `net`, `layers`, optional `polygon_mm` (default: the board outline) |
 | `[[keepout]]` | `layers`, `rect_mm` `[x0, y0, x1, y1]` or `polygon_mm` |
 | `[confine]` | `prefix` (zone class and rule area prefix), `corridor` (the corridor rule areas' name), `shared` (classes with no restriction), `free_nets` (nets never confined, routed with the planes) |
-| `[[stage]]` | `name`, `nets` (patterns on net names, or `class:<name>`), optional `exclude`, optional `keepout` (as `[[keepout]]`, for this stage only); or `names` (exact net names) |
+| `[[stage]]` | `name`, `nets` (patterns on net names, or `class:<name>`), optional `exclude`, optional `keepout` (as `[[keepout]]`, for this stage only), optional `planes` (default true: the plane nets route with the stage; false leaves them out, their pads obstacles, for a signal stage after the planes are connected); or `names` (exact net names) |
 | `[[match]]` | `name`, `nets` (patterns), optional `reference` (patterns), `max_skew_mm`, `max_length_mm`, `max_vias`, `min_members` |
 
 ## Pour classes

@@ -153,7 +153,7 @@ def rewrite(pcb, p, stage_name=None, wiring=None, rules=None):
     # Network: classes, and only the stage's nets.
     network = kid(pcb, "network")
     keep = set()
-    plane_nets = {pl["net"] for pl in p.get("plane", [])}
+    plane_nets = {pl["net"] for pl in p.get("plane", [])} if (st or {}).get("planes", True) else set()
     for c in kids(network, "class"):
         kicad_names = c[1].split(",")
         cls = prof.class_for(p, kicad_names)

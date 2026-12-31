@@ -162,6 +162,12 @@ class Rewrite(unittest.TestCase):
         net = specctra.kid(self.rewritten("ddr"), "network")
         self.assertEqual(sorted(n[1] for n in specctra.kids(net, "net")), ["/DDR DQ0", "GND"])
 
+    def test_a_stage_without_planes_leaves_the_plane_nets_out(self):
+        p = profile()
+        next(s for s in p["stage"] if s["name"] == "ddr")["planes"] = False
+        net = specctra.kid(self.rewritten("ddr", p=p), "network")
+        self.assertEqual(sorted(n[1] for n in specctra.kids(net, "net")), ["/DDR DQ0"])
+
     def test_earlier_copper_is_protected_wiring(self):
         wiring = {"tracks": [{"net": "SIG", "layer": "F.Cu", "width_mm": 0.1, "points": [[1, 2], [3, 2]]}],
                   "vias": [{"net": "SIG", "via": "through", "at": [3, 2]}]}
