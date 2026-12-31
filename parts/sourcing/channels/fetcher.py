@@ -12,7 +12,6 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-import urllib.robotparser
 from datetime import datetime, timezone
 
 from ..model import parse_qty
@@ -36,6 +35,69 @@ class Refused(FetchError):
     """The host's robots.txt disallows the URL for this client: the page is not read."""
 
 
+class Robots:
+    """A robots.txt under RFC 9309: groups of user-agent lines with their rules, blank lines and comments
+    ignored (Python's urllib.robotparser ends a group at a blank line and loses the rules after it); the
+    group whose product token matches the client, else the "*" group; the longest matching rule wins, allow
+    over disallow on a tie; "*" and a final "$" in a path pattern. Crawl-delay is read from the same group
+    (not in the RFC, honoured when present)."""
+
+    def __init__(self, text):
+        self.groups = []                  # [(agents, [(allow, pattern)], crawl_delay)]
+        agents, rules, delay, in_rules = [], [], None, False
+        for raw in text.splitlines():
+            line = raw.split("#", 1)[0].strip()
+            if ":" not in line:
+                continue
+            key, value = (x.strip() for x in line.split(":", 1))
+            key = key.lower()
+            if key == "user-agent":
+                if in_rules:
+                    self.groups.append((agents, rules, delay))
+                    agents, rules, delay, in_rules = [], [], None, False
+                agents.append(value.lower())
+            elif key in ("allow", "disallow") and agents:
+                in_rules = True
+                if value:
+                    rules.append((key == "allow", value))
+            elif key == "crawl-delay" and agents:
+                in_rules = True
+                try:
+                    delay = float(value)
+                except ValueError:
+                    pass
+        if agents:
+            self.groups.append((agents, rules, delay))
+
+    def _group(self, agent):
+        agent = agent.lower()
+        mine = [g for g in self.groups if agent in g[0]]
+        star = [g for g in self.groups if "*" in g[0]]
+        chosen = mine or star
+        return ([r for g in chosen for r in g[1]], next((g[2] for g in chosen if g[2] is not None), None))
+
+    @staticmethod
+    def _matches(pattern, path):
+        anchored = pattern.endswith("$")
+        rx = "".join(".*" if c == "*" else re.escape(c) for c in (pattern[:-1] if anchored else pattern))
+        return re.match(rx + ("$" if anchored else ""), path) is not None
+
+    def can_fetch(self, agent, url):
+        u = urllib.parse.urlparse(url)
+        path = (u.path or "/") + ("?" + u.query if u.query else "")
+        rules, _ = self._group(agent)
+        best = None                       # (length, allow)
+        for allow, pattern in rules:
+            if self._matches(pattern, path):
+                cand = (len(pattern), allow)
+                if best is None or cand[0] > best[0] or (cand[0] == best[0] and allow):
+                    best = cand
+        return True if best is None else best[1]
+
+    def crawl_delay(self, agent):
+        return self._group(agent)[1]
+
+
 class Fetcher:
     """HTTP GET/POST with a polite delay per host and a cache keyed by request.
 
@@ -57,7 +119,7 @@ class Fetcher:
         self.backoff_429 = backoff_429
         self._last = {}
         self._limited = {}      # host -> consecutive requests that ended rate limited
-        self._robots = {}       # host -> (RobotFileParser, or "all" / "none" when the file sets no rules)
+        self._robots = {}       # host -> Robots, or "all" / "none" when the file sets no rules
         self.log = []
 
     def _rules(self, scheme, host):
@@ -68,9 +130,7 @@ class Fetcher:
             req = urllib.request.Request(url, headers={"User-Agent": UA})
             try:
                 with urllib.request.urlopen(req, timeout=self.timeout) as r:
-                    rp = urllib.robotparser.RobotFileParser(url)
-                    rp.parse(r.read().decode("utf-8", "replace").splitlines())
-                    self._robots[host] = rp
+                    self._robots[host] = Robots(r.read().decode("utf-8", "replace"))
             except urllib.error.HTTPError as e:
                 self._robots[host] = "all" if 400 <= e.code < 500 else "none"
             except (urllib.error.URLError, TimeoutError, OSError):

@@ -267,11 +267,8 @@ class EndToEnd(unittest.TestCase):
             self.assertIn("| 1 | XM4X1G32-046 AAT:C |", r.stdout)
 
     def test_robots_refuses_and_sets_the_pace(self):
-        import urllib.robotparser
         f = channels.Fetcher(cache_dir=tempfile.mkdtemp())
-        rp = urllib.robotparser.RobotFileParser()
-        rp.parse(["User-agent: *", "Disallow: /api", "Crawl-delay: 10"])
-        f._robots["example.com"] = rp
+        f._robots["example.com"] = channels.fetcher.Robots("User-agent: *\nDisallow: /api\nCrawl-delay: 10\n")
         self.assertEqual(f.allowed("https://example.com/search/X"), (True, 10.0))
         self.assertEqual(f.allowed("https://example.com/api/parts")[0], False)
         with self.assertRaises(channels.Refused):
@@ -281,6 +278,24 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual(f.allowed("https://open.example/x"), (True, None))
         f._robots["down.example"] = "none"         # 5xx or no answer: treated as disallowing everything
         self.assertFalse(f.allowed("https://down.example/x")[0])
+
+    def test_robots_rfc9309(self):
+        R = channels.fetcher.Robots
+        # a blank line after the user-agent line does not end the group (JLCPCB's file, 2026-12-31)
+        r = R("User-agent: *\n\nDisallow: /*?from=\nDisallow: /api\n")
+        self.assertFalse(r.can_fetch("opendap-sourcing", "https://jlcpcb.com/api/x/selectSmtComponentList"))
+        self.assertFalse(r.can_fetch("opendap-sourcing", "https://jlcpcb.com/parts?from=ad"))
+        self.assertTrue(r.can_fetch("opendap-sourcing", "https://jlcpcb.com/parts"))
+        # the longest match wins, allow on a tie; "$" anchors; a named group replaces "*"
+        r = R("User-agent: *\nDisallow: /p\nAllow: /p/ok\nDisallow: /*.pdf$\n\n"
+              "User-agent: opendap-sourcing\nDisallow: /private\n")
+        self.assertTrue(r.can_fetch("other", "https://h/p/ok/1"))
+        self.assertFalse(r.can_fetch("other", "https://h/p/no"))
+        self.assertFalse(r.can_fetch("other", "https://h/a/b.pdf"))
+        self.assertTrue(r.can_fetch("other", "https://h/a/b.pdf?x=1"))
+        self.assertTrue(r.can_fetch("opendap-sourcing", "https://h/p/no"))
+        self.assertFalse(r.can_fetch("opendap-sourcing", "https://h/private/1"))
+        self.assertIsNone(r.crawl_delay("other"))
 
     def test_refused_channel_is_not_read(self):
         class F:
