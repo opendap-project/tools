@@ -2,6 +2,7 @@
 # Compose or check a KiCad project's .kicad_dru from its rule sources; test a rule set's boards.
 #
 # Usage: odw dru compose [--stdout|--dry-run] MANIFEST...   write <project>.kicad_dru from <project>.dru.toml
+#                                                (board_setup = true: the .kicad_pro's Board Setup minimums too)
 #        odw dru check [--json] [MANIFEST...]     verify; no manifest = every *.dru.toml in the repo
 #        odw dru board [--check] [TESTBOARD.toml...]   a rule set's test boards from data (--check: no KiCad)
 #        odw dru test TESTBOARD.toml...           regenerate the boards, compare, run their DRC (KiCad)
@@ -26,8 +27,8 @@ CLI_TOOL="odw dru"
 # shellcheck source=../lib/cli.sh
 . "$here/lib/cli.sh"
 case "${1:-}" in
-  -h|--help|help) cli_header "$self" 21; exit 0 ;;
-  "") cli_header "$self" 21; exit 2 ;;
+  -h|--help|help) cli_header "$self" 22; exit 0 ;;
+  "") cli_header "$self" 22; exit 2 ;;
 esac
 command -v python3 >/dev/null 2>&1 || cli_fail "tool.missing" "python3 not found" \
   "the composition runs with Python 3.11 or later" "\"\${ODAP_TOOLS_DIR:-<tools>}/env/setup.sh\""

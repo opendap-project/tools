@@ -11,6 +11,10 @@ in a manifest next to it, <project>.dru.toml:
       "hardware/rules/product.kicad_dru",
     ]
 
+With board_setup = true the manifest also owns the Board Setup minimums of <project>.kicad_pro next to it:
+compose sets each to the lowest value the fab rules (the first source) give its constraint, and check reports any
+that differ (boardsetup.py).
+
 Paths are relative to the component's folder, in composition order: the repository root, or in a
 root that merged several components (the t1 root's board/) the nearest folder above the manifest
 from which every source resolves. A source that starts with ${ODAP_LIBS_DIR}/ is read from the libs
@@ -46,6 +50,10 @@ MANIFEST_SUFFIX = ".dru.toml"
 LIBS = "${ODAP_LIBS_DIR}/"
 TOOL = "odw dru"
 HEADER_TOOL = TOOL   # the composed files' header names the command that rewrites them
+
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import boardsetup  # noqa: E402  the Board Setup minimums at the fab floor
 
 
 class DruError(Exception):
@@ -179,9 +187,11 @@ def load_manifest(path):
         data = tomllib.load(open(path, "rb"))
     except (OSError, tomllib.TOMLDecodeError) as e:
         raise DruError(f"{path}: {e}")
-    unknown = set(data) - {"version", "sources"}
+    unknown = set(data) - {"version", "sources", "board_setup"}
     if unknown:
-        raise DruError(f"{path}: unknown keys {sorted(unknown)} (allowed: version, sources)")
+        raise DruError(f"{path}: unknown keys {sorted(unknown)} (allowed: version, sources, board_setup)")
+    if not isinstance(data.get("board_setup", False), bool):
+        raise DruError(f"{path}: 'board_setup' is true or false")
     if data.get("version") != 1:
         raise DruError(f"{path}: 'version = 1' is required")
     sources = data.get("sources")
@@ -194,6 +204,31 @@ def load_manifest(path):
 
 def target_of(manifest):
     return manifest[: -len(MANIFEST_SUFFIX)] + ".kicad_dru"
+
+
+def project_of(manifest):
+    """The manifest's <project>.kicad_pro when the manifest sets board_setup = true, else None."""
+    with open(manifest, "rb") as fh:
+        if not tomllib.load(fh).get("board_setup", False):
+            return None
+    return manifest[: -len(MANIFEST_SUFFIX)] + ".kicad_pro"
+
+
+def setup_text(manifest, root, dru_text):
+    """(project path, its text, the text with the Board Setup minimums at the fab floor), or None (boardsetup.py)."""
+    pro = project_of(manifest)
+    if pro is None:
+        return None
+    if os.path.islink(pro) or not inside(pro, root):
+        raise DruError(f"{pro}: the project file is a link or resolves outside the repository")
+    if not os.path.isfile(pro):
+        raise DruError(f"{pro}: board_setup = true needs the project file")
+    with open(pro, encoding="utf-8", newline="") as fh:
+        have = fh.read()
+    try:
+        return pro, have, boardsetup.applied(have, dru_text)
+    except ValueError as e:
+        raise DruError(f"{pro}: {e}")
 
 
 def inside(path, root):
@@ -333,6 +368,16 @@ def cmd_compose(args):
             with os.fdopen(fd, "w", newline="\n") as f:
                 f.write(text)
             print(f"composed {target_of(m)}")
+            try:
+                st = setup_text(m, os.path.realpath(repo_root(m)), text)
+            except DruError as e:
+                print(f"kicad-dru: {e}", file=sys.stderr)
+                return 1
+            if st and st[1] != st[2]:
+                fd = os.open(st[0], os.O_WRONLY | os.O_TRUNC | os.O_NOFOLLOW)
+                with os.fdopen(fd, "w", newline="\n") as f:
+                    f.write(st[2])
+                print(f"set the Board Setup minimums of {st[0]} to the fab floor")
     return 0
 
 
@@ -363,6 +408,12 @@ def cmd_check(args):
                     item["diff"] = "".join(list(difflib.unified_diff(
                         have.splitlines(True), want.splitlines(True),
                         item["target"], "composition"))[:40])
+            st = setup_text(m, os.path.realpath(repo_root(m)), want)
+            if st:
+                off = boardsetup.stale(json.loads(st[1]), want)
+                item["board_setup"] = {"project": st[0], "stale": {k: {"have": h, "floor": f} for k, (h, f) in sorted(off.items())}}
+                if off and item["status"] == "ok":
+                    item["status"] = "stale"
         except DruError as e:
             item["status"], item["error"] = "error", str(e)
         ok = ok and item["status"] == "ok"
@@ -378,6 +429,9 @@ def cmd_check(args):
             else:
                 print(f"kicad-dru: {it['target']} is {it['status']}: run `{TOOL} compose {it['manifest']}`",
                       file=sys.stderr)
+                for k, v in it.get("board_setup", {}).get("stale", {}).items():
+                    print(f"kicad-dru: {it['board_setup']['project']}: Board Setup {k} is {v['have']}, "
+                          f"the fab rules' floor is {v['floor']}", file=sys.stderr)
                 if it.get("diff"):
                     sys.stderr.write(it["diff"])
         if ok and items:
