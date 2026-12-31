@@ -37,14 +37,15 @@ Writes `COMPONENT/CHANGELOG.md` for a component folder (a repository root, or a 
 An accepted RFC becomes Implemented when every repository it affects has recorded the outcome. The tool reads each RFC in the rfcs repository's `text/` and reports one row per affected repository:
 
 - **Affected repositories.** The header item `Affected repositories`, inline or as a bullet list under it: repository names as in `repos.tsv` (`workspace` for the workspace root), separated by commas, semicolons or "and". A note in parentheses after a name is ignored, except `(formerly X)`, `(from X)` and `(becomes Y)`, which declare a rename that every RFC may use. Text before a colon is ignored.
-- **Recorded.** A Markdown or TOML file under the repository's `docs/requirements/`, `docs/adr/` or `docs/specs/` cites the RFC by number (`RFC 0004`, `RFCs 0008 and 0009`) or by its GitHub URL. A repository without `docs/` (the workspace root, rfcs) records it in its `README.md` or `CONTRIBUTING.md` instead, with the same citation forms; a generated index (`<!-- index:start -->` to `<!-- index:end -->`) lists every RFC and does not count.
+- **Former repositories.** A name that is not in `repos.tsv` is followed through the declared renames, then looked up in the workspace's `former-repos.tsv` (header `name<TAB>path`, `#` comments): a repository merged into a root ([RFC 0017](https://github.com/opendap-project/rfcs/blob/main/text/0017-naming-and-topology.md) §2) resolves to the workspace folder that holds its content now, such as `hat-standard` to `public/hats/standard`, reported as `hats/standard`. A path that is absolute or leaves the workspace is ignored. Accepted RFCs keep the names they were accepted with.
+- **Recorded.** A Markdown or TOML file under one of the repository's or folder's `docs/requirements/`, `docs/adr/` or `docs/specs/` cites the RFC by number (`RFC 0000`, `RFCs 0000 and 0000`) or by its GitHub URL. Every `docs/` folder counts: its own and each component's (`board/docs/`, `faceplates/touch/docs/`), never one inside a nested repository or a hidden folder (`.state/`). A repository or folder without its own `docs/` (the workspace root, rfcs, a root made of components) may also record it in its `README.md` or `CONTRIBUTING.md`, with the same citation forms; a generated index (`<!-- index:start -->` to `<!-- index:end -->`) lists every RFC and does not count.
 
 | Row state | Meaning |
 |---|---|
 | `recorded` | The repository cites the RFC; the citing files are listed |
 | `missing` | The repository is cloned and cites nothing |
-| `absent` | The repository is in `repos.tsv` but not cloned here |
-| `unresolved` | The name matches no repository and no declared rename |
+| `absent` | The repository is in `repos.tsv` but not cloned here, or holds the folder of a former repository and is not cloned |
+| `unresolved` | The name matches no repository, no declared rename and no former repository, or the folder `former-repos.tsv` names is not in its cloned root |
 
 The check fails (exit status 1) when an RFC whose status is `accepted` or `implemented` has a `missing` or `unresolved` row, or no `Affected repositories` item; `absent` rows never fail, since checkouts differ in access. Accepted RFCs whose rows are all `recorded` are listed as ready to be marked Implemented. Exit status 2 is a usage error or a workspace without an rfcs repository (`workspace.no_rfcs`). `--json` prints the report as `opendap.rfc-status/v1`; `--dry-run` with `--write` names the file and writes nothing; `--write DIR` writes `DIR/rfc-application.toml` (generated, never edited by hand: one `[[rfc]]` table per RFC, one `[[rfc.row]]` per affected repository).
 

@@ -3,14 +3,18 @@
 An RFC's `- **Affected repositories:**` header item (inline, or a bullet list under it) lists repository names
 separated by commas, semicolons or "and"; a note in parentheses after a name is ignored, except `(formerly X)`,
 `(from X)` and `(becomes Y)`, which declare a rename that every RFC's list may use. A name resolves through the
-workspace's repos.tsv files (`workspace` is the workspace root). A repository recorded the outcome when a Markdown
-or TOML file under its `docs/requirements/`, `docs/adr/` or `docs/specs/` cites the RFC by number (`RFC 0004`) or by its GitHub URL;
-a repository without docs/ (the workspace root, rfcs) records it in its README.md or CONTRIBUTING.md, outside a generated index.
+workspace's repos.tsv files (`workspace` is the workspace root), then through its former-repos.tsv: a repository
+merged into a root, resolved to the folder that holds its content now. A repository or folder recorded the outcome
+when a Markdown or TOML file under one of its `docs/requirements/`, `docs/adr/` or `docs/specs/` (its own or a
+component's, never a nested repository's or a hidden folder's) cites the RFC by number (`RFC 0004`) or by its GitHub
+URL; one without its own docs/ (the workspace root, rfcs, a root of components) may also record it in its README.md
+or CONTRIBUTING.md, outside a generated index.
 Spec: docs/specs/docs-gates.md.
 """
 import dataclasses
 import datetime as dt
 import json
+import os
 import pathlib
 import re
 
@@ -23,6 +27,8 @@ NUMBER = re.compile(r"(?:^|/)(\d{4})-[^/]*\.md$")
 FAILING_STATUSES = ("accepted", "implemented")
 RECORD_DIRS = ("requirements", "adr", "specs")
 ROOT_RECORDS = ("README.md", "CONTRIBUTING.md")  # where a repository without docs/ records
+FORMER = "former-repos.tsv"  # at the workspace root: name<TAB>path of each repository merged into a root
+SKIP_DIRS = {"node_modules", "target", "__pycache__"}
 GENERATED_INDEX = re.compile(r"<!-- index:start -->.*?<!-- index:end -->", re.S)  # lists every RFC; not a record
 
 
@@ -107,6 +113,52 @@ def _repos(ws):
     return {"workspace": ".", **{r.name: r.path for r in workspace.rows(ws)}}
 
 
+def _former(ws):
+    """{former repository name: workspace-relative folder} from the workspace's former-repos.tsv; a path that is
+    absolute or leaves the workspace is dropped."""
+    f = pathlib.Path(ws) / FORMER
+    out = {}
+    for line in (f.read_text(errors="replace").splitlines() if f.is_file() else []):
+        cols = [c.strip() for c in line.split("\t")]
+        if line.startswith("#") or len(cols) < 2 or cols[:2] == ["name", "path"]:
+            continue
+        path = pathlib.PurePosixPath(cols[1])
+        if cols[0] and not path.is_absolute() and ".." not in path.parts:
+            out[cols[0]] = path.as_posix()
+    return out
+
+
+def _resolve(ws, name, repos, former, renames):
+    """(resolved_as, path, state) for an affected name; state is None when the folder exists."""
+    seen = set()
+    while name not in repos and name not in former and name in renames and name not in seen:
+        seen.add(name)
+        name = renames[name]  # an RFC's (becomes Y) or (formerly X), followed to today's name
+    if name in repos:
+        return name, repos[name], None if (ws / repos[name]).is_dir() else "absent"
+    if name not in former:
+        return "", "", "unresolved"
+    path = former[name]
+    owners = [(n, p) for n, p in repos.items() if p != "." and (path == p or path.startswith(p.rstrip("/") + "/"))]
+    root, root_path = max(owners, key=lambda o: len(o[1])) if owners else ("workspace", ".")
+    target = "/".join(x for x in (root, path[len(root_path):].strip("/")) if x) if owners else path
+    if (ws / path).is_dir():
+        return target, path, None
+    return target, path, "unresolved" if (ws / root_path).is_dir() else "absent"
+
+
+def _docs_dirs(scope):
+    """Every docs/ folder in scope, its own and its components', outside nested repositories and hidden folders."""
+    found = []
+    for dirpath, dirnames, _ in os.walk(scope):
+        here = pathlib.Path(dirpath)
+        if "docs" in dirnames:
+            found.append(here / "docs")
+        dirnames[:] = sorted(d for d in dirnames if d != "docs" and not d.startswith(".") and d not in SKIP_DIRS
+                             and not (here / d / ".git").exists())
+    return found
+
+
 def _rfc_dir(ws, repos):
     d = ws / repos.get("rfcs", "public/rfcs") / "text"
     return d if d.is_dir() else None
@@ -120,15 +172,16 @@ def _cites(number):
 
 
 def _citations(repo_dir, rx):
+    found = []
     if not (repo_dir / "docs").is_dir():
         texts = {n: GENERATED_INDEX.sub("", (repo_dir / n).read_text(errors="replace"))
                  for n in ROOT_RECORDS if (repo_dir / n).is_file()}
-        return [n for n, t in texts.items() if rx.search(t)]
-    found = []
-    for kind in RECORD_DIRS:
-        for f in sorted((repo_dir / "docs" / kind).rglob("*")):
-            if f.suffix in (".md", ".toml") and f.is_file() and rx.search(f.read_text(errors="replace")):
-                found.append(f.relative_to(repo_dir).as_posix())
+        found = [n for n, t in texts.items() if rx.search(t)]
+    for docs in _docs_dirs(repo_dir):
+        for kind in RECORD_DIRS:
+            for f in sorted((docs / kind).rglob("*")):
+                if f.suffix in (".md", ".toml") and f.is_file() and rx.search(f.read_text(errors="replace")):
+                    found.append(f.relative_to(repo_dir).as_posix())
     return found
 
 
@@ -154,20 +207,17 @@ def status(ws):
             texts[m.group(1)] = (f, f.read_text(errors="replace"))
     parsed = {n: parse_affected(t) for n, (_, t) in texts.items()}
     renames = {e.renamed[0]: e.renamed[1] for es in parsed.values() for e in es or [] if e.renamed}
+    former = _former(ws)
     rfcs, failing, ready = [], [], []
     for number, (f, text) in texts.items():
         title = next((ln[2:].strip() for ln in text.splitlines() if ln.startswith("# ")), f.stem)
         word = _status_word(text)
         rx, rows = _cites(number), []
         for e in parsed[number] or []:
-            target = e.name if e.name in repos else renames.get(e.name)
-            row = {"repository": e.name, "resolved_as": target or "", "path": repos.get(target, ""), "citations": []}
-            if target not in repos:
-                row["state"] = "unresolved"
-            elif not (ws / row["path"]).is_dir():
-                row["state"] = "absent"
-            else:
-                row["citations"] = _citations(ws / row["path"], rx)
+            target, path, state = _resolve(ws, e.name, repos, former, renames)
+            row = {"repository": e.name, "resolved_as": target, "path": path, "citations": [], "state": state}
+            if state is None:
+                row["citations"] = _citations(ws / path, rx)
                 row["state"] = "recorded" if row["citations"] else "missing"
             rows.append(row)
         declared = parsed[number] is not None

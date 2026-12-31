@@ -215,3 +215,82 @@ def test_write_produces_a_generated_matrix(ws, tmp_path):
     data = tomllib.loads(text)
     assert data["rfc"][0]["number"] == "0001"
     assert [r["state"] for r in data["rfc"][0]["row"]] == ["missing", "absent"]
+
+
+# ---- former repositories and component folders --------------------------------------------------------
+
+
+def former(ws, rows):
+    (ws / "former-repos.tsv").write_text(
+        "# Repositories merged into today's roots.\nname\tpath\n" + "".join(f"{n}\t{p}\n" for n, p in rows))
+
+
+def test_a_former_repository_resolves_to_its_folder_in_a_root(ws):
+    former(ws, [("old-board", "public/alpha/board")])
+    write_rfc(ws, "0001", rfc("0001", "old-board"))
+    cite(ws, "alpha", "board/docs/adr/0001-x.md", "Follows RFC 0001.\n")
+    row = rfcstatus.status(ws)["rfcs"][0]["rows"][0]
+    assert (row["repository"], row["resolved_as"], row["path"]) == ("old-board", "alpha/board", "public/alpha/board")
+    assert (row["state"], row["citations"]) == ("recorded", ["docs/adr/0001-x.md"])
+
+
+def test_a_former_repository_records_only_in_its_own_folder(ws):
+    former(ws, [("old-board", "public/alpha/board"), ("old-case", "public/alpha/case")])
+    write_rfc(ws, "0001", rfc("0001", "old-board, old-case"))
+    cite(ws, "alpha", "board/docs/specs/x.md", "RFC 0001\n")
+    (ws / "public" / "alpha" / "case").mkdir()
+    rows = {r["repository"]: r["state"] for r in rfcstatus.status(ws)["rfcs"][0]["rows"]}
+    assert rows == {"old-board": "recorded", "old-case": "missing"}
+
+
+def test_a_former_repository_in_a_root_not_cloned_is_absent_and_a_stale_folder_unresolved(ws):
+    former(ws, [("old-g", "public/gamma/g"), ("old-gone", "public/alpha/gone"), ("old-out", "../outside")])
+    write_rfc(ws, "0001", rfc("0001", "old-g, old-gone, old-out"))
+    rows = {r["repository"]: r["state"] for r in rfcstatus.status(ws)["rfcs"][0]["rows"]}
+    assert rows == {"old-g": "absent", "old-gone": "unresolved", "old-out": "unresolved"}
+
+
+def test_a_name_in_repos_tsv_wins_over_the_former_table(ws):
+    former(ws, [("alpha", "public/beta/x")])
+    write_rfc(ws, "0001", rfc("0001", "alpha"))
+    row = rfcstatus.status(ws)["rfcs"][0]["rows"][0]
+    assert (row["resolved_as"], row["path"]) == ("alpha", "public/alpha")
+
+
+def test_a_root_records_in_any_component_docs(ws):
+    write_rfc(ws, "0001", rfc("0001", "alpha"))
+    cite(ws, "alpha", "board/docs/requirements/requirements.toml", 'source = "RFC 0001"\n')
+    cite(ws, "alpha", "faceplates/touch/docs/adr/0001-y.md", "RFC 0001\n")
+    row = rfcstatus.status(ws)["rfcs"][0]["rows"][0]
+    assert row["citations"] == ["board/docs/requirements/requirements.toml", "faceplates/touch/docs/adr/0001-y.md"]
+
+
+def test_a_root_without_its_own_docs_still_records_in_its_readme(ws):
+    write_rfc(ws, "0001", rfc("0001", "alpha"))
+    cite(ws, "alpha", "README.md", "Follows RFC 0001.\n")
+    cite(ws, "alpha", "board/docs/specs/x.md", "Nothing here.\n")
+    assert rfcstatus.status(ws)["rfcs"][0]["rows"][0]["citations"] == ["README.md"]
+
+
+def test_nested_repositories_and_hidden_folders_are_not_part_of_a_scope(ws):
+    write_rfc(ws, "0001", rfc("0001", "workspace"))
+    cite(ws, "alpha", "docs/adr/0001-x.md", "RFC 0001\n")  # alpha is its own repository inside the workspace
+    cite(ws, "..", ".state/worktrees/x/docs/adr/0001-x.md", "RFC 0001\n")
+    row = rfcstatus.status(ws)["rfcs"][0]["rows"][0]
+    assert (row["state"], row["citations"]) == ("missing", [])
+
+
+def test_a_rename_declared_in_an_rfc_chains_into_the_former_table(ws):
+    former(ws, [("new-ui", "public/alpha/ui")])
+    write_rfc(ws, "0001", rfc("0001", "old-ui"))
+    write_rfc(ws, "0002", rfc("0002", "old-ui (becomes new-ui)"))
+    cite(ws, "alpha", "ui/docs/specs/x.md", "RFC 0001\n")
+    row = rfcstatus.status(ws)["rfcs"][0]["rows"][0]
+    assert (row["resolved_as"], row["state"]) == ("alpha/ui", "recorded")
+
+
+def test_a_former_repository_merged_whole_into_a_root_resolves_to_the_root(ws):
+    former(ws, [("old-tools", "public/alpha")])
+    write_rfc(ws, "0001", rfc("0001", "old-tools"))
+    row = rfcstatus.status(ws)["rfcs"][0]["rows"][0]
+    assert (row["resolved_as"], row["path"], row["state"]) == ("alpha", "public/alpha", "missing")
