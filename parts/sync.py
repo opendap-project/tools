@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Fetch the external part files listed in libs parts/manifest.toml into the hash-verified cache
-(~/.cache/opendap/parts/<manufacturer>/<mpn>/, core/odw/fetch.py) and verify their sha256.
+(~/.cache/opendap/parts/<manufacturer key>/<mpn>/, core/odw/fetch.py) and verify their sha256. The maker folder
+is the manufacturer key of the entry's id (the derived key for an entry without one); a folder named after the
+display name, from a cache filled before HL-60, is renamed or merged into it on first use.
 
   odw parts sync [MANIFEST] [--json] [--check] [--mpn MPN]...
 
@@ -44,6 +46,13 @@ def content_problem(kind):
     return check
 
 
+def maker_key(f):
+    """The entry's manufacturer key: its id's first segment, the libs key the record already resolved (tools
+    parts/docs/specs/part-record.md), else the key derived from the display name."""
+    head = str(f.get("id", "")).split("/")[0]
+    return head if fetch.KEY.fullmatch(head) else fetch.maker_key(f["manufacturer"])
+
+
 def sync_file(f, check):
     """One manifest entry: its result row (mpn, kind, status, and path with sha256 or error)."""
     row = {"mpn": f["mpn"], "kind": f["kind"]}
@@ -51,7 +60,7 @@ def sync_file(f, check):
         return dict(row, status="no-public-file")
     name = os.path.basename(f["url"].split("?")[0]) or f"{f['kind']}.bin"
     try:
-        dest = fetch.part_path(f["manufacturer"], f["mpn"], name)
+        dest = fetch.part_path(maker_key(f), f["mpn"], name, legacy=f["manufacturer"])
     except ValueError as e:
         return dict(row, status="error", error=str(e))
     r = fetch.fetch(f["url"], dest, sha256=f.get("sha256"), check=check, validate=content_problem(f["kind"]),

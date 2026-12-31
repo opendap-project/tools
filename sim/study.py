@@ -134,7 +134,9 @@ def sha256(path):
 
 
 def parts_cache(m):
-    return str(fetch.part_path(m["manufacturer"], m["mpn"], m["file"]))
+    """The model's file in the parts cache: the maker folder is the manufacturer key derived from its display name
+    (HL-60), and a display-name folder from an older cache is adopted on first use."""
+    return str(fetch.part_path(fetch.maker_key(m["manufacturer"]), m["mpn"], m["file"], legacy=m["manufacturer"]))
 
 
 def git_ignored(study_dir, rel):

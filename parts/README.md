@@ -10,7 +10,7 @@ Part data for OpenDAP: the sourcing evaluation matrix, the part record (libs par
 - `hooks/part-record.sh` — the shared hook `part-record`: `odw parts manifest check` in the tools uv project, from the consumer's root
 - `sourcing/` — the engine of `odw parts`: the channel adapters (`channels/`, one module per channel over a shared cached fetcher), the matrix and its scoring, the command line (`partscli.py`)
 - `selection/rkddr.py` — the Rockchip DDR SDRAM Support List reader behind `odw parts rk-ddr-list`
-- `sync.py` — `odw parts sync`: fetches the files listed in libs parts/manifest.toml into `~/.cache/opendap/parts/` through core's hash-verified fetch cache (`core/odw/fetch.py`), installing only what matches its sha256 (`--mpn` for one part; `--check` verifies the cache and downloads nothing); `odw sim fetch` uses it for models
+- `sync.py` — `odw parts sync`: fetches the files listed in libs parts/manifest.toml into `~/.cache/opendap/parts/<manufacturer key>/<mpn>/` (the key is the entry id's first segment; a folder named after the display name, from an older cache, is renamed or merged into it on first use) through core's hash-verified fetch cache (`core/odw/fetch.py`), installing only what matches its sha256 (`--mpn` for one part; `--check` verifies the cache and downloads nothing); `odw sim fetch` uses it for models
 - `tools.toml` — the tools this folder declares to the maintainers' umbrella command
 - `sourcing/tests/` — the engine on synthetic fixtures, offline; `record/tests/` — the part record's ids and check, with negative controls; `tests/` — the command-line contract of `odw parts` and `odw parts sync`; all run by pre-commit
 - `docs/specs/sourcing-matrix.md` — the method and the file format

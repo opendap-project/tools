@@ -4,7 +4,7 @@
 - **Schema:** [`opendap.part/v1`](../../../schemas/part.schema.json)
 - **Tool:** `odw parts manifest check`, `odw parts manifest ids` and `odw parts manifest rekey` ([`record/`](../../record/)); shared pre-commit hook `part-record`
 
-The part record lists every external file of the parts OpenDAP designs with: datasheets and manufacturer models. It is the libs repository's `parts/manifest.toml`. `odw parts sync` ([`sync.py`](../../sync.py)) reads it to fetch each file into the local cache and verify its sha256. Each entry has an id, so other records can cite a file without repeating its URL, revision and hash.
+The part record lists every external file of the parts OpenDAP designs with: datasheets and manufacturer models. It is the libs repository's `parts/manifest.toml`. `odw parts sync` ([`sync.py`](../../sync.py)) reads it to fetch each file into the local cache, `~/.cache/opendap/parts/<manufacturer key>/<mpn>/` with the manufacturer key of the entry's id, and verify its sha256. Each entry has an id, so other records can cite a file without repeating its URL, revision and hash.
 
 ## Format
 

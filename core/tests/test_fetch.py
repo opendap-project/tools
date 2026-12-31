@@ -90,8 +90,8 @@ def test_a_link_at_dest_is_refused(tmp_path, src):
 def test_cache_paths(monkeypatch, tmp_path):
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
     assert fetch.cache_root("parts") == tmp_path / "opendap" / "parts"
-    assert fetch.part_path("Texas Instruments", "TPS62136/A", "a b.zip") == (
-        tmp_path / "opendap" / "parts" / "Texas-Instruments" / "TPS62136-A" / "a b.zip")
+    assert fetch.part_path("texas-instruments", "TPS62136/A", "a b.zip") == (
+        tmp_path / "opendap" / "parts" / "texas-instruments" / "TPS62136-A" / "a b.zip")
     monkeypatch.delenv("XDG_CACHE_HOME")
     assert fetch.cache_root("qemu.noindex") == pathlib.Path.home() / ".cache" / "opendap" / "qemu.noindex"
 
@@ -125,10 +125,61 @@ def test_cli_usage(tmp_path):
 
 
 @pytest.mark.parametrize("manufacturer,mpn,filename", [
-    ("Acme", "..", "x.pdf"), ("..", "X1", "x.pdf"), ("Acme", "", "x.pdf"), ("Acme", "X1", "../x.pdf"),
-    ("Acme", "X1", ".."), ("Acme", "X1", ""), ("Acme", "X1", "a/b.pdf"), ("Acme", "...", "x.pdf"),
+    ("acme", "..", "x.pdf"), ("..", "X1", "x.pdf"), ("acme", "", "x.pdf"), ("acme", "X1", "../x.pdf"),
+    ("acme", "X1", ".."), ("acme", "X1", ""), ("acme", "X1", "a/b.pdf"), ("acme", "...", "x.pdf"),
+    ("Acme", "X1", "x.pdf"), ("acme inc", "X1", "x.pdf"), ("acme-", "X1", "x.pdf"),
 ])
 def test_part_path_stays_inside_the_cache(monkeypatch, tmp_path, manufacturer, mpn, filename):
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
     with pytest.raises(ValueError):
         fetch.part_path(manufacturer, mpn, filename)
+
+
+def test_maker_key_is_the_derived_library_key():
+    assert fetch.maker_key("Texas Instruments") == "texas-instruments"
+    assert fetch.maker_key("Würth Elektronik eiSos") == "wurth-elektronik-eisos"
+    assert fetch.maker_key("Diodes Inc.") == "diodes-inc"
+
+
+def test_part_path_adopts_the_display_name_folder(monkeypatch, tmp_path):
+    """A cache filled before HL-60 named the maker folder after the display name: the first use renames it."""
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    old = tmp_path / "opendap" / "parts" / "Texas-Instruments" / "TPS62136"
+    old.mkdir(parents=True)
+    (old / "ds.pdf").write_bytes(b"%PDF-1")
+    path = fetch.part_path("texas-instruments", "TPS62136", "ds.pdf", legacy="Texas Instruments")
+    assert path.read_bytes() == b"%PDF-1"
+    assert sorted(p.name for p in (tmp_path / "opendap" / "parts").iterdir()) == ["texas-instruments"]
+
+
+def test_part_path_merges_a_display_name_folder_into_the_key_folder(monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    root = tmp_path / "opendap" / "parts"
+    (root / "ECS" / "A1").mkdir(parents=True)
+    (root / "ECS" / "A1" / "a.pdf").write_bytes(b"old-a")
+    (root / "ECS" / "B2").mkdir()
+    (root / "ECS" / "B2" / "b.pdf").write_bytes(b"old-b")
+    (root / "ecs-inc" / "A1").mkdir(parents=True)
+    (root / "ecs-inc" / "A1" / "a.pdf").write_bytes(b"new-a")
+    if {p.name for p in root.iterdir()} != {"ECS", "ecs-inc"}:
+        pytest.skip("case-insensitive file system folds the two folders")
+    fetch.part_path("ecs-inc", "A1", "a.pdf", legacy="ECS")
+    assert (root / "ecs-inc" / "A1" / "a.pdf").read_bytes() == b"new-a"   # the key folder's file wins
+    assert (root / "ecs-inc" / "B2" / "b.pdf").read_bytes() == b"old-b"   # the rest moves over
+    assert not (root / "ECS" / "B2").exists()
+
+
+def test_part_path_case_only_rename(monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    root = tmp_path / "opendap" / "parts"
+    (root / "Murata" / "X").mkdir(parents=True)
+    (root / "Murata" / "X" / "f.pdf").write_bytes(b"m")
+    assert fetch.part_path("murata", "X", "f.pdf", legacy="Murata").read_bytes() == b"m"
+    assert [p.name for p in root.iterdir()] == ["murata"]
+
+
+def test_part_path_without_a_legacy_folder_touches_nothing(monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    path = fetch.part_path("murata", "X", "f.pdf", legacy="Murata")
+    assert path == tmp_path / "opendap" / "parts" / "murata" / "X" / "f.pdf"
+    assert not (tmp_path / "opendap").exists()

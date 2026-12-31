@@ -52,13 +52,17 @@ import libenv  # noqa: E402  the library under test (ODAP_LIBRARY_DATA, ODAP_LIB
 
 ROOT = libenv.OUT
 DATA = os.path.join(libenv.DATA, "bga")
-CACHE = os.path.expanduser("~/.cache/opendap/parts")
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "core"))
+from odw import fetch  # noqa: E402  the one parts cache (core/odw/fetch.py); last on the path: never shadows
 
 
-def cache_path(part, rel):
-    """A file of the local parts cache, <cache>/<manufacturer>/<rel>: the folder follows the maker's display name,
-    as parts-sync.py names it, not the library key."""
-    return os.path.join(CACHE, re.sub(r"[^A-Za-z0-9._-]+", "-", part["part"]["manufacturer"]), rel)
+def cache_path(path, part, rel):
+    """A file of the local parts cache, <cache>/<manufacturer key>/<rel>: the maker folder is the part's library
+    key, the folder its data file sits in, as odw parts sync names it (HL-60). A folder named after the display name,
+    from an older cache, is adopted on first use."""
+    mpn, _, name = rel.partition("/")
+    return str(fetch.part_path(os.path.basename(os.path.dirname(path)), mpn, name,
+                               legacy=part["part"]["manufacturer"]))
 
 
 import kicadcli  # noqa: E402  core/kicad: $KICAD_CLI, KiCad.app, PATH
@@ -256,7 +260,7 @@ class BgaParts(unittest.TestCase):
         self.check_balls(part, csvpins, mapballs, pads, sym)
         self.check_symbol(part, csvpins, sym)
         self.check_land(part, pads, fptext)
-        self.check_readings(part, d, csvpins)
+        self.check_readings(path, part, d, csvpins)
 
     def check_balls(self, part, csvpins, mapballs, pads, sym):
         # 1. the ball set, four ways, and the stated count
@@ -325,10 +329,10 @@ class BgaParts(unittest.TestCase):
         self.assertTrue(os.path.exists(os.path.join(
             ROOT, "3dmodels", lib + ".3dshapes", part["footprint"]["name"] + ".step")), "STEP missing")
 
-    def check_readings(self, part, d, csvpins):
+    def check_readings(self, path, part, d, csvpins):
         # 5. optional third reading: the datasheet PDF
         chk = part["check"]
-        pdf = cache_path(part, chk["pdf"]) if chk.get("pdf") else None
+        pdf = cache_path(path, part, chk["pdf"]) if chk.get("pdf") else None
         if pdf and os.path.exists(pdf):
             try:
                 import pdfplumber  # noqa: F401

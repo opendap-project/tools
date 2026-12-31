@@ -96,7 +96,7 @@ class PartsSync(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr)
             item = json.loads(r.stdout)["items"][0]
             self.assertEqual(item["status"], "downloaded")
-            self.assertEqual(item["path"], os.path.join(tmp, "cache", "opendap", "parts", "Acme-Inc.", "X1-B", "x1.pdf"))
+            self.assertEqual(item["path"], os.path.join(tmp, "cache", "opendap", "parts", "acme-inc", "X1-B", "x1.pdf"))
             self.assertEqual(json.loads(run(TOOL, "sync", manifest, "--json", env=env).stdout)["items"][0]["status"],
                              "cached")
 
@@ -124,6 +124,25 @@ class PartsSync(unittest.TestCase):
             record = run(*self.SCRIPT, manifest, "--check", "--json", env=env)
             self.assertEqual((record.returncode, record.stdout), (legacy.returncode, legacy.stdout))
             self.assertEqual(json.loads(record.stdout)["items"][0]["status"], "missing")
+
+    def test_sync_files_under_the_record_maker_key_and_adopts_the_old_folder(self):
+        """HL-60: the maker folder is the id's maker key, not the display name; an old display-name folder is
+        renamed on first use, so its verified file is reused, not fetched again."""
+        body = b"%PDF-1.7 x1\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest, env = self.manifest(tmp, body, hashlib.sha256(body).hexdigest())
+            text = pathlib.Path(manifest).read_text()
+            pathlib.Path(manifest).write_text(text.replace("[[file]]\n", '[[file]]\nid = "acme/x1-b/datasheet"\n'))
+            old = os.path.join(tmp, "cache", "opendap", "parts", "Acme-Inc.", "X1-B")
+            os.makedirs(old)
+            with open(os.path.join(old, "x1.pdf"), "wb") as f:
+                f.write(body)
+            r = run(*self.SCRIPT, manifest, "--check", "--json", env=env)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            item = json.loads(r.stdout)["items"][0]
+            self.assertEqual(item["status"], "cached")
+            self.assertEqual(item["path"], os.path.join(tmp, "cache", "opendap", "parts", "acme", "X1-B", "x1.pdf"))
+            self.assertEqual(os.listdir(os.path.join(tmp, "cache", "opendap", "parts")), ["acme"])
 
     def test_sync_refuses_a_name_that_leaves_the_cache(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -18,6 +18,7 @@ import os
 import pathlib
 import re
 import sys
+import unicodedata
 import urllib.request
 
 if __package__ in (None, ""):  # run as a script: core/ on the path, so odw is importable
@@ -45,14 +46,55 @@ def slug(text):
     return component(re.sub(r"[^A-Za-z0-9._-]+", "-", text))
 
 
-def part_path(manufacturer, mpn, filename):
-    """Where a part's external file is cached: parts/<manufacturer>/<mpn>/<file>; ValueError when a name would
-    leave that folder."""
+KEY = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
+
+
+def maker_key(name):
+    """The manufacturer's key derived from its display name: lower-case kebab case, ASCII only (the libs part record's
+    rule for a manufacturer with no library; tools parts/docs/specs/part-record.md)."""
+    ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", ascii_name.lower()).strip("-")
+
+
+def part_path(key, mpn, filename, legacy=None):
+    """Where a part's external file is cached: parts/<manufacturer key>/<mpn>/<file>; ValueError when the key is not
+    one or a name would leave that folder.
+
+    `legacy` is the manufacturer's display name: a cache filled before the folders followed the key (HL-60) named the
+    folder after it, and the first use adopts that folder (see adopt_legacy)."""
     root = cache_root("parts")
-    path = root / slug(manufacturer) / slug(mpn) / component(filename)
+    if not isinstance(key, str) or not KEY.fullmatch(key):
+        raise ValueError(f"not a manufacturer key: {key!r}")
+    path = root / key / slug(mpn) / component(filename)
     if root.resolve() not in path.resolve().parents:
         raise ValueError(f"{path} resolves outside {root}")
+    if legacy:
+        adopt_legacy(root, key, slug(legacy))
     return path
+
+
+def adopt_legacy(root, key, old):
+    """Move the display-name folder `old` to the key folder: a rename when the key folder does not exist (a case-only
+    rename included), else a merge in which the key folder's own files win and the old folder's others move over.
+    Names are compared as listed, so a case-insensitive file system that folds the two is handled."""
+    if old == key or not root.is_dir():
+        return
+    names = set(os.listdir(root))
+    if old not in names:
+        return
+    if key not in names:
+        os.rename(root / old, root / key)
+        return
+    for dirpath, dirnames, filenames in os.walk(root / old, topdown=False):
+        rel = pathlib.Path(dirpath).relative_to(root / old)
+        for name in filenames:
+            src, dst = pathlib.Path(dirpath) / name, root / key / rel / name
+            if dst.exists() or src.is_symlink():
+                src.unlink()
+            else:
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                os.replace(src, dst)
+        pathlib.Path(dirpath).rmdir()
 
 
 def sha256_of(data):
