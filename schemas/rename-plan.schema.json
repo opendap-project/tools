@@ -107,6 +107,7 @@
       }
     },
     "base": {"type": "string", "pattern": "^[0-9a-f]{40}$", "description": "apply: HEAD before the cut; git reset --keep <base> undoes it"},
-    "commits": {"type": "array", "items": {"type": "string", "pattern": "^[0-9a-f]{40}$"}}
+    "commits": {"type": "array", "items": {"type": "string", "pattern": "^[0-9a-f]{40}$"}},
+    "staged": {"type": "boolean", "description": "apply --no-commit: the moves and references are staged, not committed"}
   }
 }

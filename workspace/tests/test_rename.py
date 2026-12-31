@@ -234,6 +234,41 @@ def test_apply_moves_with_history_and_rewrites(ws, merged, capsys):
     assert not git(merged, "status", "--porcelain")
 
 
+def test_apply_one_commit_lands_moves_and_references_together(ws, merged, capsys):
+    head = git(merged, "rev-parse", "HEAD")
+    code, out, err = run(capsys, "apply", "libs", *args(ws, "--root-dir", str(merged)), "--one-commit", "--json")
+    assert code == 0, err
+    doc = json.loads(out)
+    assert not schemas.errors(doc, "rename-plan") and len(doc["commits"]) == 1
+    assert git(merged, "rev-parse", "HEAD~1") == head
+    assert "ODAP_LIBS_DIR" in (merged / "kicad/README.md").read_text()
+    log = git(merged, "log", "--follow", "--format=%s", "--", "kicad/symbols/ecs.kicad_sym").splitlines()
+    assert "init" in log and not git(merged, "status", "--porcelain")
+
+
+def test_apply_no_commit_stages_everything_for_one_gated_commit(ws, merged, capsys):
+    head = git(merged, "rev-parse", "HEAD")
+    code, out, err = run(capsys, "apply", "libs", *args(ws, "--root-dir", str(merged)), "--no-commit", "--json")
+    assert code == 0, err
+    doc = json.loads(out)
+    assert not schemas.errors(doc, "rename-plan") and doc["commits"] == [] and doc["staged"] is True
+    assert git(merged, "rev-parse", "HEAD") == head
+    staged = set(git(merged, "diff", "--cached", "--name-only").split())
+    assert "kicad/symbols/ecs.kicad_sym" in staged and "kicad/README.md" in staged
+    # The hand edit a content move needs (a path in a plugin the map does not know), then one commit.
+    (merged / "kicad/check.py").write_text((merged / "kicad/check.py").read_text() + "# moved by hand\n")
+    git(merged, "add", "kicad/check.py")
+    git(merged, "commit", "-q", "-m", "content move")
+    log = git(merged, "log", "--follow", "--format=%s", "--", "kicad/symbols/ecs.kicad_sym").splitlines()
+    assert log[0] == "content move" and "init" in log
+    code, out, _ = run(capsys, "plan", "libs", *args(ws, "--root-dir", str(merged)), "--json")
+    assert not json.loads(out)["moves"]
+
+
+def test_one_commit_and_no_commit_exclude_each_other(ws, merged, capsys):
+    assert run(capsys, "apply", "libs", *args(ws, "--root-dir", str(merged)), "--one-commit", "--no-commit")[0] == 2
+
+
 def test_check_lists_old_names_until_applied(ws, merged, capsys):
     code, out, _ = run(capsys, "check", "libs", *args(ws, "--root-dir", str(merged)), "--json")
     doc = json.loads(out)
@@ -293,12 +328,12 @@ def test_usage_errors_exit_2(ws, capsys, monkeypatch):
 
 
 def test_the_engine_never_pushes():
-    src = pathlib.Path(rename.__file__).read_text() + pathlib.Path(rename_map.__file__).read_text()
+    src = "".join(pathlib.Path(rename.__file__).with_name(f"{m}.py").read_text() for m in ("rename", "rename_apply", "rename_map"))
     assert '"push"' not in src and "'push'" not in src
 
 
 def test_python_files_stay_within_budget():
-    for mod in ("rename", "rename_map", "rename_rewrite"):
+    for mod in ("rename", "rename_apply", "rename_map", "rename_rewrite"):
         path = pathlib.Path(rename.__file__).with_name(f"{mod}.py")
         assert path.read_text().count("\n") <= 500, mod
 

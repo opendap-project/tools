@@ -38,7 +38,7 @@ A repository's landing folder is the single folder its repository row names (`(k
 | --- | --- | --- |
 | `merge ROOT --into DIR` | Builds the root repository from its sources with their history (below). `--dry-run` lists the sources, their heads and the steps instead | 0 merged; 1 refused or a check failed; 2 on usage |
 | `plan ROOT` | Lists every move, delete, identifier rewrite and link or URL rewrite the root needs. Changes nothing | 0; 2 on usage |
-| `apply ROOT` | Performs the plan in the root checkout and commits it locally. `--dry-run` prints the plan instead | 0 applied; 1 refused; 2 on usage |
+| `apply ROOT` | Performs the plan in the root checkout and commits it locally: two commits by default, one with `--one-commit`, none with `--no-commit`. `--dry-run` prints the plan instead | 0 applied; 1 refused; 2 on usage |
 | `check ROOT` | The naming lint: old paths and old references left, and generated files not rendered from their source, as `opendap.check-result/v1` | 0 nothing old left; 1 old names left; 2 on usage |
 | `config ROOT` | Renders the root's shared configuration (below) in one local commit. `--dry-run` lists what it does instead | 0 done or nothing to do; 1 refused; 2 on usage |
 
@@ -145,7 +145,9 @@ URL text (`Texas-Instruments%20BQ.pdf`), display slashes (`Microchip/Atmel`, `NX
 | `rename.dirty` | The checkout has uncommitted or untracked files, whoever they belong to |
 | `rename.conflict` | The plan has a conflict |
 
-Otherwise it moves every file with `git mv` in two steps through a temporary folder (so case-only renames work on case-insensitive file systems), deletes with `git rm`, removes the folders left empty, and commits the moves alone, so `git log --follow` and blame keep the history. It then writes the rewritten files and commits them separately. Both commits run the root's hooks, in the environment a plain `git commit` has: every git call of the tool drops the tool's own runtime (`audit.hook_env`: uv's virtual environment, first on `PATH` while the tool runs, and the folder variables the dispatcher exports), so a hook's `python3` is never the tool's. The result is the plan document with `mode: apply`, the `base` commit and the two `commits`; `git reset --keep <base>` undoes the cut. Pushing is left to the person running the cut.
+Otherwise it moves every file with `git mv` in two steps through a temporary folder (so case-only renames work on case-insensitive file systems), deletes with `git rm`, removes the folders left empty, and commits the moves alone, so `git log --follow` and blame keep the history. It then writes the rewritten files and commits them separately. Both commits run the root's hooks, in the environment a plain `git commit` has: every git call of the tool drops the tool's own runtime (`audit.hook_env`: uv's virtual environment, first on `PATH` while the tool runs, and the folder variables the dispatcher exports), so a hook's `python3` is never the tool's. The result is the plan document with `mode: apply`, the `base` commit and the two `commits`; `git reset --keep <base>` undoes the cut.
+
+**A content move inside a root** (a domain moved by the map alone, whose plugins, tests and configs need a hand edit before the hooks pass, HL-134) cannot land as two commits: the moves alone would fail the hooks. `--one-commit` makes one commit of the moves and the rewrites; `--no-commit` stages both and commits nothing (`staged: true`, no `commits`), so the hand edits join them in one gated `git commit`. Git still follows each moved file across that commit by content (`git log --follow`), as long as the edits leave most of it unchanged. Pushing is left to the person running the cut.
 
 ## Config
 
