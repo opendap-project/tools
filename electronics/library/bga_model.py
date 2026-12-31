@@ -10,19 +10,21 @@ the stand-off, ball diameter and stand-off, ball centres in the footprint frame 
 writes 3dmodels/<key>.3dshapes/<footprint>.step: the body as a box on the stand-off and each
 ball as a cylinder of the nominal diameter and the nominal stand-off height. The models are
 envelopes drawn from the datasheet dimensions (parts ADR 0001: OpenDAP's own, scripted,
-reproducible), not manufacturer models. The STEP header timestamp is fixed so a rebuild is stable.
+reproducible), not manufacturer models. stepnorm fixes the header stamp and the product names, so a rebuild is byte-stable.
 """
 
 import glob
 import json
 import os
-import re
+import sys
 
 import FreeCAD  # noqa: F401  (provided by freecadcmd)
 import Part
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # freecadcmd runs this file alone
+import stepnorm  # noqa: E402
+
 ROOT = os.environ["KIGEN_ROOT"]  # the library root, set by odw library models; no default
-STAMP = "2026-01-01T00:00:00"
 
 
 def build_one(path):
@@ -41,11 +43,7 @@ def build_one(path):
         raise ValueError("%s: outside the library root %s" % (out, ROOT))
     os.makedirs(os.path.dirname(out), exist_ok=True)
     shape.exportStep(out)
-    with open(out) as fh:
-        text = fh.read()
-    text = re.sub(r"FILE_NAME\('[^']*','[^']*'", "FILE_NAME('%s','%s'" % (m["name"] + ".step", STAMP), text, count=1)
-    with open(out, "w") as fh:
-        fh.write(text)
+    stepnorm.normalise_file(out, m["name"])
     return out
 
 

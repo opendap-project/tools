@@ -9,19 +9,21 @@ Reads generator/models/<key>/<footprint>.json (written by kigen.py: boxes in mm,
 footprint frame with +y down, z from the board surface) and writes
 3dmodels/<key>.3dshapes/<footprint>.step. The models are envelopes drawn from the datasheet
 body dimensions (parts ADR 0001: OpenDAP's own, scripted, reproducible), not manufacturer
-models. The STEP header timestamp is fixed so a rebuild is byte-stable.
+models. stepnorm fixes the header stamp and the product names, so a rebuild is byte-stable.
 """
 
 import glob
 import json
 import os
-import re
+import sys
 
 import FreeCAD  # noqa: F401  (provided by freecadcmd)
 import Part
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # freecadcmd runs this file alone
+import stepnorm  # noqa: E402
+
 ROOT = os.environ["KIGEN_ROOT"]  # the library root, set by odw library models; no default
-STAMP = "2026-01-01T00:00:00"
 
 
 def build_one(path):
@@ -43,14 +45,7 @@ def build_one(path):
         raise ValueError("%s: outside the library root %s" % (out, ROOT))
     os.makedirs(os.path.dirname(out), exist_ok=True)
     shape.exportStep(out)
-    with open(out) as fh:
-        text = fh.read()
-    text = re.sub(r"FILE_NAME\('[^']*','[^']*'", "FILE_NAME('%s','%s'" % (m["name"] + ".step", STAMP), text, count=1)
-    # the translator names the product with a per-session counter: name it after the footprint
-    text = re.sub(r"PRODUCT\('Open CASCADE STEP translator[^']*',\s*'Open CASCADE STEP translator[^']*'",
-                  "PRODUCT('%s','%s'" % (m["name"], m["name"]), text)
-    with open(out, "w") as fh:
-        fh.write(text)
+    stepnorm.normalise_file(out, m["name"])
     return out
 
 
