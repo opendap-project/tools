@@ -8,7 +8,9 @@
     route.py merge OUT.json ROUTE.json...
     route.py report ROUTE.json PROFILE.toml [--json]
 
-run exports the board's DSN with KiCad, rewrites it for the stage (dsn.py), runs Freerouting under nice with
+run exports the board's DSN with KiCad (the board's .kicad_pro must sit beside it), rewrites it for the stage
+(dsn.py) with the board's own rules as floors (boardrules.py: the project's minimums and class clearances, the
+.kicad_dru's track constraints, a keep-out band at the copper-to-edge clearance), runs Freerouting under nice with
 one thread and a heap cap, starting once the load is below LOW and suspended while it is above HIGH (8:6 by
 default), reads the session back (ses.py) and writes the stage's route data with the digest of
 the placement it was routed against. apply writes route data into a board (kicadboard.py, KiCad's Python);
@@ -31,6 +33,7 @@ import tomllib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import boardrules  # noqa: E402
 import dsn  # noqa: E402
 import install as inst  # noqa: E402
 import lengths  # noqa: E402
@@ -91,12 +94,25 @@ def export_tree(board, work):
         return specctra.parse(fh.read())
 
 
+def board_rules(board):
+    """The board's .kicad_pro and .kicad_dru rules (boardrules.py), reported on stderr."""
+    try:
+        r = boardrules.load(board)
+    except boardrules.BoardRulesError as e:
+        fail("input.invalid", str(e))
+    print("board rules: track >= %g mm, clearance >= %g mm, copper to edge %g mm; %d .kicad_dru rules%s" % (
+        r["min_track_width_mm"], r["min_clearance_mm"], r["edge_clearance_mm"], len(r["rules"]),
+        (", not read: " + ", ".join(r["skipped"])) if r["skipped"] else ""), file=sys.stderr)
+    return r
+
+
 def make_dsn(board, p, stage, wiring, out):
+    rules = board_rules(board)
     tree = export_tree(board, os.path.dirname(os.path.abspath(out)))
     os.remove(os.path.join(os.path.dirname(os.path.abspath(out)), "board.kicad.dsn"))
     classes = dsn.net_classes(tree, p)
     try:
-        dsn.rewrite(tree, p, stage, wiring)
+        dsn.rewrite(tree, p, stage, wiring, rules)
     except prof.ProfileError as e:
         fail("profile.invalid", str(e))
     with open(out, "w") as fh:
@@ -199,7 +215,10 @@ def route_once(tree, p, stage, wiring, work, tag, opts, extra_keepouts=None, onl
         stage = "_group"
     if extra_keepouts:
         q.setdefault("keepout", []).extend(extra_keepouts)
-    dsn.rewrite(t, q, stage, wiring)
+    try:
+        dsn.rewrite(t, q, stage, wiring, opts.get("rules"))
+    except prof.ProfileError as e:
+        fail("profile.invalid", str(e))
     d, s, log = (os.path.join(work, tag + ext) for ext in (".dsn", ".ses", ".log"))
     with open(d, "w") as fh:
         fh.write(specctra.dump(t) + "\n")
@@ -249,6 +268,7 @@ def cmd_run(a):
         fail("input.invalid", "run BOARD PROFILE.toml --out ROUTE.json")
     board, ppath = a
     p = load_profile(ppath)
+    opts["rules"] = board_rules(board)
     work = keep or tempfile.mkdtemp(prefix="odw-route-")
     os.makedirs(work, exist_ok=True)
     tree = export_tree(board, work)

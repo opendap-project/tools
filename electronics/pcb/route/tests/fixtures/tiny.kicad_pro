@@ -1,0 +1,20 @@
+{
+  "board": {
+    "design_settings": {
+      "rules": {
+        "min_clearance": 0.08,
+        "min_copper_edge_clearance": 0.2,
+        "min_track_width": 0.09
+      }
+    }
+  },
+  "net_settings": {
+    "classes": [
+      {"name": "Default", "clearance": 0.15, "track_width": 0.2},
+      {"name": "DDR_50SE", "clearance": 0.31, "track_width": 0.1025},
+      {"name": "ZONE_CORE"}
+    ],
+    "netclass_assignments": null,
+    "netclass_patterns": [{"netclass": "DDR_50SE", "pattern": "/DDR*"}]
+  }
+}

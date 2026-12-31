@@ -20,7 +20,7 @@ odw route report ROUTE.json PROFILE.toml [--json]
 | Command | What it does |
 |---|---|
 | `install` | Fetches the pinned Freerouting CLI ([`pcb/route/freerouting.toml`](../../pcb/route/freerouting.toml): version, URL and sha256 per platform, from the release's own checksums file) through core's verified fetch cache into `~/.cache/opendap/freerouting/<version>/`. The CLI build is a native executable and needs no JDK. `--check` installs nothing. `ODAP_FREEROUTING` names another executable |
-| `dsn` | Exports the board's Specctra DSN with KiCad and rewrites it for the profile and stage (below) |
+| `dsn` | Exports the board's Specctra DSN with KiCad and rewrites it for the profile and stage (below). The board's `.kicad_pro` must sit beside it (same stem; without it KiCad exports every net in `kicad_default`, `input.invalid`); its `.kicad_dru` is read when present |
 | `run` | `dsn`, then Freerouting under `nice -n 10` on one thread with the heap cap, then the session read back into route data. With `[confine]`, one Freerouting run per zone group (below), each with the earlier groups' copper protected. `--wiring` adds earlier stages' route data as protected copper. `--max-minutes` stops a run that takes longer (exit 1); `--load-pause HIGH:LOW` (8:6 by default, `off` to disable) starts the router only once the machine's 1-minute load is below LOW, suspends it (SIGSTOP) while the load is above HIGH and resumes it below LOW, for a shared machine |
 | `apply` | Removes the board's tracks, vias and the zones an earlier apply wrote, `POUR_` and `ROUTE_` (unless `--keep-copper`) and writes the route data's: each segment at its width, each via as the profile's padstack, a via with a `stack` as one microvia per laser level at the same position. A through via of a net with no plane (the profile's, a zone on the board or in the route data) drops its unused inner pads. A track of a pour class becomes a zone `POUR_<net>` of the class's pour width along it (solid pad connection, islands removed); `--fill` fills every zone |
 | `merge` | Joins route data of several stages; refuses files routed against different placements |
@@ -38,6 +38,18 @@ KiCad's export carries one through via with the net classes' single width and no
 4. Adds the planes over the board outline (or their polygon) and the keep-outs.
 5. Keeps the stage's nets and the plane nets; the other nets' pads stay as obstacles.
 6. Adds the copper of earlier stages as protected wiring.
+7. Holds every class to the board's own rules (below).
+
+## The board's own rules
+
+KiCad's DRC holds a track to more than the export carries, so `dsn` and `run` read them from the board's files (`boardrules.py`) and give them to the router:
+
+- **Floors per class and layer.** The width is the board's minimum track width and the last `.kicad_dru` rule with a `track_width` minimum that matches a track of the class on the layer; the clearance is the largest any other item holds the track to (a track of its own classes, another signal track, a pad of each), from the last matching `clearance` rule, else the class's own `.kicad_pro` clearance, never under the board's minimum clearance.
+- **Widths are the profile's.** A profile class drawn under its floor on one of its layers (its pour width for a pour class) is a profile error (`profile.invalid`, naming the class, layer and both widths); clearances rise to the floor. The default class routes at its floor when that is wider than `[default]`.
+- **Copper to the outline.** The largest of the project's copper-to-edge minimum, the `.kicad_dru` `edge_clearance` minimums and the clearance rules that hold only against `Edge.Cuts` becomes a keep-out band along every outline edge on every signal layer.
+- **Net classes reached the DSN.** A profile with classes, for a project that names classes, whose export has every net in `kicad_default` is refused (`profile.invalid`).
+
+A `.kicad_dru` condition is evaluated as KiCad does for a track outside every rule area: `A.`/`B.` `Type`, `Layer`, `NetClass`, `NetName`, `hasNetclass()`, `isCoupledDiffPair()`, `intersectsArea()` and the like (false), `A.Parent != B.Parent` (two parts), with `&&`, `||`, `!` and `*`/`?` wildcards. A rule whose condition no pass can read sets no floor and is listed on stderr (`board rules: … not read: …`); its constraint is left to KiCad's DRC.
 
 ## Zone confinement
 

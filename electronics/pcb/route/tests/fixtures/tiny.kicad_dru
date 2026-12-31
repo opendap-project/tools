@@ -1,0 +1,25 @@
+(version 1)
+# A fixture: general rules first, specific after (KiCad applies the last matching rule).
+(rule "track minimum"
+  (condition "A.Type == 'Track'")
+  (constraint track_width (min 0.1mm)))
+(rule "SE impedance, inner"
+  (layer inner)
+  (condition "A.Type == 'Track' && A.NetClass == '*_50SE'")
+  (constraint track_width (min 0.1mm) (opt 0.1025mm)))
+(rule "SE impedance, outer"
+  (layer outer)
+  (condition "A.Type == 'Track' && A.hasNetclass('DDR_50SE') && !A.intersectsArea('BGA_ESCAPE')")
+  (constraint track_width (min 0.18mm)))
+(rule "escape neck"
+  (condition "A.intersectsArea('BGA_ESCAPE')")
+  (constraint track_width (min 0.075mm)))
+(rule "power clearance"
+  (condition "A.hasNetclass('PWR_*')")
+  (constraint clearance (min 0.2mm)))
+(rule "copper to the outline"
+  (condition "B.Layer == 'Edge.Cuts'")
+  (constraint clearance (min 0.3mm)))
+(rule "pair gap"
+  (condition "A.inDiffPair('*') && B.NetName == 'X'")
+  (constraint clearance (min 0.5mm)))

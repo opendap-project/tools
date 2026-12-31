@@ -10,6 +10,9 @@ DSN coordinates are µm with y up (KiCad's y negated); the profile and route dat
 # SPDX-FileCopyrightText: 2026 The OpenDAP Project
 # SPDX-License-Identifier: GPL-3.0-or-later
 
+import math
+
+import boardrules
 import routeprofile as prof
 from specctra import Quoted, kid, kids
 
@@ -58,9 +61,48 @@ def outline_points(structure):
     return [(nums[i] / 1000.0, -nums[i + 1] / 1000.0) for i in range(0, len(nums) - 1, 2)]
 
 
-def rewrite(pcb, p, stage_name=None, wiring=None):
-    """The DSN form `pcb` rewritten in place for profile p and one stage; wiring is route data to protect."""
+def _kicad_names(dsn_class):
+    names = dsn_class.split(",")
+    return ["Default" if n == "kicad_default" else n for n in names]
+
+
+def _floors(rules, names, layers):
+    """{layer: (width, clearance)} the board's rules hold a track of these classes to."""
+    return {L: boardrules.floor(rules, names, L) for L in layers}
+
+
+def edge_band(outline, layers, edge):
+    """Keep-outs along every outline edge, `edge` mm to each side and past each end, on each layer."""
+    out = []
+    for (x0, y0), (x1, y1) in zip(outline, outline[1:]):
+        d = math.hypot(x1 - x0, y1 - y0)
+        if d < 1e-9:
+            continue
+        ux, uy = (x1 - x0) / d * edge, (y1 - y0) / d * edge
+        nx, ny = -uy, ux
+        a, b = (x0 - ux, y0 - uy), (x1 + ux, y1 + uy)
+        quad = [(a[0] - nx, a[1] - ny), (b[0] - nx, b[1] - ny), (b[0] + nx, b[1] + ny), (a[0] + nx, a[1] + ny),
+                (a[0] - nx, a[1] - ny)]
+        for L in layers:
+            out.append(["keepout", Quoted("edge"), _poly_form(L, quad)])
+    return out
+
+
+def _check_classes(pcb, p, rules):
+    named = [n for n in rules["class_names"] if n != "Default"]
+    dsn_names = {n for c in kids(kid(pcb, "network"), "class") for n in c[1].split(",")}
+    if named and p.get("class") and not dsn_names - {"kicad_default", "Default"}:
+        raise prof.ProfileError("the board's net classes did not reach the DSN (every net in kicad_default, the "
+                                "project names %s): export the board with its .kicad_pro beside it"
+                                % ", ".join(named[:5]))
+
+
+def rewrite(pcb, p, stage_name=None, wiring=None, rules=None):
+    """The DSN form `pcb` rewritten in place for profile p and one stage; wiring is route data to protect; rules
+    (boardrules.load) are the board's own: their widths and clearances are floors, their edge clearance a band."""
     prof.check(p)
+    if rules is not None:
+        _check_classes(pcb, p, rules)
     st = prof.stage(p, stage_name) if stage_name else None
     structure = kid(pcb, "structure")
     order = copper_order(pcb)
@@ -77,9 +119,14 @@ def rewrite(pcb, p, stage_name=None, wiring=None):
     structure[:] = [k for k in structure if not (isinstance(k, list) and k and k[0] in drop)]
     structure.append(["via"] + [Quoted(n) for n in p["default"]["vias"]] +
                      [Quoted(n) for n in vias if n not in p["default"]["vias"]])
-    structure.append(["rule", ["width", um(p["default"]["width_mm"])],
-                      ["clearance", um(p["default"]["clearance_mm"])]])
+    dw, dc = p["default"]["width_mm"], p["default"]["clearance_mm"]
+    if rules is not None:
+        fl = _floors(rules, ["Default"], p["signal_layers"]).values()
+        dw, dc = max([dw] + [f[0] for f in fl]), max([dc] + [f[1] for f in fl])
+    structure.append(["rule", ["width", um(dw)], ["clearance", um(dc)]])
     outline = outline_points(structure)
+    if rules is not None and rules["edge_clearance_mm"] > 0:
+        structure.extend(edge_band(outline, p["signal_layers"], rules["edge_clearance_mm"]))
     for pl in p.get("plane", []):
         for L in pl["layers"]:
             pts = pl.get("polygon_mm") or outline
@@ -113,9 +160,23 @@ def rewrite(pcb, p, stage_name=None, wiring=None):
         layers = (cls or {}).get("layers") or p["signal_layers"]
         use_vias = (cls or {}).get("vias") or p["default"]["vias"]
         clearance = (cls or {}).get("clearance_mm", p["default"]["clearance_mm"])
+        width = prof.route_width(p, cls)
+        if rules is not None:
+            fl = _floors(rules, _kicad_names(c[1]), layers)
+            # a class's width is designed (impedance, current): under the board's floor it is the profile's
+            # error; a pour class is held to its pour width. Clearance only rises to the floor.
+            if cls:
+                drawn = {L: prof.pour_width_on(cls, L) or prof.width_on(p, cls, L) for L in fl}
+                bad = ["%s on %s: width %g mm under the board's %g mm" % (cname, L, drawn[L], f[0])
+                       for L, f in fl.items() if drawn[L] < f[0] - 1e-9]
+                if bad:
+                    raise prof.ProfileError("[[class]] " + "; ".join(bad))
+            else:
+                width = max([width] + [f[0] for f in fl.values()])
+            clearance = max([clearance] + [f[1] for f in fl.values()])
         c[:] = [c[0], c[1]] + kept + [
             ["circuit", ["use_via"] + [Quoted(v) for v in use_vias], ["use_layer"] + list(layers)],
-            ["rule", ["width", um(prof.route_width(p, cls))], ["clearance", um(clearance)]],
+            ["rule", ["width", um(width)], ["clearance", um(clearance)]],
         ]
     network[:] = [k for k in network if not (isinstance(k, list) and k[0] == "class" and len(k) == 4)]
     network[:] = [k for k in network if not (isinstance(k, list) and k[0] == "net" and k[1] not in keep)]
