@@ -22,7 +22,7 @@ FIX = os.path.join(HERE, "fixtures")
 TOOL = os.path.join(HERE, "..", "__main__.py")
 sys.path.insert(0, os.path.join(HERE, "..", ".."))  # parts/: sourcing and selection (HL-71)
 
-from sourcing import channels, matrix  # noqa: E402
+from sourcing import channels, matrix, model  # noqa: E402
 from selection import rkddr  # noqa: E402
 from sourcing.model import Listing, lifecycle_class, matches, norm  # noqa: E402
 
@@ -324,6 +324,27 @@ class EndToEnd(unittest.TestCase):
     def test_user_agent_names_the_client(self):
         self.assertTrue(channels.fetcher.UA.startswith("opendap-sourcing/"))
         self.assertNotIn("Mozilla", channels.fetcher.UA)
+
+    def test_candidate_quantity(self):
+
+        with tempfile.TemporaryDirectory() as tmp:
+            spec = os.path.join(tmp, "c.toml")
+            with open(spec, "w") as fh:
+                fh.write('version = 1\n[matrix]\nbuild_quantity = 10\n'
+                         '[[candidate]]\nmpn = "A1"\nquantity = 720\n[[candidate]]\nmpn = "B2"\n')
+            s = matrix.load(spec)
+            self.assertEqual([c.get("quantity") for c in s["candidates"]], [720, None])
+            with open(spec, "w") as fh:
+                fh.write('version = 1\n[[candidate]]\nmpn = "A1"\nquantity = 0\n')
+            with self.assertRaises(matrix.MatrixError):
+                matrix.load(spec)
+        row = model.Listing(channel="digikey", seller="Digi-Key", mpn="A1", authorized=True, stock=500)
+        r = matrix.evaluate({"mpn": "A1", "attrs": {}, "query": "A1", "match": ["A1"], "_gates": []},
+                            [row], {}, 720, [1])
+        self.assertEqual((r["build_quantity"], r["availability"]), (720, "B"))
+        r = matrix.evaluate({"mpn": "A1", "attrs": {}, "query": "A1", "match": ["A1"], "_gates": []},
+                            [row], {}, 10, [1])
+        self.assertEqual(r["availability"], "A")
 
     def test_offline_without_cache_reports_error(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -30,6 +30,7 @@ mpn = "XM4X1G32-046 IT:C"          # shown in the matrix; unique (example part n
 manufacturer = "Example"
 query = "XM4X1G32-046"             # what the channels are searched for (default: mpn)
 match = ["XM4X1G32-046 IT:C", "XM4X1G32-046 IT:C TR"]   # default: mpn and mpn + " TR"
+quantity = 2000                    # optional: this candidate's build quantity (a BOM line: per board x boards)
 lifecycle = "discontinued"         # optional: a maker statement the channels may not carry
 lifecycle_source = "maker page, read <date>"
 comment = "…"                      # optional, printed with the reasons
@@ -37,6 +38,8 @@ comment = "…"                      # optional, printed with the reasons
 density_gbit = 32
 rk3566 = "T/A"
 ```
+
+A candidate's `quantity` replaces `build_quantity` for that candidate (availability class, reasons and build price); the matrix then shows a Build column, and the JSON and CSV record each candidate's `build_quantity`. One file can so check a whole BOM, each line at its own quantity.
 
 `match` patterns compare normalised part numbers (upper case, letters and digits only), with `*` and `?` as wildcards, so `XM4X1G32-046-IT-C-TR` matches `XM4X1G32-046 IT:C TR`. Gate values are compared as text after removing trailing note marks such as `[7][11]`.
 
