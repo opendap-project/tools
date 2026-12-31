@@ -36,13 +36,22 @@ def mpn(line):
 
 def lifecycle(line, libs):
     rec = libs.lifecycle.get(key(line["mpn"])) if line["mpn"] else None
+    series = None if rec else libs.series_of(line)
+    if series:
+        code, srec = series
+        lc = srec.get("lifecycle") or {"status": "Not stated"}
+        state, why = _status(lc, srec["file"])
+        return state, f"series {srec.get('name', '')} ({code}): {why}"
     if not rec or not rec.get("lifecycle"):
         if _generic(line):
             return "warning", "generic part chosen by value: libs keeps no part record, so no lifecycle is recorded"
         return "fail", "no part record with a lifecycle in libs (kicad/generator parts/, bga/ or records/, PLIB-003)"
-    lc = rec["lifecycle"]
+    return _status(rec["lifecycle"], rec["file"])
+
+
+def _status(lc, file):
     status = str(lc.get("status", ""))
-    where = f"{status}; {lc.get('source', '')}{', read ' + lc['read'] if lc.get('read') else ''} ({rec['file']})"
+    where = f"{status}; {lc.get('source', '')}{', read ' + lc['read'] if lc.get('read') else ''} ({file})"
     low = status.lower()
     if any(w in low for w in ENDING):
         return "fail", where
@@ -55,6 +64,9 @@ def lifecycle(line, libs):
 
 def datasheet(line, libs, cache=None):
     files = [f for f in libs.manifest.get(key(line["mpn"]), []) if f.get("kind") == "datasheet"] if line["mpn"] else []
+    series = None if files else libs.series_of(line)
+    if series and series[1].get("datasheet") in libs.files:
+        files = [libs.files[series[1]["datasheet"]]]
     if not files:
         urls = sorted({p["datasheet"] for p in line["parts"] if p["datasheet"].startswith("http")})
         if urls:

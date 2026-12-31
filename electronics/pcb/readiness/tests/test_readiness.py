@@ -225,6 +225,58 @@ class Checks(Base):
             self.assertIn(libsidx.key("X1 32.768kHz 7pF"), idx.lifecycle)
             self.assertNotIn(libsidx.key("X1 32.768kHz 12.5pF"), idx.lifecycle)   # no prefix match
 
+    def series_libs(self, root, codes='["RC04*"]', mfr="Acme", status="Active"):
+        """A libs checkout with one series record (kicad/generator/series/) and its datasheet in the manifest."""
+        write(os.path.join(root, "parts", "manifest.toml"), '''schema = "opendap.part/v1"
+[[file]]
+id = "acme/rc-series/datasheet"
+mpn = "RC series"
+manufacturer = "Acme"
+kind = "datasheet"
+url = "https://acme.example/rc.pdf"
+revision = "B"
+sha256 = "11"
+''')
+        write(os.path.join(root, "kicad", "generator", "series", "acme", "RC.toml"),
+              f'[series]\nname = "RC"\nmanufacturer = "{mfr}"\ncodes = {codes}\ndatasheet = "acme/rc-series/datasheet"\n'
+              f'lifecycle = {{ status = "{status}", source = "Acme series page", read = "2026-12-31" }}\n')
+        return Libs(root)
+
+    def test_series_gives_lifecycle_and_datasheet_by_code_prefix(self):
+        with tempfile.TemporaryDirectory() as root:
+            libs = self.series_libs(root)
+            line = {"mpn": "RC0402FR-0710KL", "fp": "Proj:R_0402", "parts": [{"manufacturer": "Acme", "datasheet": ""}]}
+            state, why = checks.lifecycle(line, libs)
+            self.assertEqual(state, "pass")
+            self.assertIn("series RC (RC04*)", why)
+            state, why = checks.datasheet(line, libs)
+            self.assertEqual(state, "pass")
+            self.assertIn("acme/rc-series/datasheet (B)", why)
+
+    def test_series_needs_the_same_manufacturer_and_the_prefix(self):
+        with tempfile.TemporaryDirectory() as root:
+            libs = self.series_libs(root)
+            other = {"mpn": "RC0402FR-0710KL", "fp": "Proj:R_0402", "parts": [{"manufacturer": "Other", "datasheet": ""}]}
+            self.assertEqual(checks.lifecycle(other, libs)[0], "fail")      # not generic, no record
+            miss = {"mpn": "RC0603FR-0710KL", "fp": "Proj:R_0603", "parts": [{"manufacturer": "Acme", "datasheet": ""}]}
+            self.assertIsNone(libs.series_of(miss))
+
+    def test_an_exact_record_wins_over_its_series(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.series_libs(root, status="Discontinued")
+            write(os.path.join(root, "kicad", "generator", "records", "acme", "RC0402X.toml"),
+                  '[part]\nmpn = "RC0402X"\nmanufacturer = "Acme"\n'
+                  'lifecycle = { status = "Active", source = "Acme page", read = "2026-12-31" }\nsecond_sources = []\n')
+            libs = Libs(root)
+            line = {"mpn": "RC0402X", "fp": "Proj:R_0402", "parts": [{"manufacturer": "Acme", "datasheet": ""}]}
+            self.assertEqual(checks.lifecycle(line, libs)[0], "pass")
+
+    def test_series_without_a_stated_lifecycle_is_unverified(self):
+        with tempfile.TemporaryDirectory() as root:
+            libs = self.series_libs(root, status="Not stated")
+            line = {"mpn": "RC0402FR-0710KL", "fp": "Proj:R_0402", "parts": [{"manufacturer": "Acme", "datasheet": ""}]}
+            self.assertEqual(checks.lifecycle(line, libs)[0], "unverified")
+
     def test_lifecycle_words_match_exactly(self):
         libs = Libs(self.fx.libs)
         line = {"mpn": "U1-ACTIVE", "fp": "QFN-4", "parts": []}

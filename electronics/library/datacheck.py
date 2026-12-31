@@ -141,6 +141,57 @@ def records(data):
     return out
 
 
+SERIES_KEYS = {"name", "manufacturer", "codes", "datasheet", "lifecycle", "notes"}
+SERIES_CODE = re.compile(r"[A-Z0-9][A-Z0-9.,/-]{3,}\*")
+
+
+def series_errors(data):
+    """Schema of a series record (data/series/<maker>/<name>.toml): one [series] table with SERIES_KEYS only; name,
+    manufacturer and datasheet (the parts/manifest.toml file id of the series datasheet) set; codes a list of
+    ordering-code prefixes, each four characters or more and one trailing "*" (the readiness check takes a series
+    only for an MPN that starts with one, of the same manufacturer); lifecycle as a part record's."""
+    if set(data) != {"series"} or not isinstance(data.get("series"), dict):
+        return ["series: one [series] table and nothing else"]
+    st = data["series"]
+    errs = []
+    if not set(st) <= SERIES_KEYS:
+        errs.append("series: keys %s only, not %s" % (sorted(SERIES_KEYS), sorted(set(st) - SERIES_KEYS)))
+    for k in ("name", "manufacturer", "datasheet"):
+        if not isinstance(st.get(k), str) or not st[k].strip():
+            errs.append(f"series: no {k}")
+    codes = st.get("codes")
+    if not isinstance(codes, list) or not codes or not all(isinstance(c, str) and SERIES_CODE.fullmatch(c) for c in codes):
+        errs.append("codes: a list of ordering-code prefixes, 4 characters or more, each ending in one *: %r" % (codes,))
+    return errs + part_record_errors({k: v for k, v in st.items() if k == "lifecycle"})
+
+
+def series_overlaps(items):
+    """Errors for two series of one manufacturer whose code prefixes overlap (one starts the other): an MPN would
+    have two series. items: (path, data)."""
+    seen, errs = [], []
+    for path, data in items:
+        st = data.get("series") or {}
+        maker = str(st.get("manufacturer", "")).strip().upper()
+        for code in st.get("codes") or []:
+            if not isinstance(code, str):
+                continue
+            for opath, omaker, ocode in seen:
+                a, b = code.rstrip("*"), ocode.rstrip("*")
+                if maker == omaker and (a.startswith(b) or b.startswith(a)):
+                    errs.append(f"{path}: code {code} overlaps {ocode} of {opath}")
+            seen.append((path, maker, code))
+    return errs
+
+
+def series(data):
+    """(path, data) of every series record under data/series/."""
+    out = []
+    for path in sorted(glob.glob(os.path.join(data, "series", "*", "*.toml"))):
+        with open(path, "rb") as fh:
+            out.append((path, tomllib.load(fh)))
+    return out
+
+
 def bga_records(data):
     """(path, [part] table) of every BGA part under data/bga/."""
     out = []
@@ -170,4 +221,7 @@ def findings(parts, data, everything=True):
         out += [f"{path}: {e}" for e in part_record_errors(pt, required=True)]
     for path, rec in records(data):
         out += [f"{path}: {e}" for e in record_errors(rec, gen)]
-    return out
+    items = series(data)
+    for path, rec in items:
+        out += [f"{path}: {e}" for e in series_errors(rec)]
+    return out + series_overlaps(items)

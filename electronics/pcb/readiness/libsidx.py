@@ -3,6 +3,9 @@
 - `manifest`: the part record (parts/manifest.toml, opendap.part/v1): its files by MPN.
 - `lifecycle`: lifecycle and second sources (PLIB-003) by MPN, and by each full ordering code a part lists in
   `orderable`, from the generator's part data (parts/, bga/) and the part records (records/).
+- `series`: series records (kicad/generator/series/): a maker's series by its ordering-code prefixes (`codes`,
+  each "<prefix>*"), with the series datasheet (a manifest file id) and lifecycle, for generic parts chosen by value
+  that have no part record of their own. `series_of(line)` takes the longest prefix of the same manufacturer.
 - `lands`: where each libs footprint's pads come from, by footprint name: the generator's part data and BGA data,
   its lands (lands/) and FPC tails (tails/), with the citation and whether the land data marks anything UNVERIFIED.
 
@@ -40,7 +43,8 @@ class Libs:
         self.root = root
         self.gen = os.path.join(root, "kicad", "generator")
         self.manifest = self._manifest()
-        self.lifecycle, self.lands = {}, {}
+        self.files = {f["id"]: f for fs in self.manifest.values() for f in fs if f.get("id")}
+        self.lifecycle, self.lands, self.series = {}, {}, []
         self._index()
 
     def _manifest(self):
@@ -73,6 +77,11 @@ class Libs:
                 fp = data.get("footprint")
                 if fp and fp.get("name") and sub != "records":
                     self._land(fp, data, path)
+        for path in self._files("series"):
+            s = _load(path).get("series") or {}
+            for code in s.get("codes") or []:
+                if isinstance(code, str) and code.endswith("*") and len(code) > 1:
+                    self.series.append((key(code[:-1]), code, dict(s, file=self._rel(path))))
         for sub in ("lands", "tails"):
             for path in self._files(sub):
                 data = _load(path)
@@ -88,6 +97,18 @@ class Libs:
         self.lands.setdefault(fp["name"], {
             "kind": fp.get("land_pattern") or ("bga" if os.path.relpath(path, self.gen).startswith("bga") else "drawing"),
             "cite": cite, "unverified": marks, "file": self._rel(path)})
+
+    def series_of(self, line):
+        """(pattern, series record) whose code prefix starts the line's MPN, of the line's manufacturer; the longest
+        prefix wins. None when no series claims the MPN."""
+        mpn = key(line.get("mpn") or "")
+        makers = {key(p.get("manufacturer") or "") for p in line.get("parts", [])}
+        hits = [(len(pre), code, rec) for pre, code, rec in self.series
+                if mpn.startswith(pre) and key(rec.get("manufacturer") or "") in makers]
+        if not mpn or not hits:
+            return None
+        _, code, rec = max(hits, key=lambda h: h[0])
+        return code, rec
 
     def footprint_dir(self, lib):
         """The folder of a libs footprint library (kicad/footprints/<lib>.pretty), or None."""

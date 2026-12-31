@@ -167,7 +167,7 @@ def seg_seg(a, b, c, d):
 # ---------------------------------------------------------------- datasheet pin tables and part records (datacheck.py)
 
 from datacheck import (  # noqa: E402,F401  the engine's data checks, run by kigen --check (HL-138)
-    PIN_TABLE_KEYS, load_pin_table, norm, part_record_errors, pin_table_errors, pin_table_path, record_errors,
+    PIN_TABLE_KEYS, load_pin_table, norm, part_record_errors, pin_table_errors, pin_table_path, record_errors, series_errors, series_overlaps,
     records,
 )
 

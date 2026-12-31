@@ -13,7 +13,7 @@ import libenv  # noqa: F401  the library under test (ODAP_LIBRARY_DATA, ODAP_LIB
 from libcheck import (  # noqa: E402
     BAD_SYMBOL, HERE, PARTS, PIN_LENGTHS, PRODUCT_CONTENT, ROOT,
     all_part_records, find, fp_path, is_copper_pad, kigen, load_pin_table, norm, parse,
-    part_record_errors, pin_length_for, pin_table_errors, pin_table_path, read_fp, record_errors, sym_of, sym_pins,
+    part_record_errors, pin_length_for, pin_table_errors, pin_table_path, read_fp, record_errors, series_errors, series_overlaps, sym_of, sym_pins,
     symbol_findings,
 )
 
@@ -97,6 +97,29 @@ class Symbols(unittest.TestCase):
         for good in ('second_sources = [{ part = "X" }]', "T1,VSS", "Housing UL94V-HB (drawing BOM items 13-14)",
                      "Maxim T1633-4 package"):
             self.assertIsNone(PRODUCT_CONTENT.search(good), good)
+
+    def test_series_record_schema(self):
+        good = {"series": {"name": "RC", "manufacturer": "Yageo", "codes": ["RC0402*", "RC0603*"],
+                           "datasheet": "yageo/rc-series/datasheet",
+                           "lifecycle": {"status": "Not stated"}, "notes": ["n"]}}
+        self.assertEqual(series_errors(good), [])
+        for bad, want in (
+                ({"part": {}}, "series: one [series] table and nothing else"),
+                ({"series": dict(good["series"], extra=1)}, "series: keys"),
+                ({"series": dict(good["series"], codes=[])}, "codes:"),
+                ({"series": dict(good["series"], codes=["RC*"])}, "codes:"),           # prefix too short
+                ({"series": dict(good["series"], codes=["RC04?2*"])}, "codes:"),       # only a trailing *
+                ({"series": dict(good["series"], codes=["RC0402"])}, "codes:"),        # no *
+                ({"series": dict(good["series"], datasheet="")}, "datasheet"),
+                ({"series": dict(good["series"], lifecycle={"status": "Active"})}, "lifecycle: no source")):
+            self.assertTrue(any(want in e for e in series_errors(bad)), (bad, series_errors(bad)))
+
+    def test_series_codes_overlap_is_refused(self):
+        a = {"series": {"name": "A", "manufacturer": "M", "codes": ["RC04*"], "datasheet": "x"}}
+        b = {"series": {"name": "B", "manufacturer": "M", "codes": ["RC0402*"], "datasheet": "y"}}
+        self.assertTrue(any("RC0402*" in e and "RC04*" in e for e in series_overlaps([("a", a), ("b", b)])))
+        c = {"series": {"name": "C", "manufacturer": "Other", "codes": ["RC0402*"], "datasheet": "z"}}
+        self.assertEqual(series_overlaps([("a", a), ("c", c)]), [])     # another maker's codes
 
     def test_part_record_schema_rejects(self):
         good = {"lifecycle": {"status": "Active", "source": "TI product page", "read": "2026-10-24"},
