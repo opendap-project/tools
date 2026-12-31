@@ -7,6 +7,7 @@ Usage:
     odw parts rk-ddr-list LIST.pdf [--soc RK3566] [--type LPDDR4] [--package 200ball]
                          [--density 16,32,64] [--supported] [--format csv|json|toml]
     odw parts channels
+    odw parts sync [MANIFEST] [--json] [--check] [--mpn MPN]...
 
 matrix       reads the candidates (docs/specs/sourcing-matrix.md), collects every candidate's
              listings per channel (Digi-Key, Mouser, Newark, Arrow, TTI, LCSC; FindChips for the
@@ -24,6 +25,8 @@ rk-ddr-list  reads Rockchip's DDR SDRAM Support List (PDF, through poppler's pdf
              a saved pdftotext -bbox output) and prints one SoC's status for every row; --format toml
              prints [[candidate]] stubs for a matrix file. --supported keeps √, T/A and S/A.
 channels     prints how each channel is read on this host (keys present or not).
+sync         fetches the external part files libs parts/manifest.toml lists into the hash-verified cache
+             (~/.cache/opendap/parts/) and verifies their sha256; its options are in odw parts sync --help.
 
 Keyed channels (optional; skipped, and reported as such, when unset): MOUSER_API_KEY,
 ELEMENT14_API_KEY (Newark), ARROW_API_KEY with ARROW_LOGIN, TTI_API_KEY.
@@ -242,5 +245,8 @@ def main(argv):
         return cmd_rk(args)
     if cmd == "channels":
         return cmd_channels(args)
+    if cmd == "sync":
+        import sync  # parts/sync.py, the part file sync over core's fetch cache (HL-126)
+        return sync.main(args)
     return usage(f"unknown command {cmd}")
 

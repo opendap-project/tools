@@ -1,6 +1,6 @@
 # Toolkit parts
 
-The sourcing matrix (`odw parts`) and the part file sync (`parts-sync.py`).
+The sourcing matrix (`odw parts`) and the part file sync (`odw parts sync`, `sync.py`).
 
 ## Working here
 

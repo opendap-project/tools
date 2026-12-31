@@ -72,11 +72,8 @@ install_binaries() {
   file="socket_vmnet-$version-$(uname -m).tar.gz"
   tmp="$(mktemp -d)"
   trap 'rm -rf "$tmp"' EXIT
-  curl -fsSL -o "$tmp/$file" "$(release_url)" ||
-    cli_fail "download.failed" "could not download $file" "check the network and the release URL" "curl -I $(release_url)"
-  echo "$sha256  $tmp/$file" | shasum -a 256 -c -s ||
-    cli_fail "download.checksum" "$file does not match its pinned SHA-256" "the download is not the pinned release" \
-      "odw vmnet install"
+  # The one hash-verified fetch (core/odw/fetch.py, HL-12); root still checks its own copy below.
+  python3 "$here/../core/odw/fetch.py" "$(release_url)" --out "$tmp/$file" --sha256 "$sha256" >/dev/null || exit 1
   tar -xzf "$tmp/$file" -C "$tmp" ./opt/socket_vmnet
   if cmp -s "$tmp/opt/socket_vmnet/bin/socket_vmnet" "$bin/socket_vmnet" && cmp -s "$tmp/opt/socket_vmnet/bin/socket_vmnet_client" "$bin/socket_vmnet_client"; then
     return 0

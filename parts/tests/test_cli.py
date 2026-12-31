@@ -1,10 +1,13 @@
-"""odw parts and parts-sync.py: the command-line contract (command standard §5, §6), offline. Moved with the plugin
+"""odw parts and its part file sync (sync.py, odw parts sync): the command-line contract (command standard §5, §6), offline. Moved with the plugin
 from hardware/'s contract test (HL-71).
 
 Run from this folder: python3 -m unittest discover tests
 """
+import glob
+import hashlib
 import json
 import os
+import pathlib
 import re
 import subprocess
 import sys
@@ -54,7 +57,7 @@ class Plugin(unittest.TestCase):
 
 
 class PartsSync(unittest.TestCase):
-    SCRIPT = [sys.executable, os.path.join(ROOT, "parts-sync.py")]
+    SCRIPT = [sys.executable, os.path.join(ROOT, "sync.py")]
 
     def test_help_exits_0_with_usage_on_stdout(self):
         r = run(*self.SCRIPT, "--help")
@@ -74,6 +77,40 @@ class PartsSync(unittest.TestCase):
             self.assertEqual(r.returncode, 1)
             self.assertEqual(json.loads(r.stdout)["items"][0]["status"], "missing")
             self.assertFalse(os.path.exists(os.path.join(tmp, "cache")))
+
+    def manifest(self, tmp, body, sha=None):
+        src = os.path.join(tmp, "x1.pdf")
+        with open(src, "wb") as f:
+            f.write(body)
+        manifest = os.path.join(tmp, "manifest.toml")
+        with open(manifest, "w") as f:
+            f.write('[[file]]\nmpn = "X1/B"\nmanufacturer = "Acme Inc."\nkind = "datasheet"\n'
+                    f'url = "{pathlib.Path(src).as_uri()}"\n' + (f'sha256 = "{sha}"\n' if sha else ""))
+        return manifest, {"XDG_CACHE_HOME": os.path.join(tmp, "cache")}
+
+    def test_sync_installs_a_verified_file_in_the_parts_cache(self):
+        body = b"%PDF-1.7 x1\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest, env = self.manifest(tmp, body, hashlib.sha256(body).hexdigest())
+            r = run(TOOL, "sync", manifest, "--json", env=env)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            item = json.loads(r.stdout)["items"][0]
+            self.assertEqual(item["status"], "downloaded")
+            self.assertEqual(item["path"], os.path.join(tmp, "cache", "opendap", "parts", "Acme-Inc.", "X1-B", "x1.pdf"))
+            self.assertEqual(json.loads(run(TOOL, "sync", manifest, "--json", env=env).stdout)["items"][0]["status"],
+                             "cached")
+
+    def test_sync_keeps_nothing_that_does_not_verify(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest, env = self.manifest(tmp, b"%PDF-1.7 x1\n", "0" * 64)
+            r = run(*self.SCRIPT, manifest, "--json", env=env)
+            self.assertEqual(r.returncode, 1)
+            self.assertEqual(json.loads(r.stdout)["items"][0]["status"], "hash-mismatch")
+            manifest, env = self.manifest(tmp, b"<html>moved</html>")
+            r = run(*self.SCRIPT, manifest, "--json", env=env)
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("not a PDF", json.loads(r.stdout)["items"][0]["error"])
+            self.assertEqual(glob.glob(os.path.join(tmp, "cache", "**", "*.pdf*"), recursive=True), [])
 
 
 if __name__ == "__main__":

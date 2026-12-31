@@ -80,7 +80,7 @@ status() {
 }
 
 missing_tools() {
-  for t in curl shasum tar patch ninja meson pkg-config; do command -v "$t" >/dev/null || echo "$t"; done
+  for t in python3 tar patch ninja meson pkg-config; do command -v "$t" >/dev/null || echo "$t"; done
 }
 
 dry_install() {
@@ -100,14 +100,8 @@ install() {
   [ -z "$miss" ] || cli_fail "tool.missing" "missing build tools: $miss" "the host setup installs them" "$setup_fix"
   mkdir -p "$work"
   tarball="$work/qemu-$version.tar.xz"
-  if [ ! -f "$tarball" ] || ! echo "$sha256  $tarball" | shasum -a 256 -c - >/dev/null 2>&1; then
-    curl -fsSL -o "$tarball.part" "$url" ||
-      cli_fail "download.failed" "could not download $url" "check the network and the release URL" "curl -I $url"
-    echo "$sha256  $tarball.part" | shasum -a 256 -c - >/dev/null ||
-      cli_fail "download.checksum" "qemu-$version.tar.xz: SHA-256 mismatch" \
-        "the download is not the pinned release; it is kept as $tarball.part" "rm $tarball.part && odw qemu install"
-    mv "$tarball.part" "$tarball"
-  fi
+  # The one hash-verified fetch cache (core/odw/fetch.py, HL-12): reused when it verifies, installed only if it does.
+  python3 "$here/../core/odw/fetch.py" "$url" --out "$tarball" --sha256 "$sha256" >/dev/null || exit 1
   src="$work/qemu-$version-$build"
   rm -rf "$src"
   mkdir -p "$src"

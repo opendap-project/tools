@@ -12,7 +12,9 @@ import tomllib
 import zipfile
 
 HERE = os.path.dirname(os.path.realpath(__file__))
-PARTS_SYNC = os.path.join(HERE, "..", "parts", "parts-sync.py")  # the parts domain (HL-71)
+PARTS_SYNC = os.path.join(HERE, "..", "parts", "sync.py")  # the parts domain's file sync (HL-126)
+sys.path.append(os.path.join(HERE, "..", "core"))  # core/: odw.fetch, the one fetch cache (HL-12); last: never shadows
+from odw import fetch  # noqa: E402
 REDUCE = ("first", "last", "min", "max", "all")
 CHECK_KEYS = {"id", "description", "netlist", "command", "params", "measure", "pattern", "reduce",
               "min", "max", "unit", "source", "models", "timeout"}
@@ -118,9 +120,7 @@ def sha256(path):
 
 
 def parts_cache(m):
-    slug = lambda s: re.sub(r"[^A-Za-z0-9._-]+", "-", s)
-    cache = os.path.join(os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache")), "opendap", "parts")
-    return os.path.join(cache, slug(m["manufacturer"]), slug(m["mpn"]), m["file"])
+    return str(fetch.part_path(m["manufacturer"], m["mpn"], m["file"]))
 
 
 def git_ignored(study_dir, rel):

@@ -29,7 +29,7 @@ version = 1
 id = "tps62136"
 manufacturer = "Texas Instruments"
 mpn = "TPS62136"                  # its entry in libs parts/manifest.toml
-file = "SLVMC09.zip"              # the file parts-sync puts in the parts cache
+file = "SLVMC09.zip"              # the file odw parts sync puts in the parts cache
 member = "TPS62136_PSPICE_TRANS/TPS62136_TRANS.lib"   # inside the archive (optional)
 dest = "models/TPS62136_TRANS.lib"                    # relative to the study
 sha256 = "252dce79…"              # of dest
@@ -52,7 +52,7 @@ timeout = 600                     # optional, seconds (default 1800)
 - **What runs.** A `netlist` is copied with its `params` applied and run as `ngspice -b` in the study folder, so `.spiceinit` and relative includes resolve. A `command` runs any program there (for example a study's own `run.py`). Identical runs (the same rendered netlist, or the same command, in the same study) execute once and their output is shared by every check that reads it, so a command never runs twice at the same time over the same result files.
 - **What is measured.** `measure` reads the output lines `name = value` that ngspice prints for `.meas` and `print`. `pattern` is a regular expression whose first group is the value, for tables printed with `echo`. When a quantity appears several times, `reduce` picks one value, or `all` requires every value to be within the limits.
 - **Limits** are in the unit ngspice prints (SI unless the netlist scales it); `unit` only labels the report.
-- **Vendor models** are declared, never committed: `odw sim fetch` (or `run --fetch`) runs `parts-sync --mpn` for the part, extracts `member` from the cached archive, checks its sha256 and refuses a `dest` that git does not ignore.
+- **Vendor models** are declared, never committed: `odw sim fetch` (or `run --fetch`) runs `odw parts sync --mpn` for the part, extracts `member` from the cached archive, checks its sha256 and refuses a `dest` that git does not ignore.
 
 ## Batch
 

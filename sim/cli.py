@@ -18,7 +18,7 @@ run    runs every check, prints a pass/fail table and writes a JSON report (defa
        which fails the run unless --allow-missing-models.
 list   prints the checks without running them (--json: opendap.sim-checks/v1, its items).
 batch  renders and runs a study's sweep cases and keeps their data files (format below).
-fetch  fetches the vendor models the checks declare: parts-sync (libs parts/manifest.toml) into
+fetch  fetches the vendor models the checks declare: odw parts sync (libs parts/manifest.toml) into
        the parts cache, then each model file is extracted into the study, verified by sha256 and
        required to be ignored by git (vendor models are never committed).
 
