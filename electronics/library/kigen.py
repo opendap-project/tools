@@ -24,6 +24,9 @@ the body corner on pin 1's side and ${REFERENCE} (KLC F5.2, CRAFT-11); courtyard
 (KLC F5.3), grown to cover the pin-1 mark.
 An SMD pad with `side = "back"` is drawn on B.Cu, B.Mask and B.Paste: the back legs of an edge-mount
 connector that straddles the board.
+A body that overhangs the board edge (an edge-mount SMA jack) names that edge with `board_edge`, its coordinate
+on the mating axis in the data frame; the silk then stops 0.5 mm inside the board edge, not inside the body's
+mating face (CRAFT-08), and `board_edge` without `mating_side` is refused.
 
 --check regenerates into a temporary directory and exits 1 if any committed file differs.
 The writers are modules of their own: kisexpr.py (s-expressions), kifootprint.py (footprints), kisymbol.py

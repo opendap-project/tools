@@ -298,13 +298,24 @@ def _silk(n, fp, body, base, pads, tri):
     # silk: body outline outside the fab outline, clipped clear of every pad (CRAFT-07)
     # An edge connector's mating face (`mating_side`, data frame) stands at the board edge: no silk
     # on it, and the outline stops SILK_EDGE_CLR inside the face, so the silk keeps CRAFT-08's
-    # 0.5 mm from an edge the face reaches.
+    # 0.5 mm from an edge the face reaches. A body that overhangs the edge names the edge instead
+    # (`board_edge`), and the outline stops SILK_EDGE_CLR inside it.
     o = SILK_BODY_OFFSET + SILK_W / 2
     sb = [body[0] - o, body[1] - o, body[2] + o, body[3] + o]
     mating = fp.get("mating_side")
+    if "board_edge" in fp and not mating:
+        raise ValueError("%s: board_edge needs a mating_side" % fp.get("name", "footprint"))
     if mating:
         k = {"left": 0, "top": 1, "right": 2, "bottom": 3}[mating]   # index in the (x0, y0, x1, y1) box
-        sb[k] = body[k] + (SILK_EDGE_CLR + SILK_W / 2) * (1 if k in (0, 1) else -1)
+        face = body[k]
+        if "board_edge" in fp:
+            # a body that overhangs the board (an edge-mount SMA): the board edge runs at `board_edge` on the
+            # mating axis, in the data frame; the anchor frame is the data frame moved by the body's centre
+            # less its offset, so the silk stays on the board, CRAFT-08's distance inside that edge
+            off = fp.get("body_offset", [0.0, 0.0])
+            axis = k % 2
+            face = fp["board_edge"] + (body[axis] + body[axis + 2]) / 2 - off[axis]
+        sb[k] = face + (SILK_EDGE_CLR + SILK_W / 2) * (1 if k in (0, 1) else -1)
     # the outline stays inside the courtyard (KLC F5.3 bounds the part with it): on a small-class
     # part (0.15 mm) whose body passes its pads, the outline moves in and the pads then clip it
     h = SILK_W / 2
