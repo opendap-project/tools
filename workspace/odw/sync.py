@@ -1,16 +1,18 @@
 """odw sync: shared boilerplate rendered from the workspace templates.
 
-Usage: odw sync [--workspace DIR] [--templates DIR] (--check | --apply [--dry-run]) [--json]
+Usage: odw sync [--workspace DIR] [--templates DIR] (--check [--repo PATH] | --apply [--dry-run]) [--json]
 
 `<templates>/sync.toml` (opendap.sync/v1) lists [[file]] entries: a `template` path, the `target` path inside each
 repository, the repository globs it applies to (`repos`, over the paths in every workspace manifest) and `when`: `always`
 (the file must exist and match) or `present` (it must match where a repository has it). [[generated]] entries render a `target` per repository
-from a workspace `source` with a named `generator` (`codeowners`: .github/CODEOWNERS from owners.tsv, odw.owners);
+from a workspace `source` with a named `generator` (`codeowners`: .github/CODEOWNERS from owners.tsv, odw.owners;
+`profile`: the organisation profile from its template, the manifest and the licensing policy, and `copy`: a workspace
+file byte for byte, odw.profile);
 `repos` may include `.`, the workspace repository. [[block]] entries keep one managed block in a file, made of
 template fragments and generated ones (`generator = "odw-check"`: the odw check hooks of the repository's check roots,
 odw.check_hooks), at the top, after a Markdown file's intro or, with `place = "end"`, last. A [nested] table reports
 per-folder copies of root config (odw.sync_nested). --check reports every target that is missing or differs, and
-every such copy (exit 1); --apply writes the targets, never a copy, and with --dry-run only names them. --json prints
+every such copy (exit 1), only for one repository with --repo; --apply writes the targets, never a copy, and with --dry-run only names them. --json prints
 opendap.check-result/v1: with --check each drift fails; with --apply each target written (or that would be) is
 `info`. Default templates: <workspace>/templates. A trusted overlay's templates/sync.toml adds its own set for the
 repositories its list names (odw.sync_sets).
@@ -26,7 +28,7 @@ import shutil
 import subprocess
 import sys
 
-from odw import audit, check_hooks, clikit, owners, sync_nested, sync_sets, workspace
+from odw import audit, check_hooks, clikit, owners, profile, sync_nested, sync_sets, workspace
 
 TOOL = "odw sync"
 
@@ -199,7 +201,19 @@ def _block_drift(ws, templates):
     return out
 
 
-GENERATORS = {"codeowners": (owners.read, owners.render)}
+# generator -> (load(workspace, source), render(data, repo) -> the target's text or bytes, None for no file)
+GENERATORS = {"codeowners": (lambda ws, source: owners.read(source), owners.render),
+              "profile": (profile.read, profile.render),
+              "copy": (profile.read_copy, profile.render)}
+
+
+def _same(path, want):
+    return (path.read_bytes() if isinstance(want, bytes) else path.read_text()) == want
+
+
+def _write(path, want):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    (path.write_bytes if isinstance(want, bytes) else path.write_text)(want)
 
 
 def _generated_drift(ws, templates, repos):
@@ -214,7 +228,7 @@ def _generated_drift(ws, templates, repos):
             raise clikit.CliError("sync.source_missing", f"no {ws / g['source']} (the source of {g['target']})",
                                   "a [[generated]] entry renders from a file at the workspace root",
                                   f"git -C {ws} pull --ff-only", status=2)
-        data = load(ws / g["source"])
+        data = load(ws, ws / g["source"])
         for r in owners.candidates(ws, repos):
             if not tset.governs(r, g["repos"], g.get("exclude", [])):
                 continue
@@ -224,7 +238,7 @@ def _generated_drift(ws, templates, repos):
                 continue
             if not path.exists():
                 out.append((Drift(r, g["target"], f"generated {g['source']}", "missing"), want))
-            elif path.read_text() != want:
+            elif not _same(path, want):
                 out.append((Drift(r, g["target"], f"generated {g['source']}", "differs"), want))
     return out
 
@@ -295,9 +309,7 @@ def apply(ws, templates):
         (ws / d.repo / d.target).write_text(_compose(blk, want, text))
         changed.append(d)
     for d, want in _generated_drift(ws, templates, audit.repositories(ws)):
-        path = ws / d.repo / d.target
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(want)
+        _write(ws / d.repo / d.target, want)
         changed.append(d)
     for d in check(ws, templates):
         if d.template in ("block", sync_nested.TEMPLATE) or d.template.startswith("generated "):
@@ -343,6 +355,8 @@ def _main(argv):
     mode.add_argument("--check", action="store_true")
     mode.add_argument("--apply", action="store_true")
     ap.add_argument("--dry-run", action="store_true", help="with --apply: name what it would write; write nothing")
+    ap.add_argument("--repo", metavar="PATH", help="with --check: report only the repository at this workspace path "
+                    "(its manifest path, `.` for the workspace), as its own pre-commit does")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
     ws = pathlib.Path(args.workspace) if args.workspace else workspace.root()
@@ -353,8 +367,13 @@ def _main(argv):
         raise clikit.CliError("templates.not_found", f"no {templates / 'sync.toml'}",
                               "the templates folder holds sync.toml (the workspace's templates/)",
                               f"{TOOL} --check --templates DIR", status=2)
+    if args.repo and args.apply:
+        raise clikit.CliError("sync.usage", "--repo goes with --check only", "--apply repairs the whole workspace",
+                              f"{TOOL} --check --repo PATH", status=2)
     dry = args.apply and args.dry_run
     found = apply(ws, templates) if args.apply and not dry else check(ws, templates)
+    if args.repo:
+        found = [d for d in found if d.repo == args.repo.rstrip("/")]
     verb = "would write " if dry else "wrote " if args.apply else ""
     if args.json:
         print(json.dumps(check_result(found, "info" if args.apply else "fail", verb), indent=1))

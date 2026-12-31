@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/opendap-project/tools/blob/main/schemas/github-profile.schema.json",
+  "title": "The rows of the organisation profile's repository table (templates/github/profile.toml of the workspace)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "repository"],
+  "properties": {
+    "schema": {"const": "opendap.github-profile/v1"},
+    "omit": {
+      "description": "Names of public repositories of the workspace manifest that the table leaves out.",
+      "type": "array",
+      "items": {"type": "string", "pattern": "^[A-Za-z0-9._-]+$"},
+      "uniqueItems": true
+    },
+    "repository": {
+      "description": "One row per repository, in the order the profile shows them.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "area", "summary"],
+        "properties": {
+          "name": {"description": "The repository's name on GitHub, as the workspace manifest gives it.", "type": "string", "pattern": "^[A-Za-z0-9._-]+$"},
+          "area": {"description": "The group the row belongs to; consecutive rows of one area show it once.", "type": "string", "minLength": 1, "pattern": "^[^|\\n]+$"},
+          "summary": {"description": "What the repository holds, one line of Markdown.", "type": "string", "minLength": 1, "pattern": "^[^|\\n]+$"}
+        }
+      }
+    }
+  }
+}

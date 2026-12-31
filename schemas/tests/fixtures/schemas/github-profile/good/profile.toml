@@ -1,0 +1,12 @@
+schema = "opendap.github-profile/v1"
+omit = [".github"]
+
+[[repository]]
+name = "t1"
+area = "The T1"
+summary = "The OpenDAP T1"
+
+[[repository]]
+name = "rfcs"
+area = "Process"
+summary = "Proposals for cross-repository changes"
