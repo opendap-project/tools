@@ -82,6 +82,17 @@ def main():
     op_again = os.path.join(d, "again.kicad_pcb")
     kicadboard.apply(bp, sys.argv[2], sys.argv[1], op_again)
     out["byte_identical"] = open(op, "rb").read() == open(op_again, "rb").read()
+    # one track moved: only that track's lines change
+    r_moved = json.load(open(sys.argv[2]))
+    r_moved["tracks"][0]["points"][-1][0] += 0.5
+    rm = os.path.join(d, "moved.json")
+    json.dump(r_moved, open(rm, "w"))
+    op_moved = os.path.join(d, "moved.kicad_pcb")
+    kicadboard.apply(bp, rm, sys.argv[1], op_moved)
+    import difflib
+    a_lines, b_lines = open(op).read().splitlines(), open(op_moved).read().splitlines()
+    out["moved_diff_lines"] = sum(1 for x in difflib.unified_diff(a_lines, b_lines, n=0)
+                                  if x[:1] in "+-" and x[:3] not in ("+++", "---"))
     spec = os.path.join(d, "spec.json")
     json.dump({"prefix": "ZONE_", "corridor": "ZONE_CORRIDOR", "groups": {
         "ZONE_A": {"allowed": ["ZONE_A"]},

@@ -45,6 +45,11 @@ class KiCadSide(unittest.TestCase):
     def test_apply_twice_saves_the_same_file(self):
         self.assertTrue(self.out["byte_identical"])
 
+    def test_a_small_change_gives_a_small_diff(self):
+        # the moved segment: its end point and its UUID, removed and added (at most 2 x 3 lines when it moves)
+        self.assertLessEqual(self.out["moved_diff_lines"], 6)
+        self.assertGreater(self.out["moved_diff_lines"], 0)
+
     def test_a_stacked_via_becomes_one_microvia_per_level(self):
         self.assertEqual(self.out["vias"], [["F.Cu", "In1.Cu", True, 0.1], ["In1.Cu", "In2.Cu", True, 0.125]])
 
