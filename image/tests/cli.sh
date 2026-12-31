@@ -59,6 +59,12 @@ run "$root/bin/odw-image" build nope --dry-run --json
 
 run "$root/bin/odw-security-check" --json
 [ "$rc" = 2 ] && [ "$(json_schema "$out")" = opendap.error/v1 ] || fail "security-check without manifests: exit $rc, $out"
+# --due reads only the record it is given: no checkout, no network, nothing written.
+run "$root/bin/odw-security-check" --due --record "$tmp/no-record" --json
+[ "$rc" = 1 ] && [ "$(json_schema "$out")" = opendap.check-result/v1 ] && [ ! -e "$tmp/no-record" ] || fail "security-check --due without a record: exit $rc, $out"
+date +%s > "$tmp/record"
+run "$root/bin/odw-security-check" --due --record "$tmp/record"
+[ "$rc" = 0 ] || fail "security-check --due after a run: exit $rc, $out"
 
 [ "$fails" = 0 ] && echo "tests/cli.sh: every case passes" >&2
 [ "$fails" = 0 ]

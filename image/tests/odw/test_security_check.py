@@ -101,3 +101,72 @@ def test_the_record_never_follows_a_link(tmp_path):
     sc.record_run(str(real), "run\n")
     assert (real / "security-check").read_text() == "run\n" and not (real / "security-check").is_symlink()
     assert not (tmp_path / "victim").exists()
+
+
+# --due: whether the periodic check is due, from the run record; offline, no blackbird checkout needed.
+
+def _due(argv, capsys):
+    code = sc.run(["--due", *argv])
+    return code, capsys.readouterr()
+
+
+def test_due_without_a_record_is_due_and_never_ran(tmp_path, monkeypatch, capsys):
+    monkeypatch.delenv("ODAP_BLACKBIRD_DIR", raising=False)
+    monkeypatch.setattr(sc, "index", lambda *a: pytest.fail("--due never downloads"))
+    code, out = _due(["--record", str(tmp_path / "missing"), "--json"], capsys)
+    doc = json.loads(out.out)
+    assert code == 1 and doc["schema"] == "opendap.check-result/v1"
+    (r,) = doc["results"]
+    assert (r["id"], r["verdict"], r["value"]) == ("due", "fail", None)
+    assert "never" in r["message"]
+
+
+def test_due_follows_the_interval(tmp_path, monkeypatch, capsys):
+    rec = tmp_path / "security-check"
+    now = 1_800_000_000
+    monkeypatch.setattr(sc.time, "time", lambda: now)
+    rec.write_text(f"{now - 3 * 86400}\n0 updates\nqemu.manifest\n")
+    code, out = _due(["--record", str(rec), "--json"], capsys)
+    (r,) = json.loads(out.out)["results"]
+    assert (code, r["verdict"], r["value"]) == (0, "pass", 3)
+    code, out = _due(["--record", str(rec), "--interval-days", "2", "--json"], capsys)
+    (r,) = json.loads(out.out)["results"]
+    assert (code, r["verdict"], r["value"]) == (1, "fail", 3)
+    assert "3 days ago" in r["message"]
+    code, out = _due(["--record", str(rec)], capsys)
+    assert code == 0 and out.out.startswith("Not due:")
+    assert not (tmp_path / ".state").exists()  # --due records nothing
+
+
+def test_due_defaults_to_the_record_a_run_writes(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("ODAP_WORKSPACE_DIR", str(tmp_path))
+    monkeypatch.setattr(sc.workspace, "root", lambda *a: tmp_path)
+    (tmp_path / ".state").mkdir()
+    (tmp_path / ".state/security-check").write_text(f"{int(sc.time.time())}\n")
+    code, _ = _due(["--json"], capsys)
+    assert code == 0
+
+
+def test_due_with_an_unreadable_record_is_due(tmp_path, capsys):
+    rec = tmp_path / "security-check"
+    rec.write_text("not a time\n")
+    code, out = _due(["--record", str(rec), "--json"], capsys)
+    assert code == 1 and json.loads(out.out)["results"][0]["value"] is None
+
+
+def test_due_never_reads_through_a_link(tmp_path, capsys):
+    real = tmp_path / "real"
+    real.write_text("1\n")
+    (tmp_path / "link").symlink_to(real)
+    with pytest.raises(clikit.CliError) as e:
+        sc.run(["--due", "--record", str(tmp_path / "link")])
+    assert (e.value.code, e.value.status) == ("record.unsafe", 2)
+
+
+@pytest.mark.parametrize("argv", [["--due", "--interval-days", "0"], ["--due", "--interval-days", "x"],
+                                  ["--interval-days", "3"], ["--record", "r"], ["--due", "--dry-run"]])
+def test_due_options_are_checked(argv):
+    # --record and --interval-days belong to --due; --due never records, so --dry-run with it is a usage error too.
+    with pytest.raises(clikit.CliError) as e:
+        sc.run(argv)
+    assert (e.value.code, e.value.status) == ("input.invalid", 2)

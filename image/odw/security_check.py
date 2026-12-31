@@ -3,9 +3,10 @@
 Reads every built image's package manifest (blackbird os/image/mkosi.output/*.manifest, found
 through ODAP_BLACKBIRD_DIR or the workspace's blackbird row), downloads the current
 package indexes and lists every package with a newer version available. Records the run in
-<workspace>/.state/security-check so the weekly reminder knows when it last ran.
+<workspace>/.state/security-check so the weekly reminder knows when it last ran. --due only reads that
+record (or the one --record names) and says whether the next check is due: no checkout, no download, no write.
 
-Exit code: 0 = up to date, 1 = updates available, 2 = error.
+Exit code: 0 = up to date (--due: not due), 1 = updates available (--due: due), 2 = error.
 """
 import configparser
 import datetime
@@ -135,6 +136,62 @@ def record_run(state, text):
     os.replace(tmp, os.path.join(state, "security-check"))
 
 
+INTERVAL_DAYS = 7
+
+
+def last_run(record):
+    """The time of the last run in a record (its first line, Unix seconds), or None when there is no record or it
+    does not start with one. Never read through a link, nor a file another user owns."""
+    try:
+        st = os.lstat(record)
+    except FileNotFoundError:
+        return None
+    if os.path.islink(record) or not os.path.isfile(record) or st.st_uid != os.getuid():
+        raise clikit.CliError("record.unsafe", f"{record} is not a file this user owns",
+                              "the run record is read only from the user's own file, never through a link",
+                              f"ls -l {record}", status=2)
+    with open(record, encoding="utf-8", errors="replace") as f:
+        first = f.readline().strip()
+    return int(first) if first.isdigit() else None
+
+
+def due_result(record, interval_days, now):
+    """opendap.check-result/v1 with one result `due`: fail when the last run is interval_days or more ago, or
+    unknown; value is its age in whole days (None when it never ran)."""
+    last = last_run(record)
+    age = None if last is None else int((now - last) // 86400)
+    due = age is None or age >= interval_days
+    when = "never" if age is None else f"{age} days ago"
+    verb = "Due" if due else "Not due"
+    result = {"id": "due", "rule": f"every {interval_days} days", "verdict": "fail" if due else "pass",
+              "message": f"{verb}: the last security check ran {when} (every {interval_days} days)", "value": age}
+    return {"schema": "opendap.check-result/v1", "tool": {"name": TOOL}, "subject": {"path": str(record)},
+            "generated": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "results": [result]}
+
+
+def default_record():
+    ws = workspace.root(os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(state_dir(ws), "security-check")
+
+
+def state_dir(ws):
+    return os.path.join(str(ws) if ws else os.path.expanduser("~/.local/state/opendap"), ".state")
+
+
+def run_due(args):
+    if args.dry_run:
+        raise clikit.CliError("input.invalid", "--due records nothing: --dry-run does not apply",
+                              "--due only reads the record", f"{TOOL} --due", status=2)
+    if args.interval_days < 1:
+        raise clikit.CliError("input.invalid", f"--interval-days {args.interval_days}: at least 1",
+                              "the interval is a whole number of days", f"{TOOL} --due --interval-days 7", status=2)
+    doc = due_result(args.record or default_record(), args.interval_days, time.time())
+    (r,) = doc["results"]
+    print(json.dumps(doc) if args.json else r["message"])
+    return 1 if r["verdict"] == "fail" else 0
+
+
 def check_result(newer):
     results = [{"id": f"{label}/{name}", "rule": f"trixie-{label}", "verdict": "fail",
                 "message": f"{name}: {have} -> {new}", "value": new} for label, name, have, new in sorted(newer)]
@@ -179,10 +236,23 @@ def newer_versions(installed, archives):
 def run(argv):
     ap = clikit.Parser(prog=TOOL, summary=clikit.summary("security-check", _tools_toml()),
                        description=__doc__.split("\n\n")[1],
-                       examples=["odw security-check", "odw security-check --json --dry-run"])
+                       examples=["odw security-check", "odw security-check --json --dry-run",
+                                 "odw security-check --due --json"])
     ap.add_argument("--json", action="store_true", help="opendap.check-result/v1: one fail per newer package")
     ap.add_argument("--dry-run", action="store_true", help="do not record the run in .state/security-check")
+    ap.add_argument("--due", action="store_true",
+                    help="only say whether the next check is due, from the run record (exit 1 when due)")
+    ap.add_argument("--record", metavar="FILE", help="with --due: the run record to read (default: the one a run writes)")
+    ap.add_argument("--interval-days", type=int, metavar="N",
+                    help=f"with --due: days between checks (default {INTERVAL_DAYS})")
     args = ap.parse_args(argv)
+    if not args.due and (args.record is not None or args.interval_days is not None):
+        raise clikit.CliError("input.invalid", "--record and --interval-days go with --due",
+                              "they only choose what --due reads", f"{TOOL} --due --record FILE", status=2)
+    if args.due:
+        if args.interval_days is None:
+            args.interval_days = INTERVAL_DAYS
+        return run_due(args)
     repo = os_dir()
     if not repo:
         raise clikit.CliError("repo.not_found", "no blackbird checkout with os/", "the images are built from blackbird's os/",
@@ -193,8 +263,7 @@ def run(argv):
                               "build an image first", "odw image build", status=2)
     installed = installed_packages(manifests)
     newer = newer_versions(installed, indexes(mirror(repo)))
-    ws = workspace.root(os.path.dirname(os.path.abspath(__file__)))
-    state = os.path.join(str(ws) if ws else os.path.expanduser("~/.local/state/opendap"), ".state")
+    state = state_dir(workspace.root(os.path.dirname(os.path.abspath(__file__))))
     if args.dry_run:
         print(f"{TOOL}: would record the run in {os.path.join(state, 'security-check')}", file=sys.stderr)
     else:
