@@ -74,10 +74,16 @@ def pin_findings(part):
             if norm(name) != norm(table[n])]
 
 
-def part_record_errors(pt):
+def part_record_errors(pt, required=False):
     """Schema of [part] lifecycle = {status, source, read, note?} (source and read may be left out
-    only with status "Not stated") and second_sources = [{part, note?}, ...] ([] = none found)."""
+    only with status "Not stated") and second_sources = [{part, note?}, ...] ([] = none found). With `required`
+    (every generator and BGA part, P-58) both fields must be present."""
     errs = []
+    if required:
+        if "lifecycle" not in pt:
+            errs.append("lifecycle: missing (PLIB-003)")
+        if "second_sources" not in pt:
+            errs.append("second_sources: missing ([] when none is named)")
     lc = pt.get("lifecycle")
     if lc is not None:
         if not isinstance(lc, dict) or not set(lc) <= {"status", "source", "read", "note"}:
@@ -147,7 +153,7 @@ def findings(parts, data, everything=True):
     for part in parts:
         known.add(pin_table_path(part))
         out += pin_findings(part)
-        out += [f"{part['_path']}: {e}" for e in part_record_errors(part["part"])]
+        out += [f"{part['_path']}: {e}" for e in part_record_errors(part["part"], required=True)]
     if not everything:
         return out
     for path in sorted(glob.glob(os.path.join(data, "parts", "*", "pins", "*.toml"))):
@@ -156,7 +162,7 @@ def findings(parts, data, everything=True):
     gen = {part["part"].get("mpn") for part in parts}
     for path, pt in bga_records(data):
         gen.add(pt.get("mpn"))
-        out += [f"{path}: {e}" for e in part_record_errors(pt)]
+        out += [f"{path}: {e}" for e in part_record_errors(pt, required=True)]
     for path, rec in records(data):
         out += [f"{path}: {e}" for e in record_errors(rec, gen)]
     return out

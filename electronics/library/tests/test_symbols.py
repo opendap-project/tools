@@ -11,7 +11,7 @@ import unittest
 
 import libenv  # noqa: F401  the library under test (ODAP_LIBRARY_DATA, ODAP_LIBRARY_OUT)
 from libcheck import (  # noqa: E402
-    BAD_SYMBOL, HERE, LIFECYCLE_EXPECTED, PARTS, PIN_LENGTHS, PRODUCT_CONTENT, ROOT, SECOND_SOURCES_EXPECTED,
+    BAD_SYMBOL, HERE, PARTS, PIN_LENGTHS, PRODUCT_CONTENT, ROOT,
     all_part_records, find, fp_path, is_copper_pad, kigen, load_pin_table, norm, parse,
     part_record_errors, pin_length_for, pin_table_errors, pin_table_path, read_fp, record_errors, sym_of, sym_pins,
     symbol_findings,
@@ -75,10 +75,9 @@ class Symbols(unittest.TestCase):
         for pt in records:
             with self.subTest(part=pt["mpn"]):
                 self.assertEqual(part_record_errors(pt), [])
-        have_lc = {pt["mpn"] for pt in records if "lifecycle" in pt}
-        have_ss = {pt["mpn"] for pt in records if "second_sources" in pt}
-        self.assertEqual(LIFECYCLE_EXPECTED - have_lc, set(), "lifecycle missing")
-        self.assertEqual(SECOND_SOURCES_EXPECTED - have_ss, set(), "second_sources missing")
+        every = {pt["mpn"] for pt in records}  # P-58: every part carries both fields
+        self.assertEqual(every - {pt["mpn"] for pt in records if "lifecycle" in pt}, set(), "lifecycle missing")
+        self.assertEqual(every - {pt["mpn"] for pt in records if "second_sources" in pt}, set(), "second_sources missing")
 
     def test_no_product_content(self):  # libs README: a part's data says what the part is
         """No product content in the library data: no BOM line or version, no product ADR, no T1 use,
@@ -104,6 +103,10 @@ class Symbols(unittest.TestCase):
                 "second_sources": [{"part": "X1", "note": "same land"}]}
         self.assertEqual(part_record_errors(good), [])
         self.assertEqual(part_record_errors({"lifecycle": {"status": "Not stated"}, "second_sources": []}), [])
+        self.assertEqual(part_record_errors({}), [])  # optional unless required
+        self.assertEqual(part_record_errors({}, required=True),
+                         ["lifecycle: missing (PLIB-003)", "second_sources: missing ([] when none is named)"])
+        self.assertEqual(part_record_errors(good, required=True), [])
         for bad in ({"lifecycle": {"status": "Active"}},
                     {"lifecycle": {"status": "Active", "source": "TI", "read": "Oct 2026"}},
                     {"lifecycle": {"status": "Active", "source": "TI", "read": "2026-10-24", "stock": 5}},

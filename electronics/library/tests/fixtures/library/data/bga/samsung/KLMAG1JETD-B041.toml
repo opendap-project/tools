@@ -14,6 +14,8 @@ reference = "U"
 description = "eMMC 5.1 managed NAND, 16 GB, HS400, VCCQ 1.70-1.95 V or 2.7-3.6 V, VCC 2.7-3.6 V, 153FBGA 11.5 x 13 x 0.8 mm"
 keywords = "eMMC flash NAND Samsung 153FBGA"
 datasheet = "https://datasheet.lcsc.com/datasheet/pdf/d4518653d9abcd1b59554b92cea5e788.pdf"
+lifecycle = { status = "Not stated", source = "Samsung product page, https://semiconductor.samsung.com/estorage/emmc/emmc-5-1/klmag1jetd-b041/", read = "2026-12-31", note = "the part page now redirects to the eMMC category page, which gives no status for the part (other eMMC part pages redirect the same way)" }
+second_sources = []
 pins = "KLMxGxJETD-B041-pins.csv"         # DS p. 5, Figure 1 (names; NC and RFU balls included)
 ballmap = "KLMxGxJETD-B041-ballmap.txt"   # DS p. 5, Figure 1, ball by ball
 

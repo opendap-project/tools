@@ -174,12 +174,8 @@ from datacheck import (  # noqa: E402,F401  the engine's data checks, run by kig
 
 # ---------------------------------------------------------------- lifecycle and second sources (PLIB-003)
 
-# The parts whose lifecycle or second sources were recorded when the fields were introduced
-# (2026-10-27); each must keep the field. The data says "Not stated" or [] when the source said none.
-LIFECYCLE_EXPECTED = {"SN74AUC1G74DCUR", "SN74LVC2G66DCUR", "TPS6286910CRQYR", "K4UBE3D4AB-MGCL"}
-SECOND_SOURCES_EXPECTED = {"70-9258-001-120-006", "LBES5PL2EL-923", "NSC5083D-22.5792M", "SJ2-35954D-SMT-TR",
-                           "LMR33630CRNXR", "SN74AUC1G74DCUR", "SN74AXC1T45DCKR", "SN74LVC2G66DCUR",
-                           "TPS6286910CRQYR", "MT53E1G32D2FW-046 IT:C"}
+# Every generator, BGA and record part carries lifecycle and second_sources (P-58, 2026-12-31): kigen --check
+# refuses a part without them (datacheck.findings).
 
 
 from productcontent import PRODUCT_CONTENT  # noqa: E402,F401  the product-content pattern (kigen --manifest)

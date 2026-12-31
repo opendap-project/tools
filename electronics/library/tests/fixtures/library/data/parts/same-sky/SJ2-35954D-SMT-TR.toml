@@ -29,6 +29,7 @@ description = "3.5 mm 4-conductor (TRRS) audio jack, right angle, SMT, tip and r
 keywords = "audio jack 3.5mm TRRS headphone SMT switch Same Sky SJ2-3595"
 datasheet = "https://www.sameskydevices.com/product/resource/sj2-3595x-smt.pdf"
 datasheet_rev = "SJ2-3595X-SMT rev 1.05, 09/12/2024"
+lifecycle = { status = "Not stated", source = "Same Sky product page, https://www.sameskydevices.com/product/interconnect/connectors/audio-connectors/jacks/sj2-35954d-smt-tr", read = "2026-12-31", note = "not on the Same Sky EOL notification list (https://www.sameskydevices.com/quality/eol-notifications); the sibling SJ2-35954C-SMT-TR is (EOL-081822-01, 2022-08-18)" }
 second_sources = [{ part = "SJ2-35894D-SMT-TR" }]
 sheet_pins = "none: the sheet has no pinout (datasheet not downloaded there); pins from the SJ2-3595x-SMT datasheet rev 1.05, listed in parts/manifest.toml (the earlier URL returned 404)"
 notes = [
