@@ -1,0 +1,20 @@
+# The pinned Freerouting release odw route runs (upstream https://github.com/freerouting/freerouting, GPL-3.0).
+# The CLI build is a native executable: no JDK. Each sha256 is the release's own checksums file
+# (freerouting-cli-<version>-checksums.txt), checked again on every download.
+version = "2.6.0"
+
+[platform.darwin-arm64]
+url = "https://github.com/freerouting/freerouting/releases/download/v2.6.0/freerouting-cli-2.6.0-macos-arm64.tar.gz"
+sha256 = "3ddca95100520dcb8390e88c6b35ea0609a33e58c4c1892cc78f37f7a645ff5e"
+
+[platform.darwin-x86_64]
+url = "https://github.com/freerouting/freerouting/releases/download/v2.6.0/freerouting-cli-2.6.0-macos-x64.tar.gz"
+sha256 = "f10fc56f6a3683a1de179707713e6604da7422ab0b9d16ba53b10a4d7c763ee5"
+
+[platform.linux-aarch64]
+url = "https://github.com/freerouting/freerouting/releases/download/v2.6.0/freerouting-cli-2.6.0-linux-arm64.tar.gz"
+sha256 = "fdbe82a36a1ae1e937819670630cfb5d05e6844850afc0144792e5d6c4ca9ab5"
+
+[platform.linux-x86_64]
+url = "https://github.com/freerouting/freerouting/releases/download/v2.6.0/freerouting-cli-2.6.0-linux-x64.tar.gz"
+sha256 = "dafccebde17577c6752e755eaba40504a6b37df03842b57be8b1bc9d17132445"

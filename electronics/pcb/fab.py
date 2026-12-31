@@ -25,8 +25,10 @@ Usage: odw pcb fab PROJECT.kicad_pro [--out DIR] [--skip-checks] [--json] [--var
                        [--stackup STACKUP.toml] [--notes FAB-NOTES.toml] [--title TEXT]
        odw pcb fab PROJECT.kicad_pro --check | --dry-run
 Output (default): <project dir>/fab/<name>-<git describe>/  (fab/ is never committed)
---check (or --dry-run) runs only the checks the package needs (the project's files, ERC and DRC) and
-writes nothing. --json prints opendap.fab-package/v1 (name, revision, out, files) on stdout and the
+--check (or --dry-run) runs only the checks the package needs (the project's files, ERC, DRC and the drill
+gate) and writes nothing. The drill gate (O-04, pcb/fab/drillpairs.py) needs a drill file for every via layer
+pair besides the through pair (each laser, blind or buried pair the board's vias use).
+--json prints opendap.fab-package/v1 (name, revision, out, files) on stdout and the
 progress on stderr. ERC and DRC run through ../hooks/kicad-check.sh, the kicad-erc and kicad-drc hooks' engine.
 Flex mode (RFC 0023 §4): when <project>.craft.toml says process = "flex" or "rigid-flex", the checks add
 pcb/flexfab.py's fab gate (role layers named, bend areas named, fab notes, the fab's coverlay expansion) and
@@ -226,6 +228,41 @@ def gerbers(p, out, log, flex):
         subprocess.run(p.flex("--table"), stdout=fh)
 
 
+def drill_pairs(p):
+    """The board's via layer pairs besides the through pair, read from its file (pcb/fab/drillpairs.py)."""
+    sys.path.insert(0, os.path.join(HERE, "pcb", "fab"))
+    import drillpairs
+    with open(p.pcb, encoding="utf-8", errors="replace") as fh:
+        vias = drillpairs.board_vias(fh.read())
+    return drillpairs, vias, drillpairs.pairs(vias, 2)
+
+
+def drill_gate(p, drill_dir):
+    """O-04: one drill file per via layer pair that is not the through pair."""
+    dp, vias, pairs = drill_pairs(p)
+    if not pairs:
+        return
+    files = os.listdir(drill_dir) if os.path.isdir(drill_dir) else []
+    short = dp.missing(p.name, vias, 2, files)
+    if short:
+        fail(f"{ME}: no drill file for the via layer pair(s) " + ", ".join(f"{a}-{b}" for a, b in short))
+    say(f"== Drill files: {len(pairs)} layer pair(s) besides the through holes, each with its file")
+
+
+def drill_check(p):
+    """--check: for a board with vias besides the through pair, a drill export into a scratch folder, then the
+    drill gate."""
+    if not drill_pairs(p)[2]:
+        return
+    work = tempfile.mkdtemp()
+    try:
+        run([p.cli, "pcb", "export", "drill", "--output", f"{work}/drill/", "--format", "excellon",
+             "--excellon-units", "mm", p.pcb], os.path.join(work, "kicad-cli.log"))
+        drill_gate(p, os.path.join(work, "drill"))
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def paste(p, out, log, work):
     """The paste layers replotted without the parts not fitted, and the board facts (board.py, KiCad's Python)."""
     say("== Paste without the parts not fitted, board facts")
@@ -340,6 +377,7 @@ def package(p, o, flex, out_fd):
     work = tempfile.mkdtemp()
     try:
         paste(p, out, log, work)
+        drill_gate(p, f"{out}/gerbers")
         assembly(p, out, log)
         documents(p, o, out, log, work, flex)
         manifest(p, out)
@@ -378,6 +416,7 @@ def build(argv):
         if not (os.path.isfile(p.pcb) and os.path.isfile(p.sch)):
             fail(f"{ME}: {p.name} needs {p.name}.kicad_pcb and {p.name}.kicad_sch")
         checks(p, flex)
+        drill_check(p)
         say(f"== Checks pass: {p.name} ({p.rev}); nothing written")
         return
     if not o["skip"]:

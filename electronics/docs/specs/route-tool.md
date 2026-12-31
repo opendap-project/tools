@@ -1,0 +1,76 @@
+# Route tool
+
+- **Status:** draft
+- **Tool:** `odw route` ([`bin/odw-route`](../../bin/odw-route), the engine in [`pcb/route/`](../../pcb/route/): `route.py` the command, `routeprofile.py` the profile, `specctra.py` the DSN and SES reader and writer, `dsn.py` the DSN rewrite, `ses.py` the session reader, `lengths.py` the length report, `install.py` the pinned router, `kicadboard.py` the KiCad side); KiCad 10's Python (pcbnew) for the board, Python 3.11 or later for the rest.
+
+`odw route` routes a KiCad board with [Freerouting](https://github.com/freerouting/freerouting) (GPL-3.0) in stages and keeps the result as data. A routing run writes **route data**: the tracks and vias it added, in the board's own coordinates, with the digest of the placement it was routed against. A board's build applies route data to the placed board, so the routed board stays a generated file whose check is fast, while the autorouter, which is slow, runs only when the placement or the profile changes. Nothing in the tool names a board: the layers, vias, classes and stages are in the board's **route profile**.
+
+## Commands
+
+```sh
+odw route install [--check]
+odw route dsn BOARD PROFILE.toml [--stage S] [--wiring ROUTE.json] --out OUT.dsn
+odw route run BOARD PROFILE.toml [--stage S] [--wiring ROUTE.json] --out ROUTE.json \
+    [--passes N] [--heap 4g] [--max-minutes M] [--load-pause HIGH:LOW|off] [--keep DIR]
+odw route apply BOARD ROUTE.json PROFILE.toml [--out OUT.kicad_pcb] [--keep-copper]
+odw route merge OUT.json ROUTE.json...
+odw route report ROUTE.json PROFILE.toml [--json]
+```
+
+| Command | What it does |
+|---|---|
+| `install` | Fetches the pinned Freerouting CLI ([`pcb/route/freerouting.toml`](../../pcb/route/freerouting.toml): version, URL and sha256 per platform, from the release's own checksums file) through core's verified fetch cache into `~/.cache/opendap/freerouting/<version>/`. The CLI build is a native executable and needs no JDK. `--check` installs nothing. `ODAP_FREEROUTING` names another executable |
+| `dsn` | Exports the board's Specctra DSN with KiCad and rewrites it for the profile and stage (below) |
+| `run` | `dsn`, then Freerouting under `nice -n 10` on one thread with the heap cap, then the session read back into route data. With `[confine]`, one Freerouting run per zone group (below), each with the earlier groups' copper protected. `--wiring` adds earlier stages' route data as protected copper. `--max-minutes` stops a run that takes longer (exit 1); `--load-pause HIGH:LOW` (8:6 by default, `off` to disable) starts the router only once the machine's 1-minute load is below LOW, suspends it (SIGSTOP) while the load is above HIGH and resumes it below LOW, for a shared machine |
+| `apply` | Removes the board's tracks, vias and the zones an earlier apply wrote, `POUR_` and `ROUTE_` (unless `--keep-copper`) and writes the route data's: each segment at its width, each via as the profile's padstack, a via with a `stack` as one microvia per laser level at the same position. A through via of a net with no plane (the profile's, a zone on the board or in the route data) drops its unused inner pads. A track of a pour class becomes a zone `POUR_<net>` of the class's pour width along it (solid pad connection, islands removed); `--fill` fills every zone |
+| `merge` | Joins route data of several stages; refuses files routed against different placements |
+| `report` | Length, delay and via count per net, and the profile's `[[match]]` groups checked; exit 1 when a group fails |
+
+Exit status: 0 done, 1 a check failed or the router did not finish, 2 a usage, profile or tool error (`input.invalid`, `profile.invalid`, `kicad.failed`, `freerouting.missing`, `route.mixed`).
+
+## The DSN rewrite
+
+KiCad's export carries one through via with the net classes' single width and no planes. The rewrite:
+
+1. Marks every copper layer that is not a signal layer as a power layer, so the autorouter does not route on it.
+2. Replaces KiCad's via padstack with the profile's (a blind span is a padstack on every layer of its span) and sets the default width and clearance.
+3. Gives each net class its layers (`use_layer`), vias (`use_via`), clearance and **widest width**: the class routes at its widest, and `ses.py` draws each track at the class's width on its layer, so narrowing on a layer only adds clearance.
+4. Adds the planes over the board outline (or their polygon) and the keep-outs.
+5. Keeps the stage's nets and the plane nets; the other nets' pads stay as obstacles.
+6. Adds the copper of earlier stages as protected wiring.
+
+## Zone confinement
+
+A zoned board keeps each net inside the zones its zone classes name (a net class per zone, as KiCad 10 lets a net carry several classes). With `[confine]`, `run` groups the stage's nets by their zone classes; a net with a shared class, or with no zone class, has no restriction. For each group, KiCad's polygon operations give the forbidden area on each layer: every rule area named with the prefix that is not one of the group's zones, minus the corridor areas, plus the `[[area_rule]]` areas the group's classes may not enter; every pad, grown by 0.05 mm, is cut out (Freerouting drops a keep-out that encloses a routable pin). Those polygons become the group's keep-outs. Groups run largest first. KiCad's own export turns every rule area into a keep-out whatever its restrictions; the rewrite drops them, and a power layer with no plane gets a wire keep-out over the board, so no wire runs on it.
+
+## Route profile
+
+Lengths in mm, in the board's KiCad coordinates (y down). `schema = "opendap.route-profile/v1"`.
+
+| Key | Meaning |
+|---|---|
+| `copper_layers` | The board's copper layers, top to bottom (checked against the board) |
+| `signal_layers` | The layers the autorouter routes on |
+| `delay_ps_per_mm` | Delay per signal layer, for the report: a group that changes layers is matched in delay |
+| `[default]` | `width_mm`, `clearance_mm`, `vias` (names) for nets of no profile class |
+| `[[via]]` | `name`, `layers` (its span, two copper layers), `pad_mm`, `drill_mm`, optional `stack` (entries with `layers`, `pad_mm`, `drill_mm`: the microvias `apply` draws) |
+| `[[class]]` | `name` (a KiCad net class; a net takes the first of its classes the profile has), `layers`, `width_mm` (one value or a table per layer), `clearance_mm`, `vias`, optional `pour_width_mm` (one value or per layer: the class is a pour class) |
+| `pour_priority`, `pour_min_width_mm` | The zone priority and minimum fill width of the pours `apply` writes (10 and 0.1 mm by default) |
+| `[[area_rule]]` | `area` (a rule area's name), optional `layers`, `allowed_classes`, `allowed_nets`, `kind` (`keepout`, `wire_keepout` or `via_keepout`): every other net keeps out of the area |
+| `[[plane]]` | `net`, `layers`, optional `polygon_mm` (default: the board outline) |
+| `[[keepout]]` | `layers`, `rect_mm` `[x0, y0, x1, y1]` or `polygon_mm` |
+| `[confine]` | `prefix` (zone class and rule area prefix), `corridor` (the corridor rule areas' name), `shared` (classes with no restriction), `free_nets` (nets never confined, routed with the planes) |
+| `[[stage]]` | `name`, `nets` (patterns on net names, or `class:<name>`), optional `exclude`, optional `keepout` (as `[[keepout]]`, for this stage only); or `names` (exact net names) |
+| `[[match]]` | `name`, `nets` (patterns), optional `reference` (patterns), `max_skew_mm`, `max_length_mm`, `max_vias`, `min_members` |
+
+## Pour classes
+
+Copper that a product rule sizes wider than the parts it joins (a battery path, a supply input) is a **pour**: the autorouter routes the class at its routing width and clearance, which keep a corridor free, and `apply` replaces each of its routes with a zone of the pour width along the route. The fill keeps clear of every other net's copper, so a pour narrows where other copper passes and never loses the corridor the route kept.
+
+## Route data
+
+`schema = "opendap.route/v1"`: `tracks` (each `net`, `layer`, `width_mm`, `points`, and `pour_width_mm` for a pour class), optional `zones` (each `net`, `layer`, `polygon_mm`: one ring or a list of rings, optional `name`, `priority`, `min_width_mm`: plane areas a scripted stage draws, written as zones `ROUTE_<name>`), `vias` (each `net`, `via` (a profile via name), `at`), `stage`, and `placement_digest`: the sha256 of every footprint's reference, position, rotation, side and pad nets, so a build can refuse route data routed against another placement.
+
+## Limits
+
+Freerouting routes no differential pairs and tunes no lengths: pairs, length-matched buses and dense escapes are routed by the board's own scripts (as route data or copper the board's build writes first) and protected in later stages. A net's reported length is the sum of its track segments, its route for a two-pin net.

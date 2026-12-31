@@ -10,7 +10,8 @@ setup.sh: set up an OpenDAP developer host (macOS); safe to run again
 usage: public/tools/env/setup.sh [--check [--json]]
 
   (none)    install and update everything: Homebrew packages, Git LFS, the Rust targets and cargo tools,
-            KiCad's Interactive HTML BOM, odw and opendap (with its plugins) on ~/.local/bin, the global Git ignore
+            KiCad's Interactive HTML BOM, Freerouting, odw and opendap (with its plugins) on ~/.local/bin, the global
+            Git ignore
   --check   install nothing: say what is missing, one line each, and exit 1 if anything is
   --json    with --check: one opendap.check-result/v1 document on stdout
   -h, --help  show this help
@@ -74,6 +75,7 @@ check() {
   for c in $cargo_tools; do
     if command -v "$c" >/dev/null 2>&1; then report ok "$c"; else report no "$c: cargo binstall -y --locked $c"; fi
   done
+  if "$here/../electronics/bin/odw-route" install --check >/dev/null 2>&1; then report ok "Freerouting (odw route)"; else report no "Freerouting (odw route): odw route install"; fi
   if [ -x "$HOME/.local/bin/odw" ]; then report ok "odw on ~/.local/bin"; else report no "odw on ~/.local/bin: run setup.sh"; fi
   for b in opendap $opendap_plugins; do
     if [ -x "$HOME/.local/bin/$b" ]; then report ok "$b on ~/.local/bin"; else report no "$b on ~/.local/bin: run setup.sh"; fi
@@ -127,6 +129,11 @@ if [ -x "$kicad_cli" ]; then
 else
   echo "KiCad 10 not found: install it from https://www.kicad.org/download/macos/" >&2
 fi
+
+echo "== Freerouting"
+# The autorouter odw route runs: the release pinned by sha256 in electronics/pcb/route/freerouting.toml (a native
+# build, no JDK), fetched through the verified fetch cache into ~/.cache/opendap/freerouting/.
+"$here/../electronics/bin/odw-route" install
 
 echo "== Design applications"
 for app in FreeCAD Blender; do

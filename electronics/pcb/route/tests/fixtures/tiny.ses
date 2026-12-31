@@ -1,0 +1,36 @@
+(session tiny.ses
+  (base_design tiny.dsn)
+  (routes
+    (resolution um 10)
+    (parser
+      (host_cad "KiCad's Pcbnew")
+      (host_version "10.0.7")
+    )
+    (library_out
+      (padstack "f-in2"
+        (shape (circle F.Cu 2750 0 0))
+        (attach off)
+      )
+    )
+    (network_out
+      (net "/DDR DQ0"
+        (wire
+          (path B.Cu 1880
+            55000 -50000
+            100000 -50000
+          )
+        )
+        (via "f-in2" 100000 -50000)
+        (wire
+          (path In2.Cu 1025
+            100000 -50000
+            145000 -50000
+          )
+        )
+      )
+      (net SIG
+        (wire (path F.Cu 1000 45000 -50000 45000 -80000 155000 -80000))
+      )
+    )
+  )
+)

@@ -1,0 +1,56 @@
+schema = "opendap.route-profile/v1"
+copper_layers = ["F.Cu", "In1.Cu", "In2.Cu", "B.Cu"]
+signal_layers = ["F.Cu", "In2.Cu", "B.Cu"]
+delay_ps_per_mm = { "F.Cu" = 6.0, "In2.Cu" = 7.0, "B.Cu" = 6.0 }
+
+[default]
+width_mm = 0.1
+clearance_mm = 0.1
+vias = ["through"]
+
+[[via]]
+name = "through"
+layers = ["F.Cu", "B.Cu"]
+pad_mm = 0.46
+drill_mm = 0.2
+
+[[via]]
+name = "f-in2"
+layers = ["F.Cu", "In2.Cu"]
+pad_mm = 0.275
+drill_mm = 0.125
+stack = [
+  { layers = ["F.Cu", "In1.Cu"], pad_mm = 0.25, drill_mm = 0.1 },
+  { layers = ["In1.Cu", "In2.Cu"], pad_mm = 0.275, drill_mm = 0.125 },
+]
+
+[[class]]
+name = "DDR_50SE"
+layers = ["In2.Cu", "B.Cu"]
+width_mm = { "In2.Cu" = 0.1025, "B.Cu" = 0.188 }
+clearance_mm = 0.31
+vias = ["f-in2", "through"]
+
+[[plane]]
+net = "GND"
+layers = ["In1.Cu"]
+
+[[keepout]]
+layers = ["In2.Cu"]
+rect_mm = [1.0, 1.0, 3.0, 2.0]
+
+[[stage]]
+name = "ddr"
+nets = ["class:DDR_50SE"]
+
+[[stage]]
+name = "rest"
+nets = ["*"]
+exclude = ["class:DDR_50SE"]
+
+[[match]]
+name = "byte0"
+nets = ["/DDR DQ*"]
+max_skew_mm = 1.0
+max_length_mm = 50
+max_vias = 2

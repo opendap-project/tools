@@ -1,0 +1,9 @@
+{
+ "schema": "opendap.route/v1",
+ "stage": "ddr",
+ "tracks": [
+  {"layer": "B.Cu", "net": "/DDR DQ0", "points": [[5.5, 5.0], [10.0, 5.0]], "width_mm": 0.188},
+  {"layer": "In2.Cu", "net": "/DDR DQ0", "points": [[10.0, 5.0], [14.5, 5.0]], "width_mm": 0.1025}
+ ],
+ "vias": [{"at": [10.0, 5.0], "net": "/DDR DQ0", "via": "f-in2"}]
+}

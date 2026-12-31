@@ -8,7 +8,7 @@ Officially supported: UNIX / POSIX systems. Tested on macOS only (TK-010, TK-011
 public/tools/env/setup.sh
 ```
 
-The script is safe to run again. It installs the Homebrew packages in [`Brewfile`](Brewfile), enables Git LFS, adds the Rust targets, installs the cargo tools and Interactive HTML BOM (inside KiCad's Python), builds `odw` (from [`workspace/`](../workspace/README.md)) and links it into `~/.local/bin`, and checks the design applications, QEMU and socket_vmnet.
+The script is safe to run again. It installs the Homebrew packages in [`Brewfile`](Brewfile), enables Git LFS, adds the Rust targets, installs the cargo tools and Interactive HTML BOM (inside KiCad's Python), installs the pinned Freerouting CLI (`odw route install`), builds `odw` (from [`workspace/`](../workspace/README.md)) and links it into `~/.local/bin`, and checks the design applications, QEMU and socket_vmnet.
 
 ## Installed
 
@@ -16,6 +16,7 @@ The script is safe to run again. It installs the Homebrew packages in [`Brewfile
 |---|---|
 | Design | KiCad 10, FreeCAD 1.1, Blender 5.2 (official installers) |
 | Fab outputs | `kicad-cli` (bundled with KiCad), Interactive HTML BOM |
+| Routing | Freerouting CLI (pinned native build, `odw route install`) |
 | Repository hygiene | pre-commit, REUSE, Git LFS, gh, jq, yq |
 | Simulation | ngspice; Python studies use `uv` with their own `pyproject.toml` |
 | Firmware | rustup targets for aarch64 Linux (glibc, musl), Cortex-M0+, Cortex-M33 and RISC-V; probe-rs, picotool, dfu-util, OpenOCD, tio, sigrok-cli |

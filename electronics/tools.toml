@@ -60,3 +60,11 @@ summary = "Generate a KiCad library's symbols, footprints and 3D model data from
 entry = "bin/odw-library"
 audience = "maintainer"
 stability = "preview"
+
+[[tool]]
+name = "route"
+summary = "Route a KiCad board in stages with the pinned Freerouting, as reproducible route data"
+entry = "bin/odw-route"
+audience = "maintainer"
+stability = "preview"
+probe = [{ call = ["report", "{root}/pcb/route/tests/fixtures/tiny-route.json", "{root}/pcb/route/tests/fixtures/tiny.toml", "--json"], reaches = "pcb/route/route.py" }]

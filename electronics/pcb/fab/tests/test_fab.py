@@ -20,6 +20,7 @@ FAB = os.path.dirname(HERE)
 PCB = os.path.dirname(FAB)
 sys.path.insert(0, FAB)
 
+import drillpairs  # noqa: E402
 import notes  # noqa: E402
 import stackdraw  # noqa: E402
 
@@ -123,6 +124,30 @@ class Notes(unittest.TestCase):
 
 
 @unittest.skipUnless(os.path.exists(KICAD_PY), "KiCad's Python not found")
+class DrillPairs(unittest.TestCase):
+    VIAS = [{"from": "F.Cu", "to": "B.Cu", "drill_mm": 0.2, "type": "1", "count": 9},
+            {"from": "In3.Cu", "to": "In4.Cu", "drill_mm": 0.125, "type": "2", "count": 3},
+            {"from": "In4.Cu", "to": "B.Cu", "drill_mm": 0.1, "type": "2", "count": 3}]
+
+    def test_every_pair_but_the_through_pair_needs_its_file(self):
+        self.assertEqual(drillpairs.pairs(self.VIAS, 6), [("In3.Cu", "In4.Cu"), ("In4.Cu", "B.Cu")])
+        files = ["b-PTH.drl", "b-NPTH.drl", "b-in4-back.drl"]
+        self.assertEqual(drillpairs.missing("b", self.VIAS, 6, files), [("In3.Cu", "In4.Cu")])
+        self.assertEqual(drillpairs.missing("b", self.VIAS, 6, files + ["b-in3-in4.drl"]), [])
+
+    def test_a_through_only_board_needs_no_pair_file(self):
+        self.assertEqual(drillpairs.missing("b", self.VIAS[:1], 6, ["b.drl"]), [])
+
+    def test_vias_read_from_the_board_file(self):
+        text = ('(kicad_pcb\n\t(via\n\t\t(at 1 2)\n\t\t(layers "F.Cu" "B.Cu")\n\t)\n'
+                '\t(via micro\n\t\t(at 1 2)\n\t\t(layers "In4.Cu" "B.Cu")\n\t)\n)')
+        self.assertEqual(drillpairs.board_vias(text), [{"from": "F.Cu", "to": "B.Cu"}, {"from": "In4.Cu", "to": "B.Cu"}])
+        self.assertEqual(drillpairs.pairs(drillpairs.board_vias(text), 2), [("In4.Cu", "B.Cu")])
+
+    def test_another_boards_file_does_not_count(self):
+        self.assertEqual(drillpairs.missing("b", self.VIAS[2:], 6, ["c-in4-back.drl"]), [("In4.Cu", "B.Cu")])
+
+
 class Board(unittest.TestCase):
     def test_facts_and_paste_without_the_parts_not_fitted(self):
         with tempfile.TemporaryDirectory() as tmp:
