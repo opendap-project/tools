@@ -297,6 +297,22 @@ class EndToEnd(unittest.TestCase):
         self.assertFalse(r.can_fetch("opendap-sourcing", "https://h/private/1"))
         self.assertIsNone(r.crawl_delay("other"))
 
+    def test_robots_hostile_input(self):
+        import time
+        R = channels.fetcher.Robots
+        r = R("User-agent: *\nDisallow: /" + "*a" * 2000 + "b\n")       # backtracking bait
+        t0 = time.time()
+        self.assertTrue(r.can_fetch("x", "https://h/" + "a" * 20000))
+        self.assertLess(time.time() - t0, 1.0)
+        for bad in ("nan", "inf", "-5", "x"):
+            self.assertIsNone(R("User-agent: *\nCrawl-delay: %s\n" % bad).crawl_delay("x"), bad)
+        f = channels.Fetcher(cache_dir=tempfile.mkdtemp())
+        f._robots["slow.example"] = R("User-agent: *\nCrawl-delay: 3600\n")
+        with self.assertRaises(channels.Refused):
+            f.get("https://slow.example/x")
+        self.assertTrue(R("User-agent: *\nDisallow: /a*c$\n").can_fetch("x", "https://h/abcd"))
+        self.assertFalse(R("User-agent: *\nDisallow: /a*c$\n").can_fetch("x", "https://h/abc"))
+
     def test_refused_channel_is_not_read(self):
         class F:
             def get(self, url, **kw):

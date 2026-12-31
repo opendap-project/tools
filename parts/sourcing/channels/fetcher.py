@@ -6,6 +6,7 @@ channel reports as not read, never as zero stock) and spaces requests by the hos
 is longer than its own delay. It names itself honestly in its User-Agent."""
 import hashlib
 import json
+import math
 import os
 import re
 import time
@@ -40,9 +41,13 @@ class Robots:
     ignored (Python's urllib.robotparser ends a group at a blank line and loses the rules after it); the
     group whose product token matches the client, else the "*" group; the longest matching rule wins, allow
     over disallow on a tie; "*" and a final "$" in a path pattern. Crawl-delay is read from the same group
-    (not in the RFC, honoured when present)."""
+    (not in the RFC, honoured when present). Wildcards are matched in linear time (no regex); at most
+    MAX_BYTES of the file are read (RFC 9309 §2.5 asks for at least 500 KiB)."""
+
+    MAX_BYTES = 512 * 1024
 
     def __init__(self, text):
+        text = text[:self.MAX_BYTES]
         self.groups = []                  # [(agents, [(allow, pattern)], crawl_delay)]
         agents, rules, delay, in_rules = [], [], None, False
         for raw in text.splitlines():
@@ -63,9 +68,11 @@ class Robots:
             elif key == "crawl-delay" and agents:
                 in_rules = True
                 try:
-                    delay = float(value)
+                    d = float(value)
                 except ValueError:
-                    pass
+                    continue
+                if math.isfinite(d) and d >= 0:
+                    delay = d
         if agents:
             self.groups.append((agents, rules, delay))
 
@@ -78,9 +85,24 @@ class Robots:
 
     @staticmethod
     def _matches(pattern, path):
+        """Whether a path pattern matches from the start of the path: "*" any run of characters, a final
+        "$" the end of the path. Linear in the pattern and path: each literal piece is found greedily."""
         anchored = pattern.endswith("$")
-        rx = "".join(".*" if c == "*" else re.escape(c) for c in (pattern[:-1] if anchored else pattern))
-        return re.match(rx + ("$" if anchored else ""), path) is not None
+        parts = (pattern[:-1] if anchored else pattern).split("*")
+        if not path.startswith(parts[0]):
+            return False
+        pos = len(parts[0])
+        if len(parts) == 1:
+            return not anchored or pos == len(path)
+        for piece in parts[1:-1]:
+            i = path.find(piece, pos)
+            if i < 0:
+                return False
+            pos = i + len(piece)
+        last = parts[-1]
+        if anchored:
+            return len(path) - len(last) >= pos and path.endswith(last)
+        return path.find(last, pos) >= 0
 
     def can_fetch(self, agent, url):
         u = urllib.parse.urlparse(url)
@@ -107,6 +129,8 @@ class Fetcher:
 
     # Seconds between two requests to one host. Digi-Key answers 429 to a faster pace.
     HOST_DELAY = {"www.digikey.com": 8.0}
+    # A Crawl-delay above this is read as the host not wanting this client's pace: the host is not asked.
+    MAX_CRAWL_DELAY = 60.0
 
     def __init__(self, cache_dir=DEFAULT_CACHE, offline=False, max_age_hours=24.0, delay=1.0,
                  timeout=40, retries=2, backoff_429=(60, 180)):
@@ -130,7 +154,7 @@ class Fetcher:
             req = urllib.request.Request(url, headers={"User-Agent": UA})
             try:
                 with urllib.request.urlopen(req, timeout=self.timeout) as r:
-                    self._robots[host] = Robots(r.read().decode("utf-8", "replace"))
+                    self._robots[host] = Robots(r.read(Robots.MAX_BYTES).decode("utf-8", "replace"))
             except urllib.error.HTTPError as e:
                 self._robots[host] = "all" if 400 <= e.code < 500 else "none"
             except (urllib.error.URLError, TimeoutError, OSError):
@@ -172,6 +196,10 @@ class Fetcher:
             # The host refused twice after backing off: stop asking it during this run.
             raise FetchError(f"{safe}: rate limited (HTTP 429), host not asked again this run")
         ok, crawl_delay = self.allowed(url)
+        if ok and crawl_delay is not None and crawl_delay > self.MAX_CRAWL_DELAY:
+            self.log.append({"url": safe, "error": "crawl delay over the limit"})
+            raise Refused(f"{safe}: not read (robots.txt Crawl-delay {crawl_delay:g} s, over "
+                          f"{self.MAX_CRAWL_DELAY:g} s, {now_iso()[:10]})")
         if not ok:
             self.log.append({"url": safe, "error": "refused by robots.txt"})
             raise Refused(f"{safe}: not read (refused by robots.txt, {now_iso()[:10]})")
