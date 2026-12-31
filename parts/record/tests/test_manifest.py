@@ -4,6 +4,7 @@ Run from parts/: python3 -m unittest discover -s record/tests
 """
 import os
 import pathlib
+import subprocess
 import sys
 import tempfile
 import tomllib
@@ -18,7 +19,7 @@ from record import manifest  # noqa: E402
 LEGACY = """# Header comment kept.
 
 [[file]]
-mpn = "MAX98357AETE+T"
+mpn = "EXA98357AETE+T"
 manufacturer = "Analog Devices"
 kind = "datasheet"
 url = "https://example.com/a.pdf"
@@ -27,7 +28,7 @@ sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
 redistributable = false
 
 [[file]]
-mpn = "MAX98357AETE+T"
+mpn = "EXA98357AETE+T"
 manufacturer = "Analog Devices"
 kind = "datasheet"
 url = ""
@@ -48,10 +49,15 @@ class Keys(unittest.TestCase):
         self.assertEqual(manifest.manufacturer_key("Würth Elektronik eiSos"), "wurth-elektronik-eisos")
         self.assertEqual(manifest.manufacturer_key("C&K"), "c-k")
 
-    def test_mpn_key_follows_the_file_name_rule(self):
-        self.assertEqual(manifest.mpn_key("MAX98357AETE+T"), "MAX98357AETE-T")
-        self.assertEqual(manifest.mpn_key("DF40C-30DS/DP-0.4V"), "DF40C-30DS-DP-0.4V")
-        self.assertEqual(manifest.mpn_key("Pentaconn 4.4 mm jack"), "Pentaconn-4.4-mm-jack")
+    def test_mpn_key_is_lower_kebab_ascii(self):
+        self.assertEqual(manifest.mpn_key("EXA98357AETE+T"), "exa98357aete-t")
+        self.assertEqual(manifest.mpn_key("DF40C-30DS/DP-0.4V"), "df40c-30ds-dp-0-4v")
+        self.assertEqual(manifest.mpn_key("S2B-PH-SM4-TB(LF)(SN)"), "s2b-ph-sm4-tb-lf-sn")
+        self.assertEqual(manifest.mpn_key("Pentaconn 4.4 mm jack"), "pentaconn-4-4-mm-jack")
+
+    def test_mpn_without_letters_or_digits_is_refused(self):  # negative control
+        with self.assertRaises(ValueError):
+            manifest.mpn_key("+/")
 
 
 class Ids(unittest.TestCase):
@@ -59,9 +65,9 @@ class Ids(unittest.TestCase):
         doc = tomllib.loads(manifest.assign_ids(LEGACY))
         self.assertEqual(doc["schema"], "opendap.part/v1")
         self.assertEqual([f["id"] for f in doc["file"]], [
-            "analog-devices/MAX98357AETE-T/datasheet",
-            "analog-devices/MAX98357AETE-T/datasheet-2",
-            "wurth-elektronik-eisos/DF40C-30DS-DP-0.4V/other"])
+            "analog-devices/exa98357aete-t/datasheet",
+            "analog-devices/exa98357aete-t/datasheet-2",
+            "wurth-elektronik-eisos/df40c-30ds-dp-0-4v/other"])
 
     def test_changes_nothing_else(self):
         before = tomllib.loads(LEGACY)["file"]
@@ -74,15 +80,65 @@ class Ids(unittest.TestCase):
     def test_is_idempotent_and_never_renames(self):
         once = manifest.assign_ids(LEGACY)
         self.assertEqual(manifest.assign_ids(once), once)
-        renamed = once.replace('"analog-devices/MAX98357AETE-T/datasheet"', '"analog-devices/MAX98357AETE-T/datasheet-9"')
+        renamed = once.replace('"analog-devices/exa98357aete-t/datasheet"', '"analog-devices/exa98357aete-t/datasheet-9"')
         doc = tomllib.loads(manifest.assign_ids(renamed + LEGACY.split("\n\n", 1)[1]))
         ids = [f["id"] for f in doc["file"]]
-        self.assertEqual(ids[0], "analog-devices/MAX98357AETE-T/datasheet-9")  # kept as written
+        self.assertEqual(ids[0], "analog-devices/exa98357aete-t/datasheet-9")  # kept as written
         self.assertEqual(len(ids), len(set(ids)))  # new entries skip every id in use
-        self.assertIn("analog-devices/MAX98357AETE-T/datasheet", ids[3:])
+        self.assertIn("analog-devices/exa98357aete-t/datasheet", ids[3:])
 
     def test_the_result_passes_the_check(self):
         self.assertEqual(manifest.errors(tomllib.loads(manifest.assign_ids(LEGACY))), [])
+
+    def test_mpns_that_fold_to_one_key_take_a_counter(self):  # the exact MPN stays in mpn
+        text = LEGACY.replace('mpn = "EXA98357AETE+T"\nmanufacturer = "Analog Devices"\nkind = "datasheet"\nurl = ""',
+                              'mpn = "EXA98357AETE/T"\nmanufacturer = "Analog Devices"\nkind = "datasheet"\nurl = ""')
+        doc = tomllib.loads(manifest.assign_ids(text))
+        self.assertEqual([(f["mpn"], f["id"]) for f in doc["file"][:2]], [
+            ("EXA98357AETE+T", "analog-devices/exa98357aete-t/datasheet"),
+            ("EXA98357AETE/T", "analog-devices/exa98357aete-t/datasheet-2")])
+        self.assertEqual(manifest.errors(doc), [])
+
+
+class Rekey(unittest.TestCase):
+    def old(self):
+        """A manifest with the earlier ids (MPN case and dots kept), as libs held them before the rekey."""
+        n = iter(["analog-devices/EXA98357AETE-T/datasheet", "analog-devices/EXA98357AETE-T/datasheet-2",
+                  "wurth-elektronik-eisos/DF40C-30DS-DP-0.4V/other"])
+        return 'schema = "opendap.part/v1"\n\n' + "".join(
+            part if i == 0 else f'[[file]]\nid = "{next(n)}"\n' + part
+            for i, part in enumerate(LEGACY.split("[[file]]\n")))
+
+    def test_recomputes_every_id_and_changes_nothing_else(self):
+        text = self.old()
+        new, moved = manifest.rekey(text)
+        self.assertEqual(moved, [
+            ("analog-devices/EXA98357AETE-T/datasheet", "analog-devices/exa98357aete-t/datasheet"),
+            ("analog-devices/EXA98357AETE-T/datasheet-2", "analog-devices/exa98357aete-t/datasheet-2"),
+            ("wurth-elektronik-eisos/DF40C-30DS-DP-0.4V/other", "wurth-elektronik-eisos/df40c-30ds-dp-0-4v/other")])
+        strip = lambda t: [{k: v for k, v in f.items() if k != "id"} for f in tomllib.loads(t)["file"]]  # noqa: E731
+        self.assertEqual(strip(new), strip(text))
+        self.assertEqual([a for a, b in zip(text.splitlines(), new.splitlines()) if a != b],
+                         [ln for ln in text.splitlines() if ln.startswith("id = ")])
+        self.assertEqual(manifest.errors(tomllib.loads(new)), [])
+        self.assertEqual(manifest.rekey(new), (new, []))  # once rekeyed, nothing moves
+
+    def test_old_ids_fail_the_check(self):  # negative control: the earlier format is no longer valid
+        errs = manifest.errors(tomllib.loads(self.old()))
+        self.assertTrue(errs and all(e.startswith("file/") and "/id" in e for e in errs), errs)
+
+    def test_citations_are_found_in_tracked_files_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+            git = lambda *a: subprocess.run(["git", "-C", tmp, *a], check=True, env=env,  # noqa: E731
+                                            capture_output=True)
+            git("init", "-q")
+            pathlib.Path(tmp, "bom.toml").write_text('id = "analog-devices/EXA98357AETE-T/datasheet-2"\n')
+            pathlib.Path(tmp, "loose.md").write_text("analog-devices/EXA98357AETE-T/datasheet\n")  # untracked
+            git("add", "bom.toml")
+            ids = ["analog-devices/EXA98357AETE-T/datasheet", "analog-devices/EXA98357AETE-T/datasheet-2"]
+            self.assertEqual(manifest.citations(ids, [tmp]),
+                             [(os.path.join(tmp, "bom.toml"), "analog-devices/EXA98357AETE-T/datasheet-2")])
 
 
 class Check(unittest.TestCase):
@@ -97,10 +153,10 @@ class Check(unittest.TestCase):
     def test_duplicate_id_fails(self):  # negative control: the schema alone cannot see it
         self.doc["file"][1]["id"] = self.doc["file"][0]["id"]
         self.assertEqual(manifest.errors(self.doc),
-                         ["file/1/id: 'analog-devices/MAX98357AETE-T/datasheet' is also file/0's id"])
+                         ["file/1/id: 'analog-devices/exa98357aete-t/datasheet' is also file/0's id"])
 
     def test_id_of_another_kind_fails(self):  # negative control: the id ends with its own kind
-        self.doc["file"][2]["id"] = "wurth-elektronik-eisos/DF40C-30DS-DP-0.4V/datasheet"
+        self.doc["file"][2]["id"] = "wurth-elektronik-eisos/df40c-30ds-dp-0-4v/datasheet"
         errs = manifest.errors(self.doc)
         self.assertTrue(errs and all(e.startswith("file/2/id") for e in errs), errs)
 
@@ -152,19 +208,13 @@ class LibraryKeys(unittest.TestCase):
 
     def test_keys_come_from_the_library_then_the_name(self):
         ids = [f["id"] for f in tomllib.loads(manifest.assign_ids(ECS, self.keys))["file"]]
-        self.assertEqual(ids, ["ecs/ECS-2016MV-120-BN-TR/datasheet", "ck/PTS815/datasheet",
-                               "new-maker-ltd/N1/datasheet"])
+        self.assertEqual(ids, ["ecs/ecs-2016mv-120-bn-tr/datasheet", "ck/pts815/datasheet",
+                               "new-maker-ltd/n1/datasheet"])
 
-    def test_derived_key_of_ecs_fails_the_check(self):  # negative control: ecs-inc is not the library key
+    def test_check_never_recomputes_a_key(self):  # a maker renamed later moves nothing and fails nothing
         doc = tomllib.loads(manifest.assign_ids(ECS))
-        self.assertEqual(doc["file"][0]["id"], "ecs-inc/ECS-2016MV-120-BN-TR/datasheet")
-        errs = manifest.errors(doc, self.keys)
-        self.assertEqual(len(errs), 2, errs)  # ECS and C&K (c-k), not the maker without a library
-        self.assertIn("the library key of 'ECS Inc.' is 'ecs'", errs[0])
-        self.assertIn("'c-k'", errs[1])
-
-    def test_without_libs_no_key_rule(self):
-        self.assertEqual(manifest.errors(tomllib.loads(manifest.assign_ids(ECS)), None), [])
+        self.assertEqual(doc["file"][0]["id"], "ecs-inc/ecs-2016mv-120-bn-tr/datasheet")
+        self.assertEqual(manifest.errors(doc), [])
 
     def test_no_library_tree_gives_no_keys(self):
         self.assertIsNone(manifest.Keys.load(self.tmp.name + "/nowhere"))

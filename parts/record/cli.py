@@ -1,24 +1,29 @@
 """odw parts manifest: the part record, opendap.part/v1 (libs parts/manifest.toml).
 
 Usage:
-    odw parts manifest check [MANIFEST...] [--libs DIR] [--json]
+    odw parts manifest check [MANIFEST...] [--json]
     odw parts manifest ids MANIFEST [--libs DIR] [--write | --check]
+    odw parts manifest rekey MANIFEST [--libs DIR] [--cited-in DIR]... [--map FILE] [--write]
 
-check   validates each manifest against opendap.part/v1 (schemas/part.schema.json) and finds ids used twice;
-        prints every error, or with --json one opendap.check-result/v1 document (one result per manifest).
-        With no file it reads ./parts/manifest.toml (the libs repository root, where the pre-commit hook runs).
-        With the libs keys it also fails an id whose manufacturer part is not the manufacturer's library key.
-ids     gives every [[file]] without an id its id, <manufacturer key>/<MPN key>/<kind>, with -2, -3 ... for
-        further files of the same part and kind, and adds schema = "opendap.part/v1" when it is missing; it
-        changes no other line and never an id already written. Prints the result, or rewrites the file with
-        --write; --check writes nothing and fails when an id or the schema key is missing.
+check   validates each manifest against opendap.part/v1 (schemas/part.schema.json) and finds ids used twice:
+        format, uniqueness and presence, never recomputing an id. Prints every error, or with --json one
+        opendap.check-result/v1 document (one result per manifest). With no file it reads ./parts/manifest.toml
+        (the libs repository root, where the pre-commit hook runs).
+ids     gives every [[file]] without an id its id, <manufacturer key>/<MPN key>/<kind>, with -2, -3 ... for a
+        further file whose key is taken, and adds schema = "opendap.part/v1" when it is missing; it changes no
+        other line and never an id already written. Prints the result, or rewrites the file with --write;
+        --check writes nothing and fails when an id or the schema key is missing.
+rekey   recomputes every id, once, while nothing outside libs cites them: it first searches the files tracked in
+        every public repository of the workspace but libs, and in each --cited-in DIR (a git checkout), for any id
+        it would change, and refuses (ids.cited) when one is found. Lists each id that changes, writes them as
+        JSON {old: new} to --map FILE, and rewrites the manifest's id lines with --write.
 
 The manufacturer key comes from the libs checkout (--libs DIR; by default the folder above the manifest's parts/
 folder when it holds kicad/generator): its generator data maps each display name to its library key, and a
 manufacturer with no library takes its name in lower-case kebab case (docs/specs/part-record.md). Without a libs
-checkout every key is derived from the name, and check says so.
+checkout every key is derived from the name.
 
-Exit status: 0 valid (or written), 1 invalid or ids missing, 2 usage or unreadable file.
+Exit status: 0 valid (or written), 1 invalid, ids missing or ids cited, 2 usage or unreadable file.
 """
 import datetime
 import json
@@ -67,9 +72,9 @@ def _keys(clikit, libs, path):
     return keys
 
 
-def _errors(clikit, doc, keys):
+def _errors(clikit, doc):
     try:
-        return manifest.errors(doc, keys)
+        return manifest.errors(doc)
     except manifest.MissingDependency as e:
         raise clikit.CliError("tool.missing", f"Python module {e} not found",
                               "manifest check validates through odw.schemas, which needs jsonschema",
@@ -79,7 +84,6 @@ def _errors(clikit, doc, keys):
 
 def cmd_check(clikit, args):
     as_json = "--json" in args
-    libs = _take(clikit, args, "--libs")
     paths = [a for a in args if a != "--json"]
     if any(p.startswith("-") for p in paths):
         raise clikit.CliError("input.invalid", f"unknown flag {[p for p in paths if p.startswith('-')][0]}",
@@ -87,11 +91,7 @@ def cmd_check(clikit, args):
     results, bad = [], False
     for path in paths or [DEFAULT]:
         doc = _read(clikit, path)[1]
-        keys = _keys(clikit, libs, path)
-        if keys is None and not as_json:
-            print(f"{TOOL}: {path}: no libs checkout above it: manufacturer keys derived from the names, not checked",
-                  file=sys.stderr)
-        errs = _errors(clikit, doc, keys)
+        errs = _errors(clikit, doc)
         bad = bad or bool(errs)
         for e in errs:
             if not as_json:
@@ -135,6 +135,55 @@ def cmd_ids(clikit, args):
     return 0
 
 
+def _public_roots(clikit):
+    from odw import workspace
+    ws = workspace.root(os.path.dirname(os.path.abspath(__file__)))
+    if ws is None:
+        return []
+    return [d for d in (workspace.repo_dir(r.name, ws) for r in workspace.rows(ws)
+                        if r.source == ws / "repos.tsv" and r.name != "libs") if d is not None]
+
+
+def cmd_rekey(clikit, args):
+    write = "--write" in args
+    libs, out_map, roots = _take(clikit, args, "--libs"), _take(clikit, args, "--map"), []
+    while "--cited-in" in args:
+        roots.append(_take(clikit, args, "--cited-in"))
+    paths = [a for a in args if a != "--write"]
+    if len(paths) != 1 or paths[0].startswith("-"):
+        raise clikit.CliError("input.invalid", "rekey takes one MANIFEST", "the usage is in odw parts manifest --help",
+                              f"{TOOL} manifest rekey MANIFEST --write", 2)
+    text, _ = _read(clikit, paths[0])
+    try:
+        new, moved = manifest.rekey(text, _keys(clikit, libs, paths[0]) or manifest.DERIVED)
+    except (ValueError, KeyError) as e:
+        raise clikit.CliError("manifest.invalid", f"{paths[0]}: {e}", "every [[file]] has one id, mpn, manufacturer "
+                              "and kind", f"{TOOL} manifest check {paths[0]}", 2)
+    roots = _public_roots(clikit) + roots
+    try:
+        cited = manifest.citations([old for old, _ in moved], roots)
+    except (OSError, ValueError) as e:
+        raise clikit.CliError("ids.unchecked", str(e), "rekey checks the citations before it changes an id",
+                              f"{TOOL} manifest rekey {paths[0]} --cited-in <git checkout>", 2)
+    if cited:
+        for path, fid in cited:
+            print(f"{path}: cites {fid}", file=sys.stderr)
+        raise clikit.CliError("ids.cited", f"{len(cited)} citation(s) of ids rekey would change",
+                              "ids are permanent once cited outside libs: rekey runs only before that",
+                              "leave the ids as they are; odw parts manifest ids gives new entries theirs", 1)
+    for old, nid in moved:
+        print(f"{old} -> {nid}")
+    print(f"{TOOL}: {len(moved)} ids change; searched {len(roots)} repositories, none cites them", file=sys.stderr)
+    if out_map:
+        with open(out_map, "w", encoding="utf-8") as fh:
+            json.dump(dict(moved), fh, indent=1)
+            fh.write("\n")
+    if write and new != text:
+        with open(paths[0], "w", encoding="utf-8") as fh:
+            fh.write(new)
+    return 0
+
+
 def main(clikit, argv):
     if not argv or argv[0] in ("-h", "--help", "help"):
         print(__doc__.strip())
@@ -145,6 +194,8 @@ def main(clikit, argv):
             return cmd_check(clikit, args)
         if cmd == "ids":
             return cmd_ids(clikit, args)
+        if cmd == "rekey":
+            return cmd_rekey(clikit, args)
         raise clikit.CliError("input.invalid", f"unknown manifest command {cmd}",
                               "the usage is in odw parts manifest --help", f"{TOOL} manifest --help", 2)
     except clikit.CliError as e:

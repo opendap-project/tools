@@ -1,7 +1,7 @@
 schema = "opendap.part/v1"
 
 [[file]]
-id = "example-semi/EX1234-Q1/datasheet"
+id = "example-semi/ex1234-q1/datasheet"
 mpn = "EX1234-Q1"
 manufacturer = "Example Semiconductor"
 kind = "datasheet"
@@ -12,7 +12,7 @@ sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
 redistributable = false
 
 [[file]]
-id = "example-semi/EX1234-Q1/datasheet-2"
+id = "example-semi/ex1234-q1/datasheet-2"
 mpn = "EX1234-Q1"
 manufacturer = "Example Semiconductor"
 kind = "datasheet"
@@ -20,7 +20,7 @@ url = ""
 redistributable = false
 
 [[file]]
-id = "example-semi/EX1234-Q1/spice"
+id = "example-semi/ex1234-q1/spice"
 mpn = "EX1234-Q1"
 manufacturer = "Example Semiconductor"
 kind = "spice"

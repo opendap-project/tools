@@ -113,6 +113,18 @@ class PartsSync(unittest.TestCase):
             self.assertEqual(glob.glob(os.path.join(tmp, "cache", "**", "*.pdf*"), recursive=True), [])
 
 
+    def test_sync_reads_the_part_record_unchanged(self):  # consumer: the schema key and the ids change nothing
+        body = b"%PDF-1.7 x1\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest, env = self.manifest(tmp, body, hashlib.sha256(body).hexdigest())
+            legacy = run(*self.SCRIPT, manifest, "--check", "--json", env=env)
+            text = pathlib.Path(manifest).read_text()
+            pathlib.Path(manifest).write_text('schema = "opendap.part/v1"\n\n' +
+                                              text.replace("[[file]]\n", '[[file]]\nid = "acme-inc/x1-b/datasheet"\n'))
+            record = run(*self.SCRIPT, manifest, "--check", "--json", env=env)
+            self.assertEqual((record.returncode, record.stdout), (legacy.returncode, legacy.stdout))
+            self.assertEqual(json.loads(record.stdout)["items"][0]["status"], "missing")
+
     def test_sync_refuses_a_name_that_leaves_the_cache(self):
         with tempfile.TemporaryDirectory() as tmp:
             manifest = os.path.join(tmp, "manifest.toml")
@@ -152,7 +164,7 @@ class Manifest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = self.write(tmp, self.LEGACY)
             self.assertEqual(run(TOOL, "manifest", "ids", path, "--write").returncode, 0)
-            self.assertIn('id = "acme-corp/X1/datasheet"', pathlib.Path(path).read_text())
+            self.assertIn('id = "acme-corp/x1/datasheet"', pathlib.Path(path).read_text())
             r = run(TOOL, "manifest", "check", path)
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertEqual(run(TOOL, "manifest", "ids", path, "--check").returncode, 0)
@@ -190,17 +202,62 @@ class Manifest(unittest.TestCase):
         self.assertRegex(r.stderr, r"error manifest\.unreadable: ")
 
 
+class Rekey(unittest.TestCase):
+    OLD = ('schema = "opendap.part/v1"\n\n[[file]]\nid = "acme-corp/X1.A/datasheet"\nmpn = "X1.A"\n'
+           'manufacturer = "Acme Corp"\nkind = "datasheet"\nurl = ""\nredistributable = false\n')
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.env = {"ODAP_WORKSPACE_DIR": self.tmp.name}  # a workspace with no public repository: only --cited-in
+        self.path = os.path.join(self.tmp.name, "manifest.toml")
+        pathlib.Path(self.path).write_text(self.OLD)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def citing_repo(self, text):
+        repo = os.path.join(self.tmp.name, "t1")
+        os.makedirs(repo)
+        subprocess.run(["git", "-C", repo, "init", "-q"], check=True, env=ENV)
+        pathlib.Path(repo, "lines.toml").write_text(text)
+        subprocess.run(["git", "-C", repo, "add", "lines.toml"], check=True, env=ENV)
+        return repo
+
+    def test_rekey_writes_the_new_ids_and_their_map(self):
+        out = os.path.join(self.tmp.name, "map.json")
+        r = run(TOOL, "manifest", "rekey", self.path, "--map", out, "--write", env=self.env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("acme-corp/X1.A/datasheet -> acme-corp/x1-a/datasheet", r.stdout)
+        self.assertEqual(json.loads(pathlib.Path(out).read_text()), {"acme-corp/X1.A/datasheet": "acme-corp/x1-a/datasheet"})
+        self.assertEqual(pathlib.Path(self.path).read_text(), self.OLD.replace("X1.A/", "x1-a/"))
+        self.assertEqual(run(TOOL, "manifest", "check", self.path).returncode, 0)
+
+    def test_rekey_is_refused_once_an_id_is_cited(self):  # negative control
+        repo = self.citing_repo('id = "acme-corp/X1.A/datasheet"\n')
+        r = run(TOOL, "manifest", "rekey", self.path, "--cited-in", repo, "--write", env=self.env)
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertIn("lines.toml: cites acme-corp/X1.A/datasheet", r.stderr)
+        self.assertRegex(r.stderr, r"error ids\.cited: .*\n  hint: .*\n  fix: ")
+        self.assertEqual(pathlib.Path(self.path).read_text(), self.OLD)
+
+    def test_a_citation_of_an_unchanged_id_does_not_block(self):
+        repo = self.citing_repo("acme-corp/X1.AB/datasheet\n")  # another id: not a citation of this one
+        r = run(TOOL, "manifest", "rekey", self.path, "--cited-in", repo, env=self.env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(pathlib.Path(self.path).read_text(), self.OLD)  # without --write nothing is written
+
+
 class PartRecordHook(unittest.TestCase):
     """The shared hook's entry, run as a consumer runs it: from a libs-like root outside this checkout."""
     HOOK = os.path.join(os.path.dirname(ROOT), "parts", "hooks", "part-record.sh")
 
-    def libs(self, tmp, maker_id):
+    def libs(self, tmp, maker_id, mpn_key="x"):
         os.makedirs(os.path.join(tmp, "parts"))
         os.makedirs(os.path.join(tmp, "kicad", "generator", "parts", "ecs"))
         with open(os.path.join(tmp, "kicad", "generator", "parts", "ecs", "X.toml"), "w") as fh:
             fh.write('[part]\nmanufacturer = "ECS Inc."\n')
         with open(os.path.join(tmp, "parts", "manifest.toml"), "w") as fh:
-            fh.write(f'schema = "opendap.part/v1"\n\n[[file]]\nid = "{maker_id}/X/datasheet"\nmpn = "X"\n'
+            fh.write(f'schema = "opendap.part/v1"\n\n[[file]]\nid = "{maker_id}/{mpn_key}/datasheet"\nmpn = "X"\n'
                      'manufacturer = "ECS Inc."\nkind = "datasheet"\nurl = ""\nredistributable = false\n')
 
     def hook(self, tmp):
@@ -213,13 +270,18 @@ class PartRecordHook(unittest.TestCase):
             r = self.hook(tmp)
             self.assertEqual(r.returncode, 0, r.stderr)
 
-    def test_fails_on_a_key_that_is_not_the_library_key(self):  # negative control
+    def test_fails_on_an_id_outside_the_format(self):  # negative control: upper case and dots are not ids
+        with tempfile.TemporaryDirectory() as tmp:
+            self.libs(tmp, "ecs", mpn_key="ECS-2016MV.A")
+            r = self.hook(tmp)
+            self.assertEqual(r.returncode, 1, r.stderr)
+            self.assertIn("does not match", r.stderr)
+
+    def test_a_maker_key_other_than_the_library_key_passes(self):  # the check never recomputes an id
         with tempfile.TemporaryDirectory() as tmp:
             self.libs(tmp, "ecs-inc")
             r = self.hook(tmp)
-            self.assertEqual(r.returncode, 1, r.stderr)
-            self.assertIn("the library key of 'ECS Inc.' is 'ecs'", r.stderr)
-
+            self.assertEqual(r.returncode, 0, r.stderr)
 
 if __name__ == "__main__":
     unittest.main()

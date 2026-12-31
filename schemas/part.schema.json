@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/opendap-project/tools/blob/main/schemas/part.schema.json",
   "title": "OpenDAP part record: the external files of the parts (libs parts/manifest.toml)",
-  "description": "Every external file of a part OpenDAP designs with (datasheet, manufacturer model), with its official URL, revision, date and sha256, so it can be fetched into the local cache and verified (odw parts sync, parts/sync.py). Each entry has a stable id that other records cite. Ids are unique within the manifest (checked by odw parts manifest check). Specification: parts/docs/specs/part-record.md.",
+  "description": "Every external file of a part OpenDAP designs with (datasheet, manufacturer model), with its official URL, revision, date and sha256, so it can be fetched into the local cache and verified (odw parts sync, parts/sync.py). The schema describes the part record's file entries, one [[file]] per file. Each entry has an id that other records cite: assigned once, when the entry is added (odw parts manifest ids), and never recomputed or changed. The check (odw parts manifest check) validates the format, the presence and the uniqueness of ids only, so a manufacturer or MPN renamed later moves no id. Specification: parts/docs/specs/part-record.md.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -35,12 +35,12 @@
       ],
       "properties": {
         "id": {
-          "description": "Stable identifier, <manufacturer key>/<MPN key>/<kind>[-n]: the manufacturer's name in lower-case kebab case, the MPN with every character outside A-Z a-z 0-9 . _ - replaced by a hyphen, the kind, and -2, -3 ... for further files of the same part and kind. Assigned once (odw parts manifest ids) and never changed.",
+          "description": "Stable identifier, <manufacturer key>/<MPN key>/<kind>[-n], lower case and ASCII: the manufacturer's libs key, the MPN in lower case with each run of characters outside a-z 0-9 one hyphen (the exact MPN stays in mpn), the kind, and -2, -3 ... for a further file whose key is taken, in manifest order. Assigned once (odw parts manifest ids) and never changed.",
           "type": "string",
-          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*/[A-Za-z0-9._-]+/[a-z]+(-[0-9]+)?$"
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*/[a-z0-9]+(-[a-z0-9]+)*/[a-z]+(-[0-9]+)?$"
         },
         "mpn": {
-          "description": "Manufacturer part number, or the series name for a file that covers a series.",
+          "description": "Manufacturer part number as printed, one per entry; the series name for a file that covers a series.",
           "type": "string",
           "minLength": 1
         },

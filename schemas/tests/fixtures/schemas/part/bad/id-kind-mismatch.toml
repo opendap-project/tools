@@ -1,7 +1,7 @@
 schema = "opendap.part/v1"
 
 [[file]]
-id = "example-semi/EX1234-Q1/spice"
+id = "example-semi/ex1234-q1/spice"
 mpn = "EX1234-Q1"
 manufacturer = "Example Semiconductor"
 kind = "datasheet"

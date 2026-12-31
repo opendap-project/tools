@@ -167,6 +167,13 @@ class Golden(unittest.TestCase):
                 fh.write('[[part]]\nmpn = "TPS3808G01DBVR"\nnote = "supervisor, SOT-23-6"\n')
             r = run("kigen", "--data", DATA, "--out", EXPECTED, "--check", "--manifest", manifest)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            record = os.path.join(d, "record.toml")  # the part record's schema key and ids are not product content
+            with open(record, "w", encoding="utf-8") as fh:
+                fh.write('schema = "opendap.part/v1"\n\n[[file]]\nid = "texas-instruments/tps3808g01dbvr/datasheet"\n'
+                         'mpn = "TPS3808G01DBVR"\nmanufacturer = "Texas Instruments"\nkind = "datasheet"\nurl = ""\n'
+                         'redistributable = false\n')
+            rr = run("kigen", "--data", DATA, "--out", EXPECTED, "--check", "--manifest", record)
+            self.assertEqual((rr.returncode, rr.stdout, rr.stderr), (r.returncode, r.stdout, r.stderr))
             with open(manifest, "a", encoding="utf-8") as fh:
                 fh.write('note2 = "the T1 uses it as the reset supervisor"\n')
             r = run("kigen", "--data", DATA, "--out", EXPECTED, "--check", "--manifest", manifest)
