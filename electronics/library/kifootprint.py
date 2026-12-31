@@ -52,6 +52,12 @@ def expand_pads(fp):
         p.setdefault("type", "smd")
         p.setdefault("shape", "roundrect" if p["type"] == "smd" else "circle")
         p["number"] = str(p["number"])
+        # `side = "back"`: an SMD pad on the back copper (an edge-mount connector straddling the board)
+        if "side" in p:
+            if p["side"] not in ("front", "back"):
+                raise ValueError("pad %s: side %r is not front or back" % (p["number"], p["side"]))
+            if p["type"] != "smd":
+                raise ValueError("pad %s: only an SMD pad takes a side" % p["number"])
     return pads
 
 
@@ -260,7 +266,8 @@ def pad_node(p):
     if t == "via":
         node.append(S("property", Sym("pad_prop_heatsink")))
     if t == "smd":
-        layers = ["F.Cu", "F.Mask"] + (["F.Paste"] if p.get("paste", True) else [])
+        f = "B" if p.get("side") == "back" else "F"
+        layers = [f + ".Cu", f + ".Mask"] + ([f + ".Paste"] if p.get("paste", True) else [])
     elif t == "paste":
         layers = ["F.Paste"]
     elif t == "copper":  # the copper of a solder-mask-defined land: covered by the mask

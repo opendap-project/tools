@@ -22,6 +22,8 @@ connector (`mating_side`) and none within 0.5 mm of it (CRAFT-08), reference 1.0
 stroke, outside the body (CRAFT-13); fab body outline 0.10 mm with a pin-1 chamfer and
 ${REFERENCE} (KLC F5.2, CRAFT-11); courtyard 0.05 mm on a 0.01 mm grid, clearance by class
 (KLC F5.3), grown to cover the pin-1 mark.
+An SMD pad with `side = "back"` is drawn on B.Cu, B.Mask and B.Paste: the back legs of an edge-mount
+connector that straddles the board.
 
 --check regenerates into a temporary directory and exits 1 if any committed file differs.
 The writers are modules of their own: kisexpr.py (s-expressions), kifootprint.py (footprints), kisymbol.py

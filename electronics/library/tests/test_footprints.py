@@ -317,5 +317,51 @@ class PolyPads(unittest.TestCase):
                 poly({"polys": [bad]})
 
 
+class BackPads(unittest.TestCase):
+    """`side = "back"` on an SMD pad (an edge-mount connector straddling the board: its centre pin and two ground legs
+    on the front, two ground legs on the back): the pad is drawn on B.Cu, B.Mask and B.Paste, counts as a land, and
+    a side other than front or back is refused."""
+    FIXTURE = {"part": {"mpn": "FIXTURE", "library": "Fixture"}, "pins": [{"number": "1"}, {"number": "2"}],
+               "footprint": {"name": "Fixture", "body": {"x": 7.0, "y": 4.8, "z": 1.0}, "mating_side": "top",
+                             "pads": [{"number": "1", "at": [0.0, 0.3], "size": [1.27, 3.6]},
+                                      {"number": "2", "at": [-2.825, 0.0], "size": [1.35, 4.2]},
+                                      {"number": "2", "at": [2.825, 0.0], "size": [1.35, 4.2]},
+                                      {"number": "2", "at": [-2.825, 0.0], "size": [1.35, 4.2], "side": "back"},
+                                      {"number": "2", "at": [2.825, 0.0], "size": [1.35, 4.2], "side": "back"}]}}
+
+    def pads(self, fixture):
+        text, _ = kigen.footprint(fixture)
+        path = os.path.join(tempfile.mkdtemp(), "f.kicad_mod")
+        with open(path, "w") as fh:
+            fh.write(text)
+        return read_fp(path)[1]
+
+    def test_layers(self):
+        pads = self.pads(self.FIXTURE)
+        layers = sorted((p["number"], tuple(p["layers"])) for p in pads)
+        self.assertEqual(layers, [("1", ("F.Cu", "F.Mask", "F.Paste"))]
+                         + [("2", ("B.Cu", "B.Mask", "B.Paste"))] * 2 + [("2", ("F.Cu", "F.Mask", "F.Paste"))] * 2)
+        self.assertEqual(len([p for p in pads if is_copper_pad(p)]), 5)
+
+    def test_no_paste(self):
+        import copy
+        f = copy.deepcopy(self.FIXTURE)
+        f["footprint"]["pads"][3]["paste"] = False
+        self.assertIn(("2", ("B.Cu", "B.Mask")), [(p["number"], tuple(p["layers"])) for p in self.pads(f)])
+
+    def test_bad_side(self):
+        import copy
+        for bad in ("bottom", "top", ""):
+            f = copy.deepcopy(self.FIXTURE)
+            f["footprint"]["pads"][3]["side"] = bad
+            with self.subTest(side=bad), self.assertRaises(ValueError):
+                kigen.footprint(f)
+        f = copy.deepcopy(self.FIXTURE)
+        f["footprint"]["pads"][3]["type"] = "thru_hole"
+        f["footprint"]["pads"][3]["drill"] = 0.5
+        with self.assertRaises(ValueError):                              # only an SMD pad has a side
+            kigen.footprint(f)
+
+
 if __name__ == "__main__":
     unittest.main()

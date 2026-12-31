@@ -90,12 +90,12 @@ def custom_extent(pad, prims):
 
 
 def is_copper_pad(p):
-    """A pad that is a land of the part: copper on an outer layer with a mask opening, or the
-    copper-only SMD pad of a solder-mask-defined land (its opening is a separate aperture pad with
-    the same number and no copper, which is not a land)."""
+    """A pad that is a land of the part: copper on an outer layer (the back one for an edge-mount connector's back
+    pads) with a mask opening, or the copper-only SMD pad of a solder-mask-defined land (its opening is a separate
+    aperture pad with the same number and no copper, which is not a land)."""
     if p["kind"] == "np_thru_hole":
         return False
-    if any(l in ("F.Cu", "*.Cu") for l in p["layers"]) and any("Mask" in l for l in p["layers"]):
+    if any(l in ("F.Cu", "B.Cu", "*.Cu") for l in p["layers"]) and any("Mask" in l for l in p["layers"]):
         return True
     return p["kind"] == "smd" and p["layers"] == ["F.Cu"]
 
