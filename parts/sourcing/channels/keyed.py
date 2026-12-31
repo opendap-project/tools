@@ -1,11 +1,11 @@
-"""Keyed channel adapters (optional; read only when their variables are set, see channels.py): the Mouser,
+"""Keyed channel adapters (optional; read only when their variables are set, see channels/__init__.py): the Mouser,
 element14 (Newark), Arrow and TTI APIs, each a parser of its JSON answer and a fetch through the shared Fetcher.
-channels.py collects them with the keyless channels."""
+channels/__init__.py collects them with the keyless channels."""
 import json
 import re
 import urllib.parse
 
-from .model import Listing, matches, parse_money, parse_qty
+from ..model import Listing, matches, parse_money, parse_qty
 
 
 def parse_mouser_api(text, fetched=""):
