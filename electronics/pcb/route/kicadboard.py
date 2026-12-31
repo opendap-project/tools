@@ -9,13 +9,16 @@ apply removes the board's tracks and vias (unless --keep) and adds the route dat
 width, each via as the profile's padstack, a via with a `stack` as its microvias, one per laser level, at the
 same position. A through via of a net that is not a plane net drops its unused inner pads (KiCad's "remove
 unconnected layers, keep start and end"). A track of a pour class becomes a zone (POUR_<net>) of the class's
-pour width along it; --fill fills every zone at the end. The profile comes as JSON (the caller reads the
+pour width along it; --fill fills every zone at the end. The new items' UUIDs come from a generator seeded with
+the route data's digest, so the same board and route data save the same file byte for byte (KiCad writes
+tracks in UUID order). The profile comes as JSON (the caller reads the
 TOML). Python 3.9.
 """
 
 # SPDX-FileCopyrightText: 2026 The OpenDAP Project
 # SPDX-License-Identifier: GPL-3.0-or-later
 
+import hashlib
 import json
 import sys
 
@@ -144,8 +147,11 @@ def add_via(board, order, net, at, layers, pad, drill, plane_nets):
 
 def apply(board_path, route_path, profile_path, out=None, keep=False, fill=False):
     board = pcbnew.LoadBoard(board_path)
-    with open(route_path) as fh:
-        route = json.load(fh)
+    with open(route_path, "rb") as fh:
+        raw = fh.read()
+    route = json.loads(raw)
+    # reproducible UUIDs for what this adds; a seed of its own so they do not repeat a placement's
+    pcbnew.KIID.SeedGenerator(int.from_bytes(hashlib.sha256(raw).digest()[:4], "big") or 1)
     with open(profile_path) as fh:
         p = json.load(fh)
     order = p["copper_layers"]

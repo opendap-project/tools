@@ -42,6 +42,9 @@ class KiCadSide(unittest.TestCase):
     def test_apply_draws_every_segment(self):
         self.assertEqual(self.out["tracks"], 2)
 
+    def test_apply_twice_saves_the_same_file(self):
+        self.assertTrue(self.out["byte_identical"])
+
     def test_a_stacked_via_becomes_one_microvia_per_level(self):
         self.assertEqual(self.out["vias"], [["F.Cu", "In1.Cu", True, 0.1], ["In1.Cu", "In2.Cu", True, 0.125]])
 

@@ -79,6 +79,9 @@ def main():
     out["vias"] = sorted([b.GetLayerName(v.TopLayer()), b.GetLayerName(v.BottomLayer()), v.GetViaType() ==
                           pcbnew.VIATYPE_MICROVIA, round(pcbnew.ToMM(v.GetDrillValue()), 3)] for v in vias)
     out["digest_after_apply"] = kicadboard.digest(op)
+    op_again = os.path.join(d, "again.kicad_pcb")
+    kicadboard.apply(bp, sys.argv[2], sys.argv[1], op_again)
+    out["byte_identical"] = open(op, "rb").read() == open(op_again, "rb").read()
     spec = os.path.join(d, "spec.json")
     json.dump({"prefix": "ZONE_", "corridor": "ZONE_CORRIDOR", "groups": {
         "ZONE_A": {"allowed": ["ZONE_A"]},
