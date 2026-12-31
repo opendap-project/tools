@@ -17,6 +17,10 @@ The boilerplate every repository shares (agent settings and rules, lint configur
 | `exclude` | Globs left out (a repository with a variant of its own on purpose) |
 | `when` | `always`: the file must exist and match; `present`: it must match where the repository has it |
 
+## Root config, once per root
+
+A root keeps one `.gitignore`, `.gitattributes`, `REUSE.toml`, `.pre-commit-config.yaml` and `.claude/` (HL-32): a merged root's folders do not carry their own. The `[nested]` table of `sync.toml` names the repositories checked (`repos`, globs as for `[[file]]`) and the config `names` (from the five above; `.claude/` stands for the folder). A tracked copy of one inside a folder of such a repository is drift, reported once per file (once per `.claude/` folder) with the state `nested`, the rule `sync root config` and the hint to hoist it into the root file. A copy deleted in the working tree, or untracked, is not reported. An `[[nested.allow]]` entry keeps copies on purpose: `repos` (globs), `paths` (globs from the repository root; `*` crosses `/`, and `**/` also matches no folder) and the `reason`. `--apply` never moves or deletes a copy: hoisting one into the root file needs a proof that nothing changes (every file's licence and copyright from `reuse spdx`, ignore and attribute behaviour), so the drift stays until that is done. An unknown name is the error `sync.invalid`.
+
 ## Installed hooks
 
 A repository with a `.pre-commit-config.yaml` must have its pre-commit hook installed: a fresh clone carries no hooks, so its commits would skip every check. `--check` reports a missing hook (`.git/hooks/pre-commit`, linked worktrees included), and a missing `.git/hooks/pre-push` when the configuration has a pre-push stage (`stages:` or `default_stages:` naming `pre-push`), since `pre-commit install` alone installs only the pre-commit hook; `--apply` runs `pre-commit install --hook-type <type>` for each one missing.
@@ -41,8 +45,8 @@ A `[[generated]]` entry renders one `target` per repository from a workspace `so
 
 ## Commands
 
-`odw sync --check` reports each target that is missing or differs and exits 1 when there is any; `odw sync --apply` writes them, and `--apply --dry-run` names them and writes nothing. `--json` prints `opendap.check-result/v1`: with `--check` each drift is a `fail`, with `--apply` each target written (or that would be) is `info`. A missing `sync.toml` is the error `templates.not_found` (exit 2). The workspace's pre-commit runs `--check`.
+`odw sync --check` reports each target that is missing or differs, and each per-folder copy of root config, and exits 1 when there is any; `odw sync --apply` writes them, and `--apply --dry-run` names them and writes nothing. `--json` prints `opendap.check-result/v1`: with `--check` each drift is a `fail` (nothing in `results` when there is none), with `--apply` each target written (or that would be) is `info`. A missing `sync.toml` is the error `templates.not_found` (exit 2). The workspace's pre-commit runs `--check`.
 
 ## Stages
 
-Verbatim files, the generated `.github/CODEOWNERS`, the `.gitignore` and `.gitattributes` blocks and the `CLAUDE.md` contributor block are in place. The odw check hooks of `.pre-commit-config.yaml` are a generated block (HL-103), taken one repository at a time. The rest of `.pre-commit-config.yaml` by profile and `REUSE.toml` from a licensing policy follow, rendered by the same tool.
+Verbatim files, the generated `.github/CODEOWNERS`, the `.gitignore` and `.gitattributes` blocks and the `CLAUDE.md` contributor block are in place. The odw check hooks of `.pre-commit-config.yaml` are a generated block (HL-103), taken one repository at a time. Per-folder copies of root config are reported (HL-32). The rest of `.pre-commit-config.yaml` by profile and `REUSE.toml` from a licensing policy follow, rendered by the same tool.

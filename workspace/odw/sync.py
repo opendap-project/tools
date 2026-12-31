@@ -8,8 +8,9 @@ repository, the repository globs it applies to (`repos`, over the paths in every
 from a workspace `source` with a named `generator` (`codeowners`: .github/CODEOWNERS from owners.tsv, odw.owners);
 `repos` may include `.`, the workspace repository. [[block]] entries keep one managed block in a file, made of
 template fragments and generated ones (`generator = "odw-check"`: the odw check hooks of the repository's check roots,
-odw.check_hooks), at the top, after a Markdown file's intro or, with `place = "end"`, last. --check reports every
-target that is missing or differs (exit 1); --apply writes them, and with --dry-run only names them. --json prints
+odw.check_hooks), at the top, after a Markdown file's intro or, with `place = "end"`, last. A [nested] table reports
+per-folder copies of root config (odw.sync_nested). --check reports every target that is missing or differs, and
+every such copy (exit 1); --apply writes the targets, never a copy, and with --dry-run only names them. --json prints
 opendap.check-result/v1: with --check each drift fails; with --apply each target written (or that would be) is
 `info`. Default templates: <workspace>/templates.
 Spec: docs/specs/workspace-sync.md.
@@ -25,7 +26,7 @@ import subprocess
 import sys
 import tomllib
 
-from odw import audit, check_hooks, clikit, owners, workspace
+from odw import audit, check_hooks, clikit, owners, sync_nested, workspace
 
 TOOL = "odw sync"
 
@@ -35,7 +36,7 @@ class Drift:
     repo: str
     target: str
     template: str
-    state: str  # missing | differs
+    state: str  # missing | differs | no-block | nested
 
 
 def _entries(templates):
@@ -247,7 +248,13 @@ def check(ws, templates):
             elif path.read_bytes() != want:
                 out.append(Drift(r, e["target"], e["template"], "differs"))
     return (out + [d for d, *_ in _block_drift(ws, templates)] + [d for d, _ in _generated_drift(ws, templates, repos)]
-            + _hook_drift(ws, repos))
+            + _hook_drift(ws, repos) + _nested_drift(ws, templates, repos))
+
+
+def _nested_drift(ws, templates, repos):
+    """A per-folder copy of root config ([nested] in sync.toml, odw.sync_nested): reported, never repaired."""
+    return sync_nested.drift(ws, templates, repos,
+                             lambda r, target: Drift(r, target, sync_nested.TEMPLATE, "nested"))
 
 
 HOOK_TYPES = ("pre-commit", "pre-push")
@@ -292,7 +299,7 @@ def apply(ws, templates):
         path.write_text(want)
         changed.append(d)
     for d in check(ws, templates):
-        if d.template == "block" or d.template.startswith("generated "):
+        if d.template in ("block", sync_nested.TEMPLATE) or d.template.startswith("generated "):
             continue
         if d.template.startswith("pre-commit install"):
             if shutil.which("pre-commit"):
@@ -306,9 +313,16 @@ def apply(ws, templates):
     return changed
 
 
+def _message(d, verb):
+    if d.state == "nested":
+        return f"a per-folder copy of root config: hoist it into the root {pathlib.PurePosixPath(d.target).name}" \
+               " or allow it in sync.toml [[nested.allow]]"
+    return f"{verb}{d.state} ({d.template})"
+
+
 def check_result(found, verdict, verb):
     results = [{"id": f"{d.repo}/{d.target}", "rule": f"sync {d.template}", "verdict": verdict,
-                "message": f"{verb}{d.state} ({d.template})", "location": {"path": f"{d.repo}/{d.target}"}}
+                "message": _message(d, verb), "location": {"path": f"{d.repo}/{d.target}"}}
                for d in found]
     return {"schema": "opendap.check-result/v1", "tool": {"name": TOOL}, "subject": {"repo": "workspace"},
             "generated": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "results": results}
@@ -345,7 +359,8 @@ def _main(argv):
         print(json.dumps(check_result(found, "info" if args.apply else "fail", verb), indent=1))
     else:
         for d in found:
-            print(f"{verb}{d.repo}/{d.target}: {d.state} ({d.template})")
+            print(f"{d.repo}/{d.target}: {_message(d, verb)}" if d.state == "nested"
+                  else f"{verb}{d.repo}/{d.target}: {d.state} ({d.template})")
     return 1 if found and args.check else 0
 
 

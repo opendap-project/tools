@@ -162,7 +162,7 @@ Otherwise it moves every file with `git mv` in two steps through a temporary fol
 | Folder `CLAUDE.md` | The managed block is removed, and the file ends with one newline; the root's `CLAUDE.md` carries the only one |
 | Root `README.md`, `CLAUDE.md`, `REUSE.toml` | Written when absent, kept when present: the README's folder table (each folder's first README sentence, an image paragraph skipped, its relative links rebased onto the folder) and the former repositories; the CLAUDE.md title, folders, managed block and working rules; REUSE annotations for the root files, `.gitattributes` (and `.gitmodules` when there is one) included. A licence that REUSE.toml names and no folder brought (`CC-BY-SA-4.0`, `MIT`) is copied from the workspace's `LICENSES/` |
 
-Folder `README.md`, `CLAUDE.md`, `REUSE.toml`, `.gitignore` and `.gitattributes` stay. The pre-commit configuration is joined as text, comments kept:
+Folder `README.md`, `CLAUDE.md`, `REUSE.toml`, `.gitignore` and `.gitattributes` stay. `odw sync --check` then reports the folder copies of root config ([workspace sync](workspace-sync.md#root-config-once-per-root)) until they are hoisted into the root's files. The pre-commit configuration is joined as text, comments kept:
 
 - a remote hook every folder pins identically is kept once, unscoped; one only some folders pin is scoped to them: through `exclude: ^(?!<folder>/)` when it sets no `files`, so the `files` of its manifest still apply (`kicad-erc` keeps `\.kicad_sch$`), else `files: ^<folder>/…`;
 - a remote hook served by one of the root's own sources (`toolkit-hooks` inside `tools`) is dropped, and the providing folder's local copy runs for the whole root;
