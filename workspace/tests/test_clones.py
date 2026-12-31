@@ -245,3 +245,24 @@ def test_credentials_in_a_remote_never_reach_the_report(world):
     ws, base, _ = world
     r = odw("init", ws, base, "--public-only", "--dry-run", "--json")
     assert "would-clone" in r.stdout
+
+
+@pytest.mark.parametrize("text, want", [
+    ("https://user:token@example.org/o/r.git", "https://example.org/o/r.git"),
+    ("'https://tok@example.org/o/r.git'.", "'https://example.org/o/r.git'."),
+    ("fatal: could not read from https://a@b@example.org/x", "fatal: could not read from https://example.org/x"),
+    ("ssh://git@github.com/o/r.git", "ssh://github.com/o/r.git"),
+    ("https://[::1/x", "https://[::1/x"),
+])
+def test_credentials_are_redacted_wherever_they_sit(text, want):
+    from odw import clones
+    assert clones.shown(text) == want
+
+
+def test_a_path_through_a_link_or_a_git_folder_is_refused(tmp_path):
+    from odw import clones
+    (tmp_path / "public").mkdir()
+    (tmp_path / "public/inner").symlink_to(tmp_path / "public")
+    assert clones.contained(tmp_path, "public/a")
+    assert not clones.contained(tmp_path, "public/inner/a")
+    assert not clones.contained(tmp_path, "public/a/.GIT/hooks")

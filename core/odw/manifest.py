@@ -96,8 +96,10 @@ def is_workspace_manifest(path):
 
 
 def _inside(path):
-    return isinstance(path, str) and bool(_PATH.fullmatch(path)) and ".." not in path.split("/") \
-        and "." not in path.split("/")
+    """A relative folder inside the workspace: no `.` or `..` component, and none called `.git` (any case), so a
+    row never names a repository's own git folder."""
+    return isinstance(path, str) and bool(_PATH.fullmatch(path)) and not any(
+        p in (".", "..") or p.lower() == ".git" for p in path.split("/"))
 
 
 def problems(doc, kind="public"):
@@ -116,7 +118,7 @@ def problems(doc, kind="public"):
         out += [f"{where}.{k}: unknown key" for k in sorted(set(r) - _KEYS["repository"])]
         path, repo, vis = r.get("path"), r.get("repository"), r.get("visibility")
         if not _inside(path):
-            out.append(f"{where}.path: a relative folder inside the workspace (no '..', no leading '/')")
+            out.append(f"{where}.path: a relative folder inside the workspace (no '..', no '.git', no leading '/')")
         elif not path.startswith(want + "/"):
             out.append(f"{where}.path: {path} is not under {want}/ (a {kind} manifest)")
         if not (isinstance(repo, str) and _REPOSITORY.fullmatch(repo)):

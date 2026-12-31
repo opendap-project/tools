@@ -30,7 +30,7 @@ path = "public/hats/standard"              # the folder that holds its content n
 | Key | Where | Rule |
 | --- | --- | --- |
 | `schema` | every manifest | `opendap.workspace-manifest/v1`. A `manifest.toml` with another schema (a devkit release, libs' part record) never makes a folder a workspace |
-| `[[repository]]` `path` | every manifest | a relative folder inside the workspace: no leading `/`, no `.` or `..` component; unique |
+| `[[repository]]` `path` | every manifest | a relative folder inside the workspace: no leading `/`, no `.`, `..` or `.git` (any case) component; unique |
 | `[[repository]]` `repository` | every manifest | `owner/name`; the name is unique, since tools find a repository by name (`ODAP_<NAME>_DIR`) |
 | `[[repository]]` `visibility` | every manifest | `public` in the public manifest, under `public/`; `private` in an overlay's, under `private/` |
 | `[overlay]` | the public manifest only | `path` is `private/<name>`; `repository` is `owner/name` |
@@ -56,7 +56,7 @@ odw update [--workspace DIR] [--public-only] [--init] [--dry-run] [--json]
 odw status [--workspace DIR] [--public-only] [--json]
 ```
 
-Each walks the public manifest's repositories, then, unless `--public-only`, the overlay and, once its clone is there, the overlay's own repositories. The remote of `owner/name` is `https://github.com/owner/name.git`; `ODAP_GIT_BASE` replaces `https://github.com/` (a mirror, or `file://` fixtures in tests). Git never prompts: it runs with `GIT_TERMINAL_PROMPT=0`, `GCM_INTERACTIVE=never`, stdin closed and, unless the user set one, `GIT_SSH_COMMAND="ssh -o BatchMode=yes"`; the variables a hook exports that point git at another repository are dropped. A remote's user and password never appear in a report. A repository an overlay lists is used only under `private/` and as `private`; a `repos.tsv` row is used only when its path stays inside the workspace and its repository is `owner/name`. They run on Python 3.9 or later with the standard library only, so `scripts/bootstrap.sh` can run them on a fresh machine.
+Each walks the public manifest's repositories, then, unless `--public-only`, the overlay and, once its clone is there, the overlay's own repositories. The remote of `owner/name` is `https://github.com/owner/name.git`; `ODAP_GIT_BASE` replaces `https://github.com/` (a mirror, or `file://` fixtures in tests). Git never prompts: it runs with `GIT_TERMINAL_PROMPT=0`, `GCM_INTERACTIVE=never`, stdin closed and, unless the user set one, `GIT_SSH_COMMAND="ssh -o BatchMode=yes"`; the variables a hook exports that point git at another repository are dropped. A remote's user and password never appear in a report. An overlay manifest with problems lists nothing, and a repository an overlay lists is used only under `private/` and as `private`; a `repos.tsv` row is used only when its path stays inside the workspace and its repository is `owner/name`. They run on Python 3.9 or later with the standard library only, so `scripts/bootstrap.sh` can run them on a fresh machine.
 
 | Status | Command | Meaning |
 | --- | --- | --- |
@@ -65,7 +65,7 @@ Each walks the public manifest's repositories, then, unless `--public-only`, the
 | `would-clone` | `--dry-run` | would be cloned |
 | `skipped` | all | a private repository the credentials cannot reach (`no access`), or whose fetch fails |
 | `failed` | init, update | a public repository that cannot be cloned or fetched, or a fast-forward that fails |
-| `occupied` | all | the folder exists, is not empty and is not a clone, or a link on its way sends it outside the workspace (checked again just before each clone, since an earlier clone may add one); nothing is written into it |
+| `occupied` | all | the folder exists, is not empty and is not a clone, or a link is on its way (checked again just before each clone, since an earlier clone may add one); nothing is written into it |
 | `missing` | update, status | no clone yet (`odw init`, or `odw update --init`) |
 | `updated` | update | fast-forwarded to its upstream after a fetch |
 | `would-update` | update `--dry-run` | behind its upstream as of the last fetch; `--dry-run` fetches nothing |

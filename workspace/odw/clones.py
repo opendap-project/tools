@@ -16,7 +16,7 @@ anything is installed. Spec: workspace/docs/specs/workspace-manifest.md.
 """
 import json
 import os
-import urllib.parse
+import re
 import pathlib
 import shutil
 import subprocess
@@ -57,21 +57,26 @@ def remote(repository):
     return f"{base.rstrip('/')}/{repository}.git"
 
 
+_USERINFO = re.compile(r"([A-Za-z][A-Za-z0-9+.-]*://)[^/\s'\"]*@")  # up to the last @ before the path
+
+
 def shown(text):
     """`text` with the user and password of every URL in it removed: a remote's credentials never reach a report."""
-    out = []
-    for word in str(text).split(" "):
-        parts = urllib.parse.urlsplit(word) if "://" in word else None
-        if parts and (parts.username or parts.password):
-            word = urllib.parse.urlunsplit(parts._replace(netloc=parts.hostname + (f":{parts.port}" if parts.port else "")))
-        out.append(word)
-    return " ".join(out)
+    return _USERINFO.sub(r"\1", str(text))
 
 
 def contained(ws, rel):
-    """True when workspace folder `rel` resolves (links followed, for the part that exists) inside the workspace."""
+    """True when workspace folder `rel` is reached through no link and stays inside the workspace, outside any
+    `.git` folder: what is cloned, updated or read is always where the manifest says."""
     top = pathlib.Path(ws).resolve()
-    return top in (top / rel).resolve().parents
+    here = top
+    for part in pathlib.PurePosixPath(rel).parts:
+        if part in (".", "..") or part.lower() == ".git":
+            return False
+        here = here / part
+        if here.is_symlink():
+            return False
+    return top in here.resolve().parents
 
 
 def workspace_dir(arg):
@@ -112,6 +117,11 @@ def overlay_rows(ws, over):
     folder = ws / over["path"]
     for name in (manifest.NAME, manifest.LEGACY):
         f = folder / name
+        if name == manifest.NAME and manifest.is_workspace_manifest(f):
+            bad = manifest.problems(manifest.load(f), "overlay")
+            if bad:  # an overlay manifest with problems names nothing to clone
+                print(f"odw: {f}: {bad[0]} (odw manifest check); its repositories are not read", file=sys.stderr)
+                return []
         if name == manifest.NAME and manifest.is_workspace_manifest(f) or name == manifest.LEGACY and f.is_file():
             # An overlay lists private repositories under private/ only (odw manifest check says why one is not).
             return [r for r in manifest.entries(f, "overlay") if r["path"] != over["path"]

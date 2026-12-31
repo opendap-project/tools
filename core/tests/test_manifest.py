@@ -114,3 +114,11 @@ if __name__ == "__main__":
 def test_a_repos_tsv_row_that_leaves_the_workspace_or_breaks_a_line_is_dropped(tmp_path):
     f = write(tmp_path / "repos.tsv", "path\trepository\n../up\to/up\npublic/a\to/a\npublic/b\tnot a slug\n")
     assert [r["path"] for r in manifest.read_legacy(f)] == ["public/a"]
+
+
+def test_a_git_folder_is_never_a_row():
+    for path in ("public/a/.git", "public/.Git/hooks"):
+        doc = manifest.parse(f'schema = "opendap.workspace-manifest/v1"\n[[repository]]\npath = "{path}"\n'
+                             'repository = "o/a"\nvisibility = "public"\n')
+        assert manifest.repositories(doc) == []
+        assert any(".git" in p for p in manifest.problems(doc))
