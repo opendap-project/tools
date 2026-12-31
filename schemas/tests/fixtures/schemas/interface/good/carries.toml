@@ -1,0 +1,24 @@
+schema = "opendap.interface/v1"
+id = "hat-mount"
+name = "HAT mount"
+owner = "t1"
+revision = "1"
+status = "frozen"
+spec = "https://example.org/hat-flat-cable.md"
+
+[[profile]]
+schema = "opendap.hat-mount-contacts/v1"
+file = "contacts.schema.json"
+base = "data"
+data = ["contacts.toml"]
+
+[carries]
+interface = "hat-v2"
+owner = "hats/standard"
+revision = "2.0"
+spec = "https://example.org/interface-v2.md"
+
+[[implementation]]
+side = "device"
+component = "t1/board"
+map = "hat-mount-host.toml"

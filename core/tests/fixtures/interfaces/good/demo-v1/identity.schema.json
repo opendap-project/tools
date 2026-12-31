@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.org/demo-v1/identity.schema.json",
+  "title": "opendap.demo-identity/v1: what an implementation of the demonstration interface declares",
+  "allOf": [{"$ref": "https://github.com/opendap-project/tools/blob/main/schemas/interface.schema.json#/$defs/declaration"}],
+  "type": "object",
+  "unevaluatedProperties": false,
+  "required": ["id"],
+  "properties": {
+    "schema": {"const": "opendap.demo-identity/v1"},
+    "id": {"type": "string", "minLength": 1}
+  }
+}

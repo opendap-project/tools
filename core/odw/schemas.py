@@ -39,9 +39,25 @@ def load_document(path):
     return json.loads(path.read_text())
 
 
+@functools.cache
+def registry():
+    """Every schema of this root by its $id, so that a schema kept elsewhere (an interface profile, RFC 0018) can
+    $ref one of them (`…/schemas/interface.schema.json#/$defs/data`) and resolve it here, without a fetch."""
+    from referencing import Registry
+    from referencing.jsonschema import DRAFT202012
+    return Registry().with_resources(
+        (s["$id"], DRAFT202012.create_resource(s)) for s in (schema(n) for n in names()) if "$id" in s)
+
+
 def errors(document, name):
     """Every validation error of `document` against schema `name`, as 'path: message' strings."""
-    validator = jsonschema.Draft202012Validator(schema(name), format_checker=jsonschema.FormatChecker())
+    return errors_against(document, schema(name))
+
+
+def errors_against(document, contents):
+    """Every validation error of `document` against the schema `contents` (a parsed JSON Schema 2020-12, which may
+    $ref this root's schemas by their $id), as 'path: message' strings."""
+    validator = jsonschema.Draft202012Validator(contents, registry=registry(), format_checker=jsonschema.FormatChecker())
     out = []
     for e in sorted(validator.iter_errors(document), key=lambda e: list(e.absolute_path)):
         where = "/".join(str(p) for p in e.absolute_path) or "(root)"

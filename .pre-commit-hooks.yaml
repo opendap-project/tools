@@ -129,3 +129,9 @@
   entry: parts/hooks/part-record.sh
   language: script
   files: ^parts/manifest\.toml$
+- id: interface-records
+  name: Interface records valid (odw interface check, opendap.interface/v1)
+  description: Every interface folder (interfaces/<id>/ holding interface.toml) with a changed file passes odw interface check - the record against opendap.interface/v1, each profile refining the record's base and closed, each data file valid against its profile with the record's id and revision; runs in the tools uv project (jsonschema) and fetches nothing.
+  entry: core/hooks/interface-records.sh
+  language: script
+  files: (^|/)interfaces/[^/]+/

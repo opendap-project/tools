@@ -25,3 +25,11 @@ entry = "bin/odw-render"
 audience = "maintainer"
 stability = "preview"
 probe = ["check", "--json", "{root}/render/tests/fixtures/no-components"]
+
+[[tool]]
+name = "interface"
+summary = "Check interface records (opendap.interface/v1), their profiles and their data"
+entry = "bin/odw-interface"
+audience = "maintainer"
+stability = "preview"
+probe = ["check", "{root}/tests/fixtures/interfaces/good/demo-v1", "--json"]

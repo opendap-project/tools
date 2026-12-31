@@ -1,0 +1,201 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/opendap-project/tools/blob/main/schemas/interface.schema.json",
+  "title": "opendap.interface/v1: an interface record (interfaces/<iface>/interface.toml): its identity, revision, specification, the profiles that give its data, and what implements it",
+  "description": "RFC 0018 §2. The owner of an interface keeps one record per interface; its facts (contacts, power, identity, mechanical envelope) are data files, each described by a profile: a JSON Schema the owner keeps beside the data that refines $defs/data (a data file of the interface) or $defs/declaration (a record an implementation declares against it) through allOf and closes itself with unevaluatedProperties false.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "id",
+    "name",
+    "owner",
+    "revision",
+    "status",
+    "spec",
+    "profile"
+  ],
+  "properties": {
+    "schema": {
+      "const": "opendap.interface/v1"
+    },
+    "id": {
+      "$ref": "#/$defs/id"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "owner": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*$",
+      "description": "the component that owns the interface, as its repository and folder (t1, hats/standard)"
+    },
+    "revision": {
+      "$ref": "#/$defs/revision"
+    },
+    "status": {
+      "$ref": "#/$defs/status"
+    },
+    "spec": {
+      "type": "string",
+      "minLength": 1,
+      "description": "the specification that states the interface's rules, as a path from the owner's folder or an https URL"
+    },
+    "profile": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema",
+          "file",
+          "base"
+        ],
+        "properties": {
+          "schema": {
+            "$ref": "#/$defs/schema-name"
+          },
+          "file": {
+            "type": "string",
+            "pattern": "^[^/\\s][^\\s]*\\.schema\\.json$",
+            "description": "the profile's JSON Schema, from the interface folder"
+          },
+          "base": {
+            "enum": [
+              "data",
+              "declaration"
+            ],
+            "description": "data: the interface's own facts, one file per data entry; declaration: what each implementation declares (a HAT's identity record), kept by the implementer"
+          },
+          "data": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[^/\\s][^\\s]*\\.(toml|json)$"
+            },
+            "description": "the data files this profile describes, from the interface folder"
+          }
+        }
+      }
+    },
+    "carries": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "interface",
+        "owner",
+        "revision",
+        "spec"
+      ],
+      "description": "another owner's interface this one carries (the T1's HAT mount carries the HAT interface)",
+      "properties": {
+        "interface": {
+          "$ref": "#/$defs/id"
+        },
+        "owner": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "$ref": "#/$defs/revision"
+        },
+        "spec": {
+          "type": "string",
+          "pattern": "^https://"
+        }
+      }
+    },
+    "implementation": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "side",
+          "component"
+        ],
+        "properties": {
+          "side": {
+            "type": "string",
+            "minLength": 1
+          },
+          "component": {
+            "type": "string",
+            "minLength": 1
+          },
+          "map": {
+            "type": "string",
+            "pattern": "\\.toml$"
+          },
+          "doc": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "revision": {
+      "type": "string",
+      "pattern": "^[0-9]+(\\.[0-9]+)?$",
+      "description": "the interface revision: major, or major.minor"
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "accepted",
+        "frozen",
+        "superseded",
+        "withdrawn"
+      ]
+    },
+    "schema-name": {
+      "type": "string",
+      "pattern": "^opendap\\.[a-z0-9]+(-[a-z0-9]+)*/v[1-9][0-9]*$"
+    },
+    "data": {
+      "description": "Base of a data profile: every data file of an interface names its schema, the interface, its revision and its status. A profile narrows these (a const interface, a revision pattern) and adds its own keys.",
+      "type": "object",
+      "required": [
+        "schema",
+        "interface",
+        "revision",
+        "status"
+      ],
+      "properties": {
+        "schema": {
+          "$ref": "#/$defs/schema-name"
+        },
+        "interface": {
+          "$ref": "#/$defs/id"
+        },
+        "revision": {
+          "$ref": "#/$defs/revision"
+        },
+        "status": {
+          "$ref": "#/$defs/status"
+        }
+      }
+    },
+    "declaration": {
+      "description": "Base of a declaration profile: a record an implementation declares against the interface names its schema; the profile adds what the implementation states.",
+      "type": "object",
+      "required": [
+        "schema"
+      ],
+      "properties": {
+        "schema": {
+          "$ref": "#/$defs/schema-name"
+        }
+      }
+    }
+  }
+}

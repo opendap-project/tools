@@ -9,7 +9,7 @@ FIXTURES = pathlib.Path(__file__).parent / "fixtures" / "schemas"
 NAMES = ["task", "decisions", "check", "tools", "check-result", "matrix", "requirements", "verification",
          "rename-plan", "cli-inventory", "plan-tasks", "owners", "plan-mirror",
          "plan-mirror-config", "tools-list", "flex-fab", "part", "adr-front-matter", "workspace-manifest",
-         "workspace-clones", "workspace-status", "github-profile"]
+         "workspace-clones", "workspace-status", "github-profile", "interface"]
 
 
 def cases(kind):

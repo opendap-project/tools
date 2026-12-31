@@ -1,0 +1,5 @@
+schema = "opendap.demo-contacts/v1"
+interface = "demo-v1"
+revision = "1.0"
+status = "draft"
+contacts = ["VBUS", "GND"]

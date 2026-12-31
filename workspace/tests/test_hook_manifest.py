@@ -33,13 +33,15 @@ def test_ids_entries_and_files():
     # ADR front matter on the folders of changed ADRs (T1-07).
     assert got["adr-front-matter"] == ("workspace/hooks/adr-front-matter.sh", r"(^|/)docs/adr/[0-9]{4}-[^/]*\.md$")
     assert got["part-record"] == ("parts/hooks/part-record.sh", r"^parts/manifest\.toml$")
+    # Interface records, their profiles and data against opendap.interface/v1 (HL-47).
+    assert got["interface-records"] == ("core/hooks/interface-records.sh", r"(^|/)interfaces/[^/]+/")
     # The Python KiCad's bundled interpreter runs, from the changed .py files (P-19 follow-up).
     assert got["kicad-python-compat"] == ("electronics/hooks/kicad-python-compat.py", r"\.py$")
     assert set(got) == {"kicad-erc", "kicad-drc", "kicad-python-compat", "no-fab-outputs", "no-stray-files", "kicad-dru-composed",
                         "outputs-current", "outputs-regenerate", "crate-folders", "docs-check", "adr-front-matter", "requirement-ids",
                         "craft-rules-current",
                         "kigen-current", "bga-current", "generic-current", "fpctail-current", "dru-testboards",
-                        "part-record"}
+                        "part-record", "interface-records"}
 
 
 def test_every_entry_is_an_executable_here():

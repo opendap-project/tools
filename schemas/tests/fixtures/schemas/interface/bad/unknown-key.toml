@@ -1,0 +1,24 @@
+# A demonstration interface: one data profile with one data file, one declaration profile.
+schema = "opendap.interface/v1"
+id = "demo-v1"
+name = "Demonstration interface v1"
+owner = "example/demo"
+revision = "1.0"
+status = "draft"
+colour = "red"
+spec = "docs/specs/demo.md"
+
+[[profile]]
+schema = "opendap.demo-contacts/v1"
+file = "contacts.schema.json"
+base = "data"
+data = ["contacts.toml"]
+
+[[profile]]
+schema = "opendap.demo-identity/v1"
+file = "identity.schema.json"
+base = "declaration"
+
+[[implementation]]
+side = "host"
+component = "example/host"

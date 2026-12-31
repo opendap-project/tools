@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.org/demo-v1/contacts.schema.json",
+  "title": "opendap.demo-contacts/v1: the contacts of the demonstration interface",
+  "allOf": [{"$ref": "https://github.com/opendap-project/tools/blob/main/schemas/interface.schema.json#/$defs/data"}],
+  "type": "object",
+  "unevaluatedProperties": false,
+  "required": ["contacts"],
+  "properties": {
+    "schema": {"const": "opendap.demo-contacts/v1"},
+    "interface": {"const": "demo-v1"},
+    "contacts": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}
+  }
+}
