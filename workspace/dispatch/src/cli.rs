@@ -202,7 +202,12 @@ fn exec(front: &Front, host: &dyn Host, search: &Search, name: &str, args: Vec<S
 /// `ODAP_<ROOT>_DIR` for each root whose tool folders hold `tools.toml` (the merged `tools` root:
 /// `ODAP_TOOLS_DIR`), when unset, so a plugin finds the shared helpers and the other domains the way the
 /// umbrella found them.
-fn exported_roots(front: &Front, host: &dyn Host, search: &Search) -> Vec<(String, String)> {
+/// The `ODAP_<ROOT>_DIR` of every root that declares tools, for the plugin's environment; none for
+/// a front that exports no roots (`opendap`, §9).
+pub fn exported_roots(front: &Front, host: &dyn Host, search: &Search) -> Vec<(String, String)> {
+    if front.export_roots.is_empty() {
+        return Vec::new();
+    }
     let all: Vec<ResolvedRoot> = roots(host, search.workspace.as_deref(), &front.root_vars());
     let mut out: Vec<(String, String)> = Vec::new();
     for r in all.iter().filter(|r| !tool_folders(host, r).is_empty()) {

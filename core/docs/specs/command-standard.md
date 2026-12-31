@@ -172,7 +172,7 @@ A test in `tools/workspace`, run in every root's `full` stage for the tools that
 | Help listing | name, summary, audience, stability, grouped by stability; `--json` (since 2026-10-27) | name, summary, audience, stability; `--json` |
 | `odw doctor` | built in (since 2026-10-28): discovery's problems and each tool's `--help`, `opendap.check-result/v1` | unchanged |
 | Unknown tool | exit 2 | unchanged |
-| `opendap` plugins | specified (CLI spec §3), not implemented: the CLI has no external-subcommand dispatch yet | §2–§5 |
+| `opendap` plugins | dispatched through `odw-dispatch` (since 2026-12-31): `tools.toml` entries with `front = "opendap"` in a workspace, then `opendap-<tool>` beside `opendap` or on `PATH`; no `ODAP_*` exported | §2–§5 |
 | `opendap help` and plugins | RFC 0008 left open whether the CLI lists toolkit tools | `opendap help` lists `opendap` plugins only; maintainer tools are never listed |
 | `check.toml` | `odw check` runs it (since 2026-10-28); host and blackbird's `system` and `emulator` declare one; pre-commit and pre-push run it through the hooks `odw sync` renders, in the repositories that took the block | every root |
 | Conformance test | `odw cli check` ([command-line conformance](cli-conformance.md)): the inventory and the §5 rules, probed or read from source | §8, run in each root's `full` stage |

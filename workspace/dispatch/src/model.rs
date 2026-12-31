@@ -12,13 +12,20 @@ pub struct Front {
     pub path_prefixes: &'static [&'static str],
     /// Built-in commands; a plugin never shadows one (§2).
     pub builtins: &'static [&'static str],
+    /// The roots whose `ODAP_<ROOT>_DIR` this front reads outside a workspace. A front that names
+    /// none reads `PATH` only outside a workspace and exports no root variable to its plugins: the
+    /// `opendap` CLI, whose plugins never need the maintainers' variables (§1, §9).
+    pub export_roots: &'static [&'static str],
 }
 
 impl Front {
-    /// The variable that names this front's tools root, read as a root outside a workspace
-    /// (`ODAP_TOOLS_DIR`; a domain folder is `$ODAP_TOOLS_DIR/<domain>`).
+    /// The variables that name this front's roots outside a workspace, from `export_roots`
+    /// (`odw`: `ODAP_TOOLS_DIR`; a domain folder is `$ODAP_TOOLS_DIR/<domain>`).
     pub fn root_vars(&self) -> Vec<String> {
-        vec![crate::workspace::root_env_var("tools")]
+        self.export_roots
+            .iter()
+            .map(|r| crate::workspace::root_env_var(r))
+            .collect()
     }
 
     /// The maintainers' umbrella. Plugins are `odw-<tool>` (the former `odapkit-` prefix was dropped in
@@ -28,6 +35,7 @@ impl Front {
         name: "odw",
         path_prefixes: &["odw-"],
         builtins: &["help", "check", "doctor"],
+        export_roots: &["tools"],
     };
 }
 

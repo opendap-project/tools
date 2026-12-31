@@ -514,6 +514,42 @@ mod tests {
         assert!(c.tools.is_empty() && c.warnings.is_empty());
     }
 
+    /// A front like the `opendap` CLI's: its own prefix and built-ins, no exported roots.
+    const OPENDAP: Front = Front {
+        name: "opendap",
+        path_prefixes: &["opendap-"],
+        builtins: &["device", "help"],
+        export_roots: &[],
+    };
+
+    #[test]
+    fn a_front_without_export_roots_reads_path_only_outside_a_workspace() {
+        let host = Fake::default()
+            .file(
+                "/tools/tools.toml",
+                &tools_toml(&["sim"]).replace("\"odw\"", "\"opendap\""),
+                false,
+            )
+            .file("/tools/bin/odw-sim", "#!/bin/sh\n", true)
+            .file("/p/opendap-cross", "", true)
+            .file("/p/opendap-device", "", true)
+            .var("ODAP_TOOLS_DIR", "/tools");
+        let outside = Search {
+            workspace: None,
+            path: vec!["/p".into()],
+        };
+        assert!(OPENDAP.root_vars().is_empty());
+        let c = discover(&host, &OPENDAP, &outside);
+        let names: Vec<_> = c.tools.iter().map(|t| t.name.as_str()).collect();
+        assert_eq!(
+            names,
+            ["cross"],
+            "ODAP_TOOLS_DIR is not read; a built-in is not shadowed"
+        );
+        assert!(crate::cli::exported_roots(&OPENDAP, &host, &outside).is_empty());
+        assert_eq!(Front::ODW.root_vars(), ["ODAP_TOOLS_DIR"]);
+    }
+
     #[test]
     fn path_prefers_the_fronts_prefix_and_skips_builtins_and_bad_names() {
         let host = Fake::default()

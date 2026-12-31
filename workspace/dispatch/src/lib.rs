@@ -1,4 +1,4 @@
-//! The umbrella-command dispatch of the command standard (toolkit-host `docs/specs/command-standard.md`
+//! The umbrella-command dispatch of the command standard (`core/docs/specs/command-standard.md`
 //! §1–§4): plugins are found from each workspace root's `tools.toml`, then `PATH`; listed with their
 //! summary, audience and stability, as text or `opendap.tools-list/v1`; run by replacing the process.
 //!
@@ -7,8 +7,8 @@
 //! (the core, behind the [`discovery::Host`] port), [`help`] and [`cli`] (the interface), [`fs`] (the
 //! machine adapter), [`check`], [`doctor`] and [`report`] (`odw check`, `odw doctor`,
 //! `opendap.check-result/v1`). A front is
-//! data ([`model::Front`]), so the `opendap` CLI can reuse the crate with
-//! its own built-ins.
+//! data ([`model::Front`]), so the `opendap` CLI reuses the crate with
+//! its own built-ins and no exported roots.
 
 pub mod check;
 pub mod cli;
