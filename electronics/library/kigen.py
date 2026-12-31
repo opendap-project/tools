@@ -19,8 +19,8 @@ Conventions (kicad/docs/specs/pcb-craft-standard.md and the KiCad Library Conven
 SMD anchor at the body centroid, THT anchor at pin 1 (CRAFT-15); silk 0.15 mm stroke (CRAFT-05),
 0.15 mm clear of pads and paste apertures (CRAFT-07), none on the mating face of an edge
 connector (`mating_side`) and none within 0.5 mm of it (CRAFT-08), reference 1.0 x 0.15 mm (CRAFT-02); filled pin-1 triangle without
-stroke, outside the body (CRAFT-13); fab body outline 0.10 mm with a pin-1 chamfer and
-${REFERENCE} (KLC F5.2, CRAFT-11); courtyard 0.05 mm on a 0.01 mm grid, clearance by class
+stroke, outside the body (CRAFT-13); fab body outline 0.10 mm with the pin-1 chamfer at
+the body corner on pin 1's side and ${REFERENCE} (KLC F5.2, CRAFT-11); courtyard 0.05 mm on a 0.01 mm grid, clearance by class
 (KLC F5.3), grown to cover the pin-1 mark.
 An SMD pad with `side = "back"` is drawn on B.Cu, B.Mask and B.Paste: the back legs of an edge-mount
 connector that straddles the board.
@@ -47,7 +47,7 @@ import custom_pads  # noqa: F401  kigen.custom_pads: test_library's pad fixtures
 import lands
 import symlib
 # the writers, re-exported: generic.py and test_library.py use them through kigen
-from kifootprint import SILK_EDGE_CLR, footprint, frame, pin1_number, pin1_triangle  # noqa: F401
+from kifootprint import SILK_EDGE_CLR, chamfer_corner, footprint, frame, pin1_number, pin1_triangle  # noqa: F401
 from kisexpr import GENERATOR, S, Sym, dump, num  # noqa: F401
 from kisymbol import PIN_LEN, SYM_VERSION, pin_length, symbol_lib  # noqa: F401
 

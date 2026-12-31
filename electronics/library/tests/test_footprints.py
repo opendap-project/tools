@@ -132,6 +132,14 @@ class Footprints(unittest.TestCase):
                     for x, y in [(float(v[1]), float(v[2])) for v in find(one(pl, "pts"), "xy")]:
                         self.assertTrue(cb[0] <= x + EPS and cb[1] <= y + EPS and cb[2] >= x - EPS and cb[3] >= y - EPS,
                                         "silk mark outside the courtyard at (%g, %g)" % (x, y))
+                # the fab outline's pin-1 chamfer (KLC F5.2) is at the body corner on pin 1's side
+                if not part["footprint"].get("fab_outline") and any(p["number"] == first for p in lands):
+                    want = kigen.chamfer_corner(body, [p for p in lands if p["number"] == first][0]["at"])
+                    fab = [pl for pl in find(n, "fp_poly") if one(pl, "layer")[1] == "F.Fab"]
+                    self.assertTrue(fab, "no fab outline")
+                    pts = {(round(float(x[1]), 4), round(float(x[2]), 4)) for x in find(one(fab[0], "pts"), "xy")}
+                    corners = {(round(body[i], 4), round(body[j], 4)) for i in (0, 2) for j in (1, 3)}
+                    self.assertEqual(corners - pts, {(round(want[0], 4), round(want[1], 4))}, "chamfer not at pin 1")
                 # texts (CRAFT-02, CRAFT-11)
                 props = {p[1]: p for p in find(n, "property")}
                 ref = props["Reference"]
@@ -183,6 +191,17 @@ class Pin1Geometry(unittest.TestCase):
         self.assertIsNotNone(pts)
         self.assertLess(max(p[1] for p in pts), body[1])           # above the body
         self.assertGreaterEqual(min(p[0] for p in pts), crt[0])    # the long side is not widened
+
+    def test_chamfer_corner_follows_pin1(self):
+        body = (-2.0, -1.0, 2.0, 1.0)
+        self.assertEqual(kigen.chamfer_corner(body, (-1.5, -0.5)), (-2.0, -1.0))
+        self.assertEqual(kigen.chamfer_corner(body, (1.5, -0.5)), (2.0, -1.0))
+        self.assertEqual(kigen.chamfer_corner(body, (1.5, 0.5)), (2.0, 1.0))
+        self.assertEqual(kigen.chamfer_corner(body, (-1.5, 0.5)), (-2.0, 1.0))
+        # pin 1 in the middle of a side: the corner at the top (or left) end of that side
+        self.assertEqual(kigen.chamfer_corner(body, (0.0, 0.9)), (-2.0, 1.0))
+        self.assertEqual(kigen.chamfer_corner(body, (1.9, 0.0)), (2.0, -1.0))
+        self.assertEqual(kigen.chamfer_corner(body, None), (-2.0, -1.0))
 
     def test_one_land_has_no_mark(self):
         pads = [{"number": "1", "type": "smd", "at": [0.0, 0.0], "size": [7.0, 2.7]}]

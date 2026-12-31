@@ -321,15 +321,47 @@ def _silk(n, fp, body, base, pads, tri):
         n.append(poly(tri, "F.SilkS", 0, True))
 
 
-def _fab(n, body, outline, crt):
-    """The fab outline and ${REFERENCE} (KLC F5.2) and the courtyard `crt` (KLC F5.3), appended to the node `n`."""
+def chamfer_corner(body, at):
+    """The body corner that carries the fab outline's pin-1 chamfer (KLC F5.2): the one on pin 1's side of the
+    body centre, pin 1's centre being `at`. A pin 1 in the middle of a side takes the top end of a left or right
+    side and the left end of a top or bottom side; no pin 1 (`at` None), the top-left corner."""
+    if at is None:
+        return (body[0], body[1])
+    eps = 1e-4
+    cx, cy = (body[0] + body[2]) / 2, (body[1] + body[3]) / 2
+    x = body[2] if at[0] - cx > eps else body[0]
+    y = body[3] if at[1] - cy > eps else body[1]
+    return (x, y)
+
+
+def chamfered(body, corner):
+    """The body outline with a chamfer at `corner`, from the top-left corner clockwise (y down); a top-left
+    chamfer keeps the outline KiCad's generator has always written."""
+    c = min(1.0, 0.25 * min(body[2] - body[0], body[3] - body[1]))
+    x0, y0, x1, y1 = body
+    cut = {  # each corner, cut: the point on the edge that arrives at it, then the one on the edge that leaves it
+        (x0, y0): None,
+        (x1, y0): [[x1 - c, y0], [x1, y0 + c]],
+        (x1, y1): [[x1, y1 - c], [x1 - c, y1]],
+        (x0, y1): [[x0 + c, y1], [x0, y1 - c]],
+    }
+    corner = tuple(corner)
+    if corner == (x0, y0):
+        return [[x0 + c, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0 + c]]
+    pts = []
+    for k in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
+        pts += cut[k] if k == corner else [list(k)]
+    return pts
+
+
+def _fab(n, body, outline, crt, at=None):
+    """The fab outline and ${REFERENCE} (KLC F5.2) and the courtyard `crt` (KLC F5.3), appended to the node `n`;
+    `at` is pin 1's centre, which places the chamfer."""
     # fab: body with a pin-1 chamfer (KLC F5.2) unless an explicit outline is given
     if outline:
         n.append(poly(outline, "F.Fab", FAB_W, False))
     else:
-        c = min(1.0, 0.25 * min(body[2] - body[0], body[3] - body[1]))
-        n.append(poly([[body[0] + c, body[1]], [body[2], body[1]], [body[2], body[3]],
-                       [body[0], body[3]], [body[0], body[1] + c]], "F.Fab", FAB_W, False))
+        n.append(poly(chamfered(body, chamfer_corner(body, at)), "F.Fab", FAB_W, False))
     n.append(rect(crt, "F.CrtYd", CRT_W))
     fsize = max(0.5, min(1.0, round(0.25 * min(body[2] - body[0], body[3] - body[1]), 2)))
     n.append(S("fp_text", Sym("user"), "${REFERENCE}",
@@ -370,7 +402,8 @@ def footprint(part):
     n.append(S("duplicate_pad_numbers_are_jumpers", Sym("no")))
 
     _silk(n, fp, body, base, pads, tri)
-    _fab(n, body, outline, crt)
+    p1 = [p for p in copper(pads) if p["number"] == pin1_number(part)]
+    _fab(n, body, outline, crt, p1[0]["at"] if p1 and fp.get("polarised") is not False else None)
 
     def key(p):
         order = {"paste": 0, "via": 2}.get(p["type"], 1)
