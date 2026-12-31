@@ -3,7 +3,7 @@
 #
 # Usage: odw pcb floorplan [--json] [--dry-run] [--out DIR] CONFIG.toml
 #        odw pcb fab PROJECT.kicad_pro [--out DIR] [--check | --dry-run] [--json] [--variant NAME] ...
-#        odw pcb readiness BOARD.kicad_pcb [--lines FILE] [--lands FILE] [--package DIR] [--cache] [--out DIR] [--json]
+#        odw pcb readiness BOARD.kicad_pcb [--lines FILE] [--lands FILE] [--package DIR] [--cache] [--house FILE [--facts FILE]] [--out DIR] [--json]
 #
 # floorplan reads a study's floorplan configuration (zones, corridors, rule areas, fixed parts and the
 # area budget; format in docs/specs/floorplan-tool.md) and writes <name>.result.json, the area budget per
@@ -17,7 +17,8 @@
 # through hooks/kicad-check.sh); its usage is odw pcb fab --help.
 #
 # readiness checks a board's BOM lines for turn-key assembly (orderable MPN, lifecycle, datasheet, land source,
-# 3D model, CPL convention, and with --package the fab package against the board) as an evaluation matrix, with
+# 3D model, CPL convention, with --package the fab package against the board, and with --house the prototype assembly
+# checks against an assembly house and the parts' datasheet facts) as an evaluation matrix, with
 # pcb/readiness/readiness.py; libs is the release the component pins; its usage is odw pcb readiness --help.
 #
 # Examples:

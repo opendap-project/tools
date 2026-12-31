@@ -97,7 +97,7 @@ def _bbox(pts):
 
 
 def footprint_geometry(text):
-    """A library footprint's pads (number, x, y, w, h, type), its pad box, its body box (F.Fab, else F.CrtYd, else the
+    """A library footprint's pads (number, type, shape, x, y, w, h), its pad box, its body box (F.Fab, else F.CrtYd, else the
     pads) and where that box came from."""
     tree = parse(text)
     pads = []
@@ -108,7 +108,7 @@ def footprint_geometry(text):
         w, h = (float(size[1]), float(size[2])) if size else (0.0, 0.0)
         if round(rot) % 180 == 90:
             w, h = h, w
-        pads.append({"number": p[1], "type": p[2], "x": x, "y": y, "w": w, "h": h})
+        pads.append({"number": p[1], "type": p[2], "shape": p[3] if len(p) > 3 and isinstance(p[3], str) else "", "x": x, "y": y, "w": w, "h": h})
     pad_box = _bbox([(q["x"] - q["w"] / 2, q["y"] - q["h"] / 2) for q in pads] + [(q["x"] + q["w"] / 2, q["y"] + q["h"] / 2) for q in pads])
     layers = {"F.Fab": [], "F.CrtYd": []}
     for item in tree[1:]:

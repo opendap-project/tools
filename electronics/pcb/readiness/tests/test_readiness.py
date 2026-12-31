@@ -408,6 +408,26 @@ class CommandLine(Base):
         self.assertEqual(len(rows), 6 * 8)
         self.assertIn("## Summary", read(os.path.join(out, "b-readiness.md")))
 
+    def test_house_and_facts_add_the_assembly_checks(self):
+        house = os.path.join(self.tmp.name, "house.toml")
+        facts = os.path.join(self.tmp.name, "facts.toml")
+        with open(house, "w", encoding="utf-8") as fh:
+            fh.write('schema = "opendap.assembly-house/v1"\nname = "Fab"\nprocesses = ["smt"]\nchip_min_mm = [0.4, 0.2]\n'
+                     'fine_pitch_min_mm = 0.3\nbga_pitch_min_mm = 0.4\naccepts = ["reel"]\nfeeders = ["reel"]\n'
+                     'reflow_peak_c = 260\n[second_side]\nmax_mg_per_mm2 = 46.5\n')
+        with open(facts, "w", encoding="utf-8") as fh:
+            fh.write('schema = "opendap.assembly-facts/v1"\n[[part]]\nmpns = ["RC0402"]\nprocess = "reflow"\n'
+                     'packaging = ["reel"]\nmsl = "1"\nreflow_peak_c = 260\nreflow_cycles = 3\nsource = "DS"\n')
+        r = self.run_cli(self.fx.board, "--libs", self.fx.libs, "--house", house, "--facts", facts, "--json")
+        m = json.loads(r.stdout)
+        crit = [c["id"] for c in m["criteria"]]
+        self.assertEqual(crit[-6:], ["placeable", "process", "packaging", "msl", "reflow", "second_side"])
+        opt = next(o for o in m["options"] if o["mpn"] == "RC0402")
+        cells = {x["criterion"]: x["state"] for x in m["results"] if x["option"] == opt["id"]}
+        self.assertEqual((cells["process"], cells["packaging"], cells["msl"], cells["reflow"]), ("pass",) * 4)
+        r = self.run_cli(self.fx.board, "--libs", self.fx.libs, "--facts", facts, "--json")
+        self.assertEqual(r.returncode, 2)
+
     def test_no_libs_is_a_usage_error(self):
         r = self.run_cli(self.fx.board, "--libs", os.path.join(self.tmp.name, "nope"), "--json")
         self.assertEqual(r.returncode, 2)

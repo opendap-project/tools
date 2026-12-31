@@ -1,7 +1,7 @@
 # Assembly readiness (`odw pcb readiness`)
 
-- **Status:** Draft 1 (2026-12-31)
-- **Engine:** [`pcb/readiness/`](../../pcb/readiness): `readiness.py` (command line, matrix, outputs), `checks.py` (the checks), `kicadfp.py` (board, footprint library table and footprint geometry), `libsidx.py` (the libs index), `package.py` (the fab package against the board); tests in `pcb/readiness/tests/`.
+- **Status:** Draft 2 (2026-12-31): adds the prototype assembly checks (§6)
+- **Engine:** [`pcb/readiness/`](../../pcb/readiness): `readiness.py` (command line, matrix, outputs), `checks.py` (the checks), `assembly.py` (the prototype assembly checks, §6), `kicadfp.py` (board, footprint library table and footprint geometry), `libsidx.py` (the libs index), `package.py` (the fab package against the board); tests in `pcb/readiness/tests/`.
 - **Output:** an evaluation matrix, `opendap.matrix/v1` (core `odw.evaluate`, [spec](../../../core/docs/specs/evaluation-matrix.md)): one option per BOM line, one criterion per check, a state and a reason in every cell.
 
 ## 1. What it answers
@@ -13,7 +13,8 @@ It reads files only and needs no KiCad: the board (`.kicad_pcb`), its `fp-lib-ta
 ## 2. Usage
 
 ```sh
-odw pcb readiness BOARD.kicad_pcb [--libs DIR] [--lines FILE] [--lands FILE] [--package DIR] [--cache] [--out DIR] [--json]
+odw pcb readiness BOARD.kicad_pcb [--libs DIR] [--lines FILE] [--lands FILE] [--package DIR] [--cache]
+                  [--house FILE [--facts FILE] [--substrate rigid|flex] [--hanging-side F|B]] [--out DIR] [--json]
 ```
 
 - `--libs`: the libs checkout; default `$ODAP_LIBS_DIR`, which `odw pcb` sets from the component's `component.toml` (`pcb/consumes.py`).
@@ -21,6 +22,10 @@ odw pcb readiness BOARD.kicad_pcb [--libs DIR] [--lines FILE] [--lands FILE] [--
 - `--lands`: the board's land checks (§4), for footprints libs does not generate.
 - `--package`: a fab package folder (`<name>-pos.csv`, `<name>-bom.csv`).
 - `--cache`: also verify each recorded datasheet in the local parts cache (`odw parts sync`), by sha256. Machine-dependent, so off by default.
+- `--house`: an assembly house's published capabilities (`opendap.assembly-house/v1`, §6); adds the prototype assembly checks.
+- `--facts`: the parts' assembly facts from their datasheets (`opendap.assembly-facts/v1`, §6); needs `--house`.
+- `--substrate`: `rigid` (default) or `flex`, which selects the house's flex limits.
+- `--hanging-side`: the side reflowed first, which hangs under the board in the second pass (default `B`).
 - `--out`: writes `<board>-readiness.md` (summary, matrix and reasons), `.csv` (one row per line and check: line, mpn, footprint, refs, check, result, reason) and `.json` (the matrix). Without `--out` or `--json` the Markdown goes to stdout.
 
 Exit status: 0 when no line fails, 1 when a line fails or the package holds references the board does not place or list, 2 usage or input error.
@@ -66,9 +71,78 @@ source = "Murata GRM155 data sheet, p. 18, Figure 'Land pattern'"   # document, 
 reason = "..."                  # required when deviates (the numbers) or unverified (what was not read or not given)
 ```
 
-## 5. Sources
+## 6. Prototype assembly checks (`--house`, `--facts`)
+
+Can a standard prototype assembly house place and solder every line? These checks answer it against what one house
+publishes and what each part's datasheet states. The verdict states map to the prototype floor as: pass; warning =
+**conditional** (placeable with a special process, or a figure the house has to confirm); fail; unverified = a fact
+missing, which goes to the questions for the house or the maker.
+
+| Check | pass | warning | fail | unverified | n/a |
+|---|---|---|---|---|---|
+| `placeable` | SMD pads only; the smallest centre distance between numbered pads of different numbers ≥ the house's fine pitch (`fine_pitch_min_mm`), or for a BGA (footprint name) ≥ `bga_pitch_min_mm` (the `[flex]` value with `--substrate flex`); a two-terminal chip (`R_`, `C_`, `L_`, `D_`, `LED_`, `Fuse_`) whose body is at least `chip_min_mm` | plated through-hole leads and the house offers THT; `--substrate flex` and the house's `[flex] published = false` | below a limit; through-hole leads and no THT | footprint not found | no solderable pads |
+| `process` | `reflow` or `pin-in-paste` | `press-fit` or `tht` the house offers (a separate process) | `hand` (below the prototype floor), or a process the house does not offer | no process in the facts | `mechanical` (fitted at box build) |
+| `packaging` | a packaging the house feeds by machine (`feeders`) | one it only accepts (`accepts`) | one it does not accept | none, or marked UNVERIFIED | — |
+| `msl` | MSL at most `msl_handled_max`, or not moisture sensitive | above it: dry pack and bake to the label, for the house to confirm | — | none, not a J-STD-020 level, or UNVERIFIED | — |
+| `reflow` | peak ≥ the house's `reflow_peak_c` and rated cycles ≥ the passes the board takes (1 for parts on one side, else `reflow_passes`) | cycles not stated | peak below the profile, or fewer cycles | no peak, or UNVERIFIED | not reflowed |
+| `second_side` | on the hanging side, mass / solderable pad area ≤ `[second_side] max_mg_per_mm2` | above it: glue, a carrier or the other side | — | no mass, or no footprint | not on the hanging side, or a single-sided board |
+
+Two refinements the geometry needs: a plated hole numbered as one of the footprint's SMD pads is a via in that pad (the
+thermal vias of an exposed pad), not a lead; and pads without a number (paste or mask apertures) are left out of the
+pitch and the pad area. The pad area counts rectangles as w × h and circles and ovals as their ellipse.
+
+### House file (`opendap.assembly-house/v1`)
+
+```toml
+schema = "opendap.assembly-house/v1"
+name = "Fab"
+processes = ["smt", "tht", "mixed", "press-fit"]   # as published
+chip_min_mm = [0.4, 0.2]          # the smallest chip, length × width
+fine_pitch_min_mm = 0.25
+bga_pitch_min_mm = 0.3
+accepts = ["reel", "cut-tape", "tube", "tray", "bulk"]
+feeders = ["reel", "cut-tape", "tube", "tray"]   # machine-fed
+msl_handled_max = "3"
+reflow_peak_c = 260
+reflow_passes = 2
+# each value has a *_cite string (tht_cite, chip_cite, fine_pitch_cite, bga_cite, packaging_cite, msl_cite,
+# reflow_cite) quoted in the reasons; a figure the house does not publish says UNVERIFIED there
+[second_side]
+max_mg_per_mm2 = 46.5
+cite = "..."
+[flex]
+published = false                 # flex assembly limits published or not
+bga_pitch_min_mm = 0.4
+cite = "..."
+```
+
+libs keeps the house files of the fabs the rule sets target (`kicad/design-rules/<fab>-assembly.toml`).
+
+### Facts file (`opendap.assembly-facts/v1`)
+
+```toml
+schema = "opendap.assembly-facts/v1"
+
+[[part]]
+mpns = ["GRM155R71C104KA88D"]     # exact MPNs, or shell patterns (the exact MPN wins, then the longest pattern)
+process = "reflow"                # reflow | pin-in-paste | tht | press-fit | hand | mechanical
+packaging = ["reel"]              # reel | cut-tape | tray | tube | bulk, as the orderable code ships
+msl = "1"                         # J-STD-020 level as printed, or "n/a" when the maker states none applies
+reflow_peak_c = 260
+reflow_cycles = 3
+mass_g = 0.0006
+source = "document, revision, pages"
+unverified = ["mass_g"]           # fields not found; the check reports them unverified
+note = "why"
+```
+
+Datasheet facts are technical data: a board may keep its facts file beside its land checks. Sourcing facts (stock,
+which distributor cuts tape) are not facts here.
+
+## 7. Sources
 
 - Evaluation matrix: tools core `odw.evaluate`, `docs/specs/evaluation-matrix.md`.
 - Part record and part data: libs `parts/manifest.toml` (tools `parts/docs/specs/part-record.md`), libs `kicad/generator/README.md` (lifecycle and second sources, PLIB-003; series records: `[series]` with `name`, `manufacturer`, `codes` (ordering-code prefixes, four characters or more, each ending in one `*`; two series of one maker never overlap), `datasheet` (a manifest file id), optional `lifecycle` and `notes`, checked by `odw library kigen --check`).
 - Fab package: `odw pcb fab` (`pcb/fab.py`): `--group-by Value,Footprint,MPN`, `--exclude-dnp`.
 - KiCad Library Conventions F4.2, footprint pin 1 placement: <https://klc.kicad.org/footprint/f4/f4.2.html>.
+- Moisture sensitivity levels and the lead-free classification peak: IPC/JEDEC J-STD-020 (levels as printed by the makers; the standard's text not read here).

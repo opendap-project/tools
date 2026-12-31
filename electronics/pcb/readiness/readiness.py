@@ -1,6 +1,7 @@
 """odw pcb readiness: is a board ready for turn-key assembly? An evaluation matrix (opendap.matrix/v1) with one
 option per BOM line and one criterion per check: orderable MPN, lifecycle, datasheet, land source, 3D model, CPL
-convention and, with --package, the fab package's pick-and-place and BOM against the board.
+convention; with --package, the fab package's pick-and-place and BOM against the board; with --house (and --facts), the
+prototype assembly checks: machine placement, soldering process, packaging, MSL, reflow and mass on the hanging side.
 
 Spec: electronics/docs/specs/assembly-readiness.md. Python 3.11; no KiCad needed (the package comes from odw pcb fab).
 """
@@ -15,6 +16,7 @@ import tomllib
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "..", "..", "core"))
+import assembly  # noqa: E402
 import checks  # noqa: E402
 import clihost  # noqa: E402
 import kicadfp  # noqa: E402
@@ -30,6 +32,8 @@ CRITERIA = [("mpn", "Orderable part: Manufacturer and MPN"), ("lifecycle", "Life
             ("datasheet", "Datasheet in the part record"), ("land", "Land from a cited drawing"),
             ("model", "3D model"), ("cpl", "CPL origin and zero orientation")]
 PACKAGE = [("pos", "Package pick-and-place matches the board"), ("bom", "Package BOM matches the board")]
+HOUSE = [("placeable", "Machine placement at the house"), ("process", "Soldering process"), ("packaging", "Packaging the house feeds"),
+         ("msl", "Moisture sensitivity"), ("reflow", "Reflow profile and passes"), ("second_side", "Mass on the hanging side")]
 
 
 def _toml(path, schema, what):
@@ -60,7 +64,8 @@ def bom_lines(parts, line_map):
 
 
 class Context:
-    def __init__(self, board, libs_dir, lands, package, cache):
+    def __init__(self, board, libs_dir, lands, package, cache, house=None, facts=(), substrate="rigid", hanging="B"):
+        self.house, self.facts, self.substrate, self.hanging = house, list(facts), substrate, hanging
         self.board, self.dir = board, os.path.dirname(os.path.abspath(board))
         self.env = {"KIPRJMOD": self.dir, "ODAP_LIBS_DIR": libs_dir,
                     "OPENDAP_KICAD_3DMODELS": os.path.join(libs_dir, "kicad", "3dmodels")}
@@ -112,6 +117,21 @@ def study(ctx, lines):
     if ctx.package:
         crit += [{"id": "pos", "title": PACKAGE[0][1], "kind": "hard", "evaluate": lambda o: ctx.package.cpl(_line(o))},
                  {"id": "bom", "title": PACKAGE[1][1], "kind": "hard", "evaluate": lambda o: ctx.package.bom_row(_line(o))}]
+    if ctx.house:
+        h, g = ctx.house, ctx.geometry
+        sides = sorted({p["side"] for l in lines for p in l["parts"]})
+
+        def fx(o):
+            return assembly.facts_for(_line(o), ctx.facts)
+        hfn = {
+            "placeable": lambda o: assembly.placeable(_line(o), g(_line(o)), h, ctx.substrate),
+            "process": lambda o: assembly.process(_line(o), fx(o), h),
+            "packaging": lambda o: assembly.packaging(_line(o), fx(o), h),
+            "msl": lambda o: assembly.msl(_line(o), fx(o), h),
+            "reflow": lambda o: assembly.reflow(_line(o), fx(o), h, len(sides)),
+            "second_side": lambda o: assembly.second_side(_line(o), g(_line(o)), fx(o), h, ctx.hanging, sides),
+        }
+        crit += [{"id": i, "title": t, "kind": "hard", "evaluate": hfn[i]} for i, t in HOUSE]
     options = [{"id": l["id"], "name": l["name"], "_line": l} for l in lines]
     s = evaluate.Study(f"assembly-readiness:{os.path.basename(ctx.board)}", f"Assembly readiness of {os.path.basename(ctx.board)}",
                        options, crit, aggregation="worst-state", recommend=False)
@@ -163,6 +183,10 @@ def body(argv):
     p.add_argument("--lines", help="the BOM lines: a TOML file of [[line]] tables with line and mpns, to label each row")
     p.add_argument("--lands", help=f"the board's land checks ({LANDS_SCHEMA}) for footprints libs does not generate")
     p.add_argument("--package", help="a fab package folder from odw pcb fab (<name>-pos.csv, <name>-bom.csv)")
+    p.add_argument("--house", help=f"an assembly house's published capabilities ({assembly.HOUSE_SCHEMA}): adds the prototype assembly checks")
+    p.add_argument("--facts", help=f"the parts' assembly facts from their datasheets ({assembly.FACTS_SCHEMA})")
+    p.add_argument("--substrate", choices=("rigid", "flex"), default="rigid", help="the board's substrate, for the house's limits (default rigid)")
+    p.add_argument("--hanging-side", choices=("F", "B"), default="B", help="the side reflowed first, which hangs in the second pass (default B)")
     p.add_argument("--cache", action="store_true", help="also verify each datasheet in the local parts cache")
     p.add_argument("--out", help="write <board>-readiness.md, .csv and .json here")
     p.add_argument("--json", action="store_true", help="print the matrix as JSON")
@@ -182,7 +206,12 @@ def body(argv):
                 line_map.setdefault(key(mpn), l["line"])
     lands = _toml(a.lands, LANDS_SCHEMA, "a land check file").get("land", []) if a.lands else []
     package = Package(a.package) if a.package else None
-    ctx = Context(a.board, os.path.abspath(a.libs), lands, package, a.cache)
+    house = _toml(a.house, assembly.HOUSE_SCHEMA, "an assembly house file") if a.house else None
+    facts = _toml(a.facts, assembly.FACTS_SCHEMA, "an assembly facts file").get("part", []) if a.facts else []
+    if a.facts and not house:
+        raise clikit.CliError("input.invalid", "--facts without --house", "the facts are graded against a house's capabilities",
+                              f"{TOOL} {a.board} --house <house.toml> --facts {a.facts}", 2)
+    ctx = Context(a.board, os.path.abspath(a.libs), lands, package, a.cache, house, facts, a.substrate, a.hanging_side)
     parts = kicadfp.board_footprints(a.board)
     m = study(ctx, bom_lines(parts, line_map))
     extra = None
