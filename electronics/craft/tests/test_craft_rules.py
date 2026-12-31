@@ -33,8 +33,9 @@ SCRIPTS = {"pcb-craft-check": os.path.join(ROOT, "pcb", "craft", "pcb-craft-chec
            "sch-craft-check": os.path.join(ROOT, "schematic", "craft", "sch-craft-check.py")}
 SPEC = os.path.join(HERE, "fixtures", "craft-rules", "pcb-craft-standard.md")
 TOOL = os.path.join(ROOT, "bin", "odw-craft")
-# sha256 of kicad/docs/specs/pcb-craft-standard.md at libs d8c9e4d, unmarked (the library tests named as odw library test, HL-19)
-SPEC_SHA256 = "86a5b84f0630d64ca958a00621c36e19a36f4fc639b1a826b1e79c16b8944a2f"
+# sha256 of kicad/docs/specs/pcb-craft-standard.md as libs renders it from this rules file, unmarked (since libs
+# d8c9e4d; CRAFT-45's flex via since then)
+SPEC_SHA256 = "29b8dbcc8bc0b7d78a1bcbc618c543d284985d4c59f3e6e122b66032ebf4974c"
 
 sys.path.insert(0, os.path.join(ROOT, "craft"))
 sys.path.insert(0, os.path.join(ROOT, "pcb", "craft"))
