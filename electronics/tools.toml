@@ -40,7 +40,7 @@ probe = [{ call = ["check", "--json", "{root}/pcb/dru/tests/fixtures/dru/hardwar
 
 [[tool]]
 name = "pcb"
-summary = "PCB studies from data (floorplan zones, area budget, study board), a board's fab package and its assembly readiness"
+summary = "PCB studies from data (floorplan, area budget, study board), fab package and assembly readiness"
 entry = "bin/odw-pcb"
 audience = "maintainer"
 stability = "preview"
