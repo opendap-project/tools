@@ -1,0 +1,7 @@
+#!/bin/sh
+# REUSE licensing checked against the licensing policy as data (the workspace's templates/licensing.toml).
+#
+# Usage: odw license check [PATH] [--policy FILE] [--policy-only] [--json] | policy [--policy FILE] [--json]
+# Spec: docs/specs/license.md.
+here="$(cd "$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")/.." && pwd)"
+exec uv run --quiet --project "$here/.." python -P -m odw.license "$@"

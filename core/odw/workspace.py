@@ -7,33 +7,17 @@ chooses which files a tool reads or writes.
 import os
 import pathlib
 import re
-import stat
 import subprocess
+
+from odw import clikit
 
 # A tag or repository name as a consumer may write it: one path component, no traversal, no revision syntax.
 _PLAIN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]*")
 
 
-def _owned(path):
-    """True when `path` itself (never a symlink's target) belongs to this user."""
-    try:
-        st = os.lstat(path)
-    except OSError:
-        return False
-    return not stat.S_ISLNK(st.st_mode) and st.st_uid == os.getuid()
-
-
-def root(start=None):
-    """The nearest folder at or above `start` (default: the current folder) that holds a repos.tsv this user owns,
-    or None. ODAP_WORKSPACE_DIR overrides the search."""
-    env = os.environ.get("ODAP_WORKSPACE_DIR")
-    if env:
-        return pathlib.Path(env)
-    d = pathlib.Path(start or os.getcwd()).resolve()
-    for p in (d, *d.parents):
-        if (p / "repos.tsv").is_file():
-            return p if _owned(p) and _owned(p / "repos.tsv") else None  # the folder and the list, never a link
-    return None
+# The workspace lookup is odw.clikit's (read-only, so a tool that only reads inherits no writes from here).
+_owned = clikit.owned
+root = clikit.workspace_root
 
 
 class Row(tuple):
@@ -127,7 +111,6 @@ def pinned_checkout(name, tag, start=None):
     maintainers' working copy, usually on main) is not changed: the tag is read from a detached worktree of it,
     <workspace>/.state/pins/<name>@<tag>, made on first use. A checkout named by ODAP_<NAME>_DIR is the
     caller's choice and must be at the tag itself. Raises clikit.CliError with the command that fixes it."""
-    from odw import clikit
     if not (_PLAIN.fullmatch(name) and _PLAIN.fullmatch(tag)) or ".." in tag:
         raise clikit.CliError("workspace.pin_invalid", f"{name} {tag!r} is not a plain repository and tag name",
                               "a pin names a repository and a release tag (letters, digits, . _ + -)",

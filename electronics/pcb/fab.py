@@ -1,11 +1,11 @@
-"""The engine of pcb/fab-package.sh (HL-125): a fab and assembly package for one KiCad project, built locally.
+"""The engine of `odw pcb fab` (HL-125, HL-27): a fab and assembly package for one KiCad project, built locally.
 
-The usage is HELP below (fab-package.sh --help). Each step runs as the shell script ran it: a command whose failure
+The usage is HELP below (odw pcb fab --help). Each step runs as the shell script ran it: a command whose failure
 stopped the script stops the engine with that command's exit status, and the steps whose failure only warned
 (STEP, IPC-2581, the interactive BOM) or was ignored (the flex table) still do. ERC and DRC run through
 hooks/kicad-check.sh, the kicad-erc and kicad-drc hooks' engine; the board steps through pcb/fab/ (board.py with
-KiCad's Python, notes.py, stackdraw.py) and the flex gate through pcb/flexfab.py. Messages keep the script's name,
-the entry point. Python 3.11 or later, standard library only.
+KiCad's Python, notes.py, stackdraw.py) and the flex gate through pcb/flexfab.py. Messages carry the command's name,
+`odw pcb fab`. Python 3.11 or later, standard library only.
 """
 
 # SPDX-FileCopyrightText: 2026 The OpenDAP Project
@@ -21,12 +21,12 @@ import sys
 import tempfile
 
 HELP = """Build a fab + assembly package for one KiCad project, locally.
-Usage: fab-package.sh PROJECT.kicad_pro [--out DIR] [--skip-checks] [--json] [--variant NAME]
+Usage: odw pcb fab PROJECT.kicad_pro [--out DIR] [--skip-checks] [--json] [--variant NAME]
                        [--stackup STACKUP.toml] [--notes FAB-NOTES.toml] [--title TEXT]
-       fab-package.sh PROJECT.kicad_pro --check
+       odw pcb fab PROJECT.kicad_pro --check | --dry-run
 Output (default): <project dir>/fab/<name>-<git describe>/  (fab/ is never committed)
---check runs only the checks the package needs (the project's files, ERC and DRC) and writes
-nothing. --json prints opendap.fab-package/v1 (name, revision, out, files) on stdout and the
+--check (or --dry-run) runs only the checks the package needs (the project's files, ERC and DRC) and
+writes nothing. --json prints opendap.fab-package/v1 (name, revision, out, files) on stdout and the
 progress on stderr. ERC and DRC run through ../hooks/kicad-check.sh, the kicad-erc and kicad-drc hooks' engine.
 Flex mode (RFC 0023 §4): when <project>.craft.toml says process = "flex" or "rigid-flex", the checks add
 pcb/flexfab.py's fab gate (role layers named, bend areas named, fab notes, the fab's coverlay expansion) and
@@ -37,10 +37,10 @@ parts not fitted in --variant (the base population without it), with KiCad's Pyt
 writes the board facts; <name>-fab-notes.md comes from those facts, --notes, --stackup and, for a flex, the
 flex document (notes.py); --stackup also draws <name>-stackup.svg and .pdf (stackdraw.py, titled --title).
 --variant also selects the variant of the Gerbers' fab layers, the pick-and-place and the BOM.
-Example: fab-package.sh hardware/board.kicad_pro --check
+Example: odw pcb fab hardware/board.kicad_pro --check
 Exit status: 0 package written (or checks pass), 1 a check or an export failed, 2 usage error.
 """
-ME = "fab-package.sh"
+ME = "odw pcb fab"
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # electronics/ (this file is pcb/fab.py)
 ROLES = re.compile(r"^([FB]\.Stiffener\.(PI|FR4|Steel)|Bend\.Lines|[FB]\.Shield)$")
 VALUED = ("--out", "--variant", "--stackup", "--notes", "--title")
@@ -106,7 +106,7 @@ def parse(argv):
             o[a[2:]] = argv[i + 1]
             i += 2
             continue
-        flags = {"--skip-checks": "skip", "--check": "check", "--json": "json"}
+        flags = {"--skip-checks": "skip", "--check": "check", "--dry-run": "check", "--json": "json"}
         if a in flags:
             o[flags[a]] = True
         elif a.startswith("-"):

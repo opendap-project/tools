@@ -22,7 +22,7 @@ def no_overrides(monkeypatch):
 def test_a_repos_tsv_someone_else_owns_is_no_workspace(tmp_path, monkeypatch):
     ws_with(tmp_path, [])
     assert workspace.root(tmp_path) == tmp_path
-    monkeypatch.setattr(workspace, "_owned", lambda p: False)
+    monkeypatch.setattr(workspace.clikit, "owned", lambda p: False)  # the lookup is odw.clikit's
     assert workspace.root(tmp_path) is None
 
 

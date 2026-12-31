@@ -16,7 +16,7 @@ for _k in [k for k in os.environ if k.startswith("GIT_")]:
     del os.environ[_k]
 
 ENTRIES = (
-    (os.path.join(ROOT, "pcb", "fab-package.sh"), ["--help"]),
+    (os.path.join(ROOT, "bin", "odw-pcb"), ["fab", "--help"]),
     (os.path.join(ROOT, "bin", "odw-craft"), ["rules", "--help"]),
 )
 

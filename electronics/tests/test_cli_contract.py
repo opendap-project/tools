@@ -82,7 +82,7 @@ class Plugins(unittest.TestCase):
 class Scripts(unittest.TestCase):
     SCRIPTS = [[sys.executable, "craft/craftrules.py"],
                [sys.executable, "pcb/craft/pcb-craft-check.py"], [sys.executable, "pcb/stackup/stackup.py"],
-               ["sh", "pcb/fab-package.sh"]]
+               ["sh", "bin/odw-pcb", "fab"]]
 
     def test_help_exits_0_with_usage_on_stdout(self):
         for argv in self.SCRIPTS:

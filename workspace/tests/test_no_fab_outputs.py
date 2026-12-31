@@ -46,6 +46,6 @@ def test_the_hook_rejects_what_it_is_given_and_passes_nothing():
     r = subprocess.run(["sh", str(HOOK), "board/fab/main.gtl", "board/fab/main-pos.csv"], capture_output=True,
                        text=True, stdin=subprocess.DEVNULL)
     assert r.returncode == 1
-    assert "board/fab/main.gtl" in r.stderr and "board/fab/main-pos.csv" in r.stderr and "fab-package" in r.stderr
+    assert "board/fab/main.gtl" in r.stderr and "board/fab/main-pos.csv" in r.stderr and "odw pcb fab" in r.stderr
     r = subprocess.run(["sh", str(HOOK)], capture_output=True, text=True, stdin=subprocess.DEVNULL)
     assert r.returncode == 0 and not r.stderr

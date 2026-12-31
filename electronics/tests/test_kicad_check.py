@@ -233,13 +233,13 @@ class LibsPin(KicadCheck):
 
 
 class FabPackageChecks(KicadCheck):
-    """pcb/fab-package.sh runs ERC and DRC through hooks/kicad-check.sh; --check only checks and writes nothing."""
+    """odw pcb fab runs ERC and DRC through hooks/kicad-check.sh; --check only checks and writes nothing."""
 
-    SCRIPT = os.path.join(ROOT, "pcb", "fab-package.sh")
+    SCRIPT = [os.path.join(ROOT, "bin", "odw-pcb"), "fab"]
 
     def run_fab(self, *args):
         env = {**os.environ, "FAKE_LOG": self.log, "KICAD_CLI": self.cli}
-        return subprocess.run([self.SCRIPT, *args], cwd=self.proj, capture_output=True, text=True, env=env)
+        return subprocess.run([*self.SCRIPT, *args], cwd=self.proj, capture_output=True, text=True, env=env)
 
     def test_check_writes_nothing(self):
         out = os.path.join(self.tmp, "out")
@@ -255,7 +255,7 @@ class FabPackageChecks(KicadCheck):
             f.write('[consumes]\nlibs = "v1"\n')
         env = {**os.environ, "FAKE_LOG": self.log, "KICAD_CLI": self.cli,
                "ODAP_LIBS_DIR": os.path.join(self.tmp, "no-libs")}
-        r = subprocess.run([self.SCRIPT, "good.kicad_pro", "--check"], cwd=self.proj, capture_output=True, text=True,
+        r = subprocess.run([*self.SCRIPT, "good.kicad_pro", "--check"], cwd=self.proj, capture_output=True, text=True,
                            env=env)
         self.assertEqual(r.returncode, 1)
         self.assertIn("workspace.repo_not_found", r.stderr)
@@ -268,6 +268,13 @@ class FabPackageChecks(KicadCheck):
             self.assertIn("error input.invalid", r.stderr)
         self.assertEqual(self.calls(), [])
 
+    def test_dry_run_is_check(self):
+        out = os.path.join(self.tmp, "out")
+        r = self.run_fab("good.kicad_pro", "--dry-run", "--out", out)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("nothing written", r.stdout)
+        self.assertFalse(os.path.exists(out))
+
     def test_check_fails_on_violations(self):
         r = self.run_fab("bad.kicad_pro", "--check")
         self.assertEqual(r.returncode, 1)
@@ -275,10 +282,10 @@ class FabPackageChecks(KicadCheck):
 
 
 class FabPackageEngine(unittest.TestCase):
-    """HL-125: pcb/fab-package.sh only runs the Python engine, pcb/fab.py, which keeps its usage, messages and
-    JSON document."""
+    """HL-125, HL-27: odw pcb fab only runs the Python engine, pcb/fab.py, which keeps its usage, messages and
+    JSON document; no other entry point is left."""
 
-    WRAPPER = os.path.join(ROOT, "pcb", "fab-package.sh")
+    WRAPPER = os.path.join(ROOT, "bin", "odw-pcb")
     ENGINE = os.path.join(ROOT, "pcb", "fab.py")
 
     def engine(self):
@@ -287,17 +294,18 @@ class FabPackageEngine(unittest.TestCase):
         spec.loader.exec_module(mod)
         return mod
 
-    def test_the_script_only_runs_the_engine(self):
+    def test_the_verb_only_runs_the_engine(self):
         with open(self.WRAPPER, encoding="utf-8") as f:
-            lines = [x for x in f.read().splitlines() if x.strip() and not x.startswith("#")]
-        self.assertLessEqual(len(lines), 3)
-        self.assertIn("fab.py", lines[-1])
-        self.assertTrue(lines[-1].startswith("exec "))
+            verb = [x.strip() for x in f.read().splitlines() if x.strip().startswith("fab)")]
+        self.assertEqual(len(verb), 1)
+        self.assertIn('exec "$ODAP_PYTHON" -P "$here/pcb/fab.py" "$@"', verb[0])
+        self.assertFalse(os.path.exists(os.path.join(ROOT, "pcb", "fab-package.sh")))
 
     def test_help_is_the_usage(self):
-        r = subprocess.run([self.WRAPPER, "--help"], capture_output=True, text=True)
+        r = subprocess.run([self.WRAPPER, "fab", "--help"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0)
         self.assertTrue(r.stdout.startswith("Build a fab + assembly package for one KiCad project, locally.\n"))
+        self.assertIn("Usage: odw pcb fab PROJECT.kicad_pro", r.stdout)
         self.assertIn("Exit status: 0 package written", r.stdout)
 
     def test_json_strings_escape_as_the_script_did(self):
@@ -309,10 +317,10 @@ class FabPackageEngine(unittest.TestCase):
     def test_usage_errors(self):
         for args, text in ((["--out"], "--out needs a DIR"), (["--frob"], "unknown flag --frob"),
                            ([], "no project file given (PROJECT.kicad_pro)")):
-            r = subprocess.run([self.WRAPPER, *args], capture_output=True, text=True)
+            r = subprocess.run([self.WRAPPER, "fab", *args], capture_output=True, text=True)
             self.assertEqual(r.returncode, 2, args)
-            self.assertEqual(r.stderr, f"fab-package.sh: error input.invalid: {text}\n  hint: the usage is in "
-                                       "fab-package.sh --help\n  fix: fab-package.sh --help\n")
+            self.assertEqual(r.stderr, f"odw pcb fab: error input.invalid: {text}\n  hint: the usage is in "
+                                       "odw pcb fab --help\n  fix: odw pcb fab --help\n")
 
 
 class FabPackageOut(FabPackageChecks):

@@ -1,5 +1,5 @@
 """The fab package's board step, with KiCad's Python (3.9): the board facts, and paste without the parts
-not fitted (fab-package.sh runs it; kicad-cli's gerber export cannot drop a part's paste: its --variant
+not fitted (odw pcb fab runs it; kicad-cli's gerber export cannot drop a part's paste: its --variant
 changes only the fab layers and the position file, KiCad 10.0.7).
 
 Usage:

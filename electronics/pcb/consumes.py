@@ -10,7 +10,7 @@ Its KiCad projects reach libs through the path variable ${ODAP_LIBS_DIR} (librar
 rule manifests through `${ODAP_LIBS_DIR}/...` sources (odw dru compose). The workspace's one libs checkout is that
 directory (odw.workspace.pinned_checkout): ODAP_LIBS_DIR when set, which must be at the pinned tag; else the libs
 row of repos.tsv, read at the tag through <workspace>/.state/pins/libs@<tag> when that working copy has moved on. The electronics wrappers (odw dru, the kicad-erc and kicad-drc hooks,
-fab-package.sh) set ODAP_LIBS_DIR from here before KiCad runs.
+odw pcb fab) set ODAP_LIBS_DIR from here before KiCad runs.
 
 In Python, expand() resolves ${KIPRJMOD} and ${ODAP_LIBS_DIR} in a KiCad path the same way for every tool that
 reads one (renders, craft checks, variant copies).

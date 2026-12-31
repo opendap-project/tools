@@ -41,3 +41,11 @@ entry = "bin/odw-crates"
 audience = "maintainer"
 stability = "preview"
 probe = ["check", "{root}", "--json"]
+
+[[tool]]
+name = "license"
+summary = "REUSE licensing of a repository checked against the licensing policy as data; print the policy"
+entry = "bin/odw-license"
+audience = "maintainer"
+stability = "preview"
+probe = ["check", "--policy-only", "--json", "--policy", "{root}/tests/fixtures/license/licensing.toml", "{root}/tests/fixtures/license/repo"]

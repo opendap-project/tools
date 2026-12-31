@@ -1,0 +1,46 @@
+# The license policy of everything OpenDAP publishes, as data: the one source that the contributor guide's
+# "Licensing" rule states in words, that `odw license check` checks each public repository's REUSE.toml against
+# and that `odw license policy` prints. Spec: tools workspace/docs/specs/license.md.
+#
+# A [[kind]] is a kind of content: `spdx` is its license. `paths` (optional) are glob patterns of a REUSE.toml
+# annotation path that always hold that kind of content, wherever the annotation sits.
+schema = "opendap.licensing/v1"
+copyright = "The OpenDAP Project"
+principle = "Changes to anything OpenDAP publishes stay open; what others add on top is theirs to license."
+
+[[kind]]
+id = "product-hardware"
+content = "Hardware of OpenDAP products: schematics, PCB, mechanics"
+spdx = "CERN-OHL-S-2.0"
+
+[[kind]]
+id = "hardware-building-blocks"
+content = "Hardware building blocks others combine: part libraries, OpenDAP HAT Standard reference designs, `export/`"
+spdx = "CERN-OHL-W-2.0"
+
+[[kind]]
+id = "software"
+content = "Software"
+spdx = "GPL-3.0-or-later"
+
+[[kind]]
+id = "software-libraries"
+content = "Software libraries others build on: SDK, design system, schemas"
+spdx = "MPL-2.0"
+paths = ["*.schema.json"]
+
+[[kind]]
+id = "firmware-and-templates"
+content = "Firmware, project templates"
+spdx = "MIT"
+
+[[kind]]
+id = "documentation"
+content = "Documentation, specifications, manuals, renders, project assets"
+spdx = "CC-BY-SA-4.0"
+paths = ["*.md"]
+
+[[kind]]
+id = "shared-assets"
+content = "Generic shared assets others can build on (libs `blender/shared/`)"
+spdx = "CC-BY-4.0"

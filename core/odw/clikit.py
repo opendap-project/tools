@@ -11,13 +11,17 @@
 - `load_toml(path, code, shown, fix, status)`: a TOML file's contents; a file that does not parse is `CliError(code)` with
   its file and line (`error.file`, `error.line` in the JSON document), never a traceback.
 - `main(tool, body, argv)`: runs `body(argv)` and turns `--help` into 0 and a `CliError` into its report.
+- `workspace_root(start)`: the workspace (the nearest folder holding a repos.tsv this user owns; ODAP_WORKSPACE_DIR
+  overrides), read-only; `odw.workspace.root` is this function.
 
 Shell tools use the same contract through `lib/cli.sh`. Spec: docs/specs/cli-conformance.md (Shared helper).
 """
 import argparse
 import functools
 import json
+import os
 import pathlib
+import stat
 import sys
 
 ERROR_SCHEMA = "opendap.error/v1"
@@ -76,6 +80,28 @@ def report(tool, e, as_json=False):
         print(json.dumps({"schema": ERROR_SCHEMA, "ok": False, "error": {
             "code": e.code, "message": e.message, "hint": e.hint, "fix": [{"command": e.fix}], **e.details}}, ensure_ascii=False))
     return e.status
+
+
+def owned(path):
+    """True when `path` itself (never a symlink's target) belongs to this user."""
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return False
+    return not stat.S_ISLNK(st.st_mode) and st.st_uid == os.getuid()
+
+
+def workspace_root(start=None):
+    """The nearest folder at or above `start` (default: the current folder) that holds a repos.tsv this user owns,
+    or None. ODAP_WORKSPACE_DIR overrides the search."""
+    env = os.environ.get("ODAP_WORKSPACE_DIR")
+    if env:
+        return pathlib.Path(env)
+    d = pathlib.Path(start or os.getcwd()).resolve()
+    for p in (d, *d.parents):
+        if (p / "repos.tsv").is_file():
+            return p if owned(p) and owned(p / "repos.tsv") else None  # the folder and the list, never a link
+    return None
 
 
 def no_workspace(tool):

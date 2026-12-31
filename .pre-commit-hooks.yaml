@@ -16,7 +16,7 @@
   require_serial: true
 - id: no-fab-outputs
   name: No generated fab outputs
-  description: Fab outputs (Gerbers, drill, pick-and-place) are generated locally with /opendap:fab-package, never committed.
+  description: Fab outputs (Gerbers, drill, pick-and-place) are generated locally with odw pcb fab (/opendap:electronics-fab-package), never committed.
   entry: workspace/hooks/no-fab-outputs.sh
   language: script
   files: (\.(gbr|gbrjob|drl|g[tb][lsopa]|g[0-9]+|gm[0-9]+)$|-(pos|all-pos|top-pos|bottom-pos)\.csv$)
