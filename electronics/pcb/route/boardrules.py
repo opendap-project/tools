@@ -28,6 +28,7 @@ sys.path.append(os.path.join(HERE, "..", "..", "..", "core", "kicad"))
 import sexpr  # noqa: E402
 
 OUTER = ("F.Cu", "B.Cu")
+ROUTING = ("track_width", "clearance", "edge_clearance")   # the constraints a route can break
 
 
 class BoardRulesError(Exception):
@@ -280,8 +281,8 @@ def load(board_path):
                 readable = True
             except Unsupported:
                 pass
-        if not readable:
-            skipped.append(rule["name"])
+        if not readable and set(rule["constraints"]) & set(ROUTING):
+            skipped.append({"rule": rule["name"], "condition": rule["condition"]})
         cons = rule["constraints"]
         if "edge_clearance" in cons and _holds(rule, {"A": a}):
             edge = max(edge, cons["edge_clearance"])
@@ -321,3 +322,15 @@ def floor(r, classes, layer):
                 got = rule["constraints"]["clearance"]
         clr = max(clr, base if got is None else got)
     return max(r["min_track_width_mm"], width or 0.0), max(r["min_clearance_mm"], clr)
+
+
+def unread_errors(r, allowed):
+    """What stops a route over the unread rules: each routing rule no pass reads and `allowed` ({rule: reason},
+    the profile's reviewed [[unread_rule]] list) does not name, and each allowed rule that is no longer unread."""
+    names = [u["rule"] for u in r["skipped"]]
+    errs = ["the router cannot read rule '%s' (condition: %s): KiCad's DRC alone holds it; review it and name it "
+            "in the profile's [[unread_rule]] with the reason" % (u["rule"], u["condition"])
+            for u in r["skipped"] if u["rule"] not in allowed]
+    errs += ["[[unread_rule]] '%s' is not an unread routing rule of this board: remove it" % n
+             for n in allowed if n not in names]
+    return errs

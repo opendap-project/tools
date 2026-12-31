@@ -94,21 +94,35 @@ def export_tree(board, work):
         return specctra.parse(fh.read())
 
 
-def board_rules(board):
-    """The board's .kicad_pro and .kicad_dru rules (boardrules.py), reported on stderr."""
+def board_rules(board, p):
+    """The board's .kicad_pro and .kicad_dru rules (boardrules.py), reported on stderr; a routing rule the
+    router cannot read stops the run unless the profile's [[unread_rule]] names it with its reason."""
     try:
         r = boardrules.load(board)
     except boardrules.BoardRulesError as e:
         fail("input.invalid", str(e))
-    print("board rules: track >= %g mm, clearance >= %g mm, copper to edge %g mm; %d .kicad_dru rules%s" % (
-        r["min_track_width_mm"], r["min_clearance_mm"], r["edge_clearance_mm"], len(r["rules"]),
-        (", not read: " + ", ".join(r["skipped"])) if r["skipped"] else ""), file=sys.stderr)
+    allowed = {u["rule"]: u["reason"] for u in p.get("unread_rule", [])}
+    print("board rules: track >= %g mm, clearance >= %g mm, copper to edge %g mm; %d .kicad_dru rules, %d not "
+          "read by the router" % (r["min_track_width_mm"], r["min_clearance_mm"], r["edge_clearance_mm"],
+                                  len(r["rules"]), len(r["skipped"])), file=sys.stderr)
+    for u in r["skipped"]:
+        if u["rule"] in allowed:
+            print("  not read (reviewed): %s: %s" % (u["rule"], allowed[u["rule"]]), file=sys.stderr)
+    errs = boardrules.unread_errors(r, allowed)
+    if errs:
+        fail("profile.invalid", "; ".join(errs))
     return r
 
 
+def report_classes(tree, p):
+    print("nets per class: " + ", ".join("%s %d" % kv for kv in sorted(dsn.class_counts(tree, p).items())),
+          file=sys.stderr)
+
+
 def make_dsn(board, p, stage, wiring, out):
-    rules = board_rules(board)
+    rules = board_rules(board, p)
     tree = export_tree(board, os.path.dirname(os.path.abspath(out)))
+    report_classes(tree, p)
     os.remove(os.path.join(os.path.dirname(os.path.abspath(out)), "board.kicad.dsn"))
     classes = dsn.net_classes(tree, p)
     try:
@@ -268,10 +282,11 @@ def cmd_run(a):
         fail("input.invalid", "run BOARD PROFILE.toml --out ROUTE.json")
     board, ppath = a
     p = load_profile(ppath)
-    opts["rules"] = board_rules(board)
+    opts["rules"] = board_rules(board, p)
     work = keep or tempfile.mkdtemp(prefix="odw-route-")
     os.makedirs(work, exist_ok=True)
     tree = export_tree(board, work)
+    report_classes(tree, p)
     st = prof.stage(p, stage) if stage else None
     acc = read_wiring(wiring) or {"tracks": [], "vias": []}
     if "confine" not in p and not p.get("area_rule"):

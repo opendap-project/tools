@@ -89,6 +89,10 @@ def edge_band(outline, layers, edge):
 
 
 def _check_classes(pcb, p, rules):
+    missing = [c["name"] for c in p.get("class", []) if c["name"] not in rules["class_names"]]
+    if missing:
+        raise prof.ProfileError("[[class]] %s matches no net class of the board's .kicad_pro: is the board's "
+                                ".kicad_pro beside it, and is the class named as there?" % ", ".join(missing))
     named = [n for n in rules["class_names"] if n != "Default"]
     dsn_names = {n for c in kids(kid(pcb, "network"), "class") for n in c[1].split(",")}
     if named and p.get("class") and not dsn_names - {"kicad_default", "Default"}:
@@ -212,4 +216,13 @@ def net_classes(pcb, p):
         for n in c[2:]:
             if not isinstance(n, list):
                 out[n] = cls["name"] if cls else None
+    return out
+
+
+def class_counts(pcb, p):
+    """{profile class (or '[default]'): net count} of the exported DSN."""
+    out = {c["name"]: 0 for c in p.get("class", [])}
+    for cname in net_classes(pcb, p).values():
+        k = cname or "[default]"
+        out[k] = out.get(k, 0) + 1
     return out

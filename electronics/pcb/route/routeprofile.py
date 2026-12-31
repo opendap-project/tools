@@ -74,6 +74,9 @@ def check(p):
         _need(r, "area", "[[area_rule]]")
         if r.get("kind", "keepout") not in ("keepout", "wire_keepout", "via_keepout"):
             raise ProfileError("[[area_rule]] %s: kind is keepout, wire_keepout or via_keepout" % r["area"])
+    for u in p.get("unread_rule", []):
+        if not str(u.get("rule", "")).strip() or not str(u.get("reason", "")).strip():
+            raise ProfileError("[[unread_rule]] needs `rule` (the .kicad_dru rule's name) and `reason`")
     for s in p.get("stage", []):
         _need(s, "name", "[[stage]]")
         if "nets" not in s and "names" not in s:

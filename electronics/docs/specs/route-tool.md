@@ -47,9 +47,9 @@ KiCad's DRC holds a track to more than the export carries, so `dsn` and `run` re
 - **Floors per class and layer.** The width is the board's minimum track width and the last `.kicad_dru` rule with a `track_width` minimum that matches a track of the class on the layer; the clearance is the largest any other item holds the track to (a track of its own classes, another signal track, a pad of each), from the last matching `clearance` rule, else the class's own `.kicad_pro` clearance, never under the board's minimum clearance.
 - **Widths are the profile's.** A profile class drawn under its floor on one of its layers (its pour width for a pour class) is a profile error (`profile.invalid`, naming the class, layer and both widths); clearances rise to the floor. The default class routes at its floor when that is wider than `[default]`.
 - **Copper to the outline.** The largest of the project's copper-to-edge minimum, the `.kicad_dru` `edge_clearance` minimums and the clearance rules that hold only against `Edge.Cuts` becomes a keep-out band along every outline edge on every signal layer.
-- **Net classes reached the DSN.** A profile with classes, for a project that names classes, whose export has every net in `kicad_default` is refused (`profile.invalid`).
+- **Net classes reached the DSN.** A profile `[[class]]` the `.kicad_pro` does not name, or a profile with classes whose export has every net in `kicad_default`, is refused (`profile.invalid`). `dsn` and `run` print the nets of each class on stderr.
 
-A `.kicad_dru` condition is evaluated as KiCad does for a track outside every rule area: `A.`/`B.` `Type`, `Layer`, `NetClass`, `NetName`, `hasNetclass()`, `isCoupledDiffPair()`, `intersectsArea()` and the like (false), `A.Parent != B.Parent` (two parts), with `&&`, `||`, `!` and `*`/`?` wildcards. A rule whose condition no pass can read sets no floor and is listed on stderr (`board rules: … not read: …`); its constraint is left to KiCad's DRC.
+A `.kicad_dru` condition is evaluated as KiCad does for a track outside every rule area: `A.`/`B.` `Type`, `Layer`, `NetClass`, `NetName`, `hasNetclass()`, `isCoupledDiffPair()`, `intersectsArea()` and the like (false), `A.Parent != B.Parent` (two parts), with `&&`, `||`, `!` and `*`/`?` wildcards. A rule with a routing constraint (`track_width`, `clearance`, `edge_clearance`) whose condition no pass can read sets no floor, and stops `dsn` and `run` (`profile.invalid`, naming the rule and its condition) until the profile's `[[unread_rule]]` names it with the reason it may be left to KiCad's DRC; an `[[unread_rule]]` the board no longer has unread stops them too. Rules with other constraints (silk, courtyard, holes) are not the router's.
 
 ## Zone confinement
 
@@ -69,6 +69,7 @@ Lengths in mm, in the board's KiCad coordinates (y down). `schema = "opendap.rou
 | `[[class]]` | `name` (a KiCad net class; a net takes the first of its classes the profile has), `layers`, `width_mm` (one value or a table per layer), `clearance_mm`, `vias`, optional `pour_width_mm` (one value or per layer: the class is a pour class) |
 | `pour_priority`, `pour_min_width_mm` | The zone priority and minimum fill width of the pours `apply` writes (10 and 0.1 mm by default) |
 | `[[area_rule]]` | `area` (a rule area's name), optional `layers`, `allowed_classes`, `allowed_nets`, `kind` (`keepout`, `wire_keepout` or `via_keepout`): every other net keeps out of the area |
+| `[[unread_rule]]` | `rule` (a `.kicad_dru` rule's name), `reason`: a reviewed routing rule the router cannot read, left to KiCad's DRC |
 | `[[plane]]` | `net`, `layers`, optional `polygon_mm` (default: the board outline) |
 | `[[keepout]]` | `layers`, `rect_mm` `[x0, y0, x1, y1]` or `polygon_mm` |
 | `[confine]` | `prefix` (zone class and rule area prefix), `corridor` (the corridor rule areas' name), `shared` (classes with no restriction), `free_nets` (nets never confined, routed with the planes) |

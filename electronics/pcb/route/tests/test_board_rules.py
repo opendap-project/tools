@@ -66,7 +66,28 @@ class Load(unittest.TestCase):
         self.assertEqual(br.floor(r, ["DDR_50SE"], "In2.Cu"), (0.09, 0.31))
 
     def test_rules_the_evaluator_cannot_read_are_listed(self):
-        self.assertEqual(br.load(self.board)["skipped"], ["pair gap"])
+        self.assertEqual(br.load(self.board)["skipped"],
+                         [{"rule": "pair gap", "condition": "A.inDiffPair('*') && B.NetName == 'X'"}])
+
+    def test_a_rule_with_no_routing_constraint_is_not_the_routers(self):
+        with open(os.path.join(self.d, "tiny.kicad_dru"), "a") as fh:
+            fh.write("(rule \"rework\" (condition \"A.getField('Rework') == 'BGA'\")"
+                     " (constraint courtyard_clearance (min 2mm)))\n")
+        self.assertEqual([u["rule"] for u in br.load(self.board)["skipped"]], ["pair gap"])
+
+    def test_an_unread_rule_stops_the_route_until_reviewed(self):
+        r = br.load(self.board)
+        (err,) = br.unread_errors(r, {})
+        self.assertIn("pair gap", err)
+        self.assertIn("inDiffPair", err)
+        self.assertEqual(br.unread_errors(r, {"pair gap": "the router keeps pairs apart by class"}), [])
+        self.assertIn("remove it", br.unread_errors(r, {"pair gap": "x", "gone": "y"})[0])
+
+    def test_the_profile_allow_list_needs_a_reason(self):
+        p = profile()
+        p["unread_rule"] = [{"rule": "pair gap", "reason": " "}]
+        with self.assertRaisesRegex(prof.ProfileError, "unread_rule"):
+            prof.check(p)
 
 
 class Floor(unittest.TestCase):
@@ -153,6 +174,16 @@ class Rewrite(unittest.TestCase):
         # the first edge (KiCad y 0) gets a band 0.3 mm to each side of it
         ys = [float(v) for v in band[0][2][4::2]]
         self.assertAlmostEqual(min(ys), -300.0)
+
+    def test_a_profile_class_the_project_does_not_name_is_refused(self):
+        p = profile()
+        p["class"][0]["name"] = "DDR_51SE"
+        with self.assertRaisesRegex(prof.ProfileError, "DDR_51SE matches no net class"):
+            self.rewritten(p)
+
+    def test_nets_per_class(self):
+        t = specctra.parse(dsn_text())
+        self.assertEqual(dsn.class_counts(t, profile()), {"DDR_50SE": 1, "[default]": 2})
 
     def test_a_board_whose_classes_did_not_reach_the_dsn_is_refused(self):
         t = specctra.parse(dsn_text())
