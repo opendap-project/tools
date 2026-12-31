@@ -8,8 +8,24 @@ Side top or bottom; the BOM groups by Value, Footprint and MPN with the Designat
 import csv
 import glob
 import os
+import re
 
 TOL = 0.0005  # mm: the CSV's six decimals against the board file's own
+
+
+_RANGE = re.compile(r"([A-Za-z_]+)(\d+)-([A-Za-z_]+)(\d+)")
+
+
+def designators(text):
+    """The references of a BOM row's Designator column; kicad-cli writes runs as ranges (C804-C806)."""
+    out = []
+    for tok in (t.strip() for t in text.split(",")):
+        m = _RANGE.fullmatch(tok)
+        if m and m[1] == m[3] and int(m[2]) <= int(m[4]):
+            out += [f"{m[1]}{n}" for n in range(int(m[2]), int(m[4]) + 1)]
+        elif tok:
+            out.append(tok)
+    return out
 
 
 def _one(folder, suffix):
@@ -21,17 +37,25 @@ class Package:
     def __init__(self, folder):
         self.folder = folder
         self.pos_file, self.bom_file = _one(folder, "-pos.csv"), _one(folder, "-bom.csv")
-        self.pos, self.bom = {}, {}
+        self.pos, self.bom, self.twice = {}, {}, set()   # twice: a reference listed more than once
         if self.pos_file:
             with open(self.pos_file, encoding="utf-8", newline="") as fh:
                 for r in csv.DictReader(fh):
+                    if r["Ref"] in self.pos:
+                        self.twice.add(r["Ref"])
                     self.pos[r["Ref"]] = r
         if self.bom_file:
             with open(self.bom_file, encoding="utf-8", newline="") as fh:
                 for r in csv.DictReader(fh):
-                    for ref in (x.strip() for x in r.get("Designator", "").split(",")):
+                    for ref in designators(r.get("Designator", "")):
+                        if ref in self.bom:
+                            self.twice.add(ref)
                         if ref:
                             self.bom[ref] = r
+
+    def _twice(self, line):
+        dup = sorted(self.twice & {p["ref"] for p in line["parts"]})
+        return ("fail", f"listed more than once in the package: {', '.join(dup)}") if dup else None
 
     def cpl(self, line):
         if not self.pos_file:
@@ -39,6 +63,8 @@ class Package:
         placed = [p for p in line["parts"] if not {"exclude_from_pos_files", "dnp"} & p["attrs"]]
         if not placed:
             return "n/a", "no part of the line is in the pick-and-place (exclude_from_pos_files)"
+        if self._twice(line):
+            return self._twice(line)
         bad = []
         for p in placed:
             r = self.pos.get(p["ref"])
@@ -57,6 +83,8 @@ class Package:
     def bom_row(self, line):
         if not self.bom_file:
             return "fail", f"no *-bom.csv in {self.folder}"
+        if self._twice(line):
+            return self._twice(line)
         refs = {p["ref"] for p in line["parts"]}
         rows = {id(self.bom[r]): self.bom[r] for r in refs if r in self.bom}
         missing = sorted(refs - set(self.bom))
@@ -65,11 +93,14 @@ class Package:
         if len(rows) != 1:
             return "fail", f"split over {len(rows)} BOM rows"
         row = next(iter(rows.values()))
-        listed = {x.strip() for x in row["Designator"].split(",") if x.strip()}
+        listed = set(designators(row["Designator"]))
         if listed != refs:
             return "fail", f"the BOM row also lists {', '.join(sorted(listed - refs)[:5])}"
-        if row.get("Manufacturer Part Number", "") != line["mpn"]:
-            return "fail", f"BOM MPN {row.get('Manufacturer Part Number')!r}, board {line['mpn']!r}"
+        maker = line["parts"][0]["manufacturer"]
+        for col, want in (("Manufacturer Part Number", line["mpn"]), ("Manufacturer", maker), ("Package", line["fpid"]),
+                          ("Value", line["value"]), ("Quantity", str(len(refs)))):
+            if row.get(col) != want:
+                return "fail", f"BOM {col} {row.get(col)!r}, board {want!r}"
         return "pass", f"one row, {row.get('Quantity', len(refs))} × {line['mpn'] or row.get('Value')}"
 
     def extra(self, board_refs_pos, board_refs_bom):

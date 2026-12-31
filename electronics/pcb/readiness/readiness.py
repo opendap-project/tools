@@ -53,7 +53,7 @@ def bom_lines(parts, line_map):
         n = line_map.get(key(mpn)) if mpn else None
         lib, _, name = fpid.partition(":")
         label = f"L{n} " if n is not None else ""
-        lines.append({"id": f"{mpn or value}|{fpid}", "name": f"{label}{mpn or value} · {name} · {len(ps)}× ({ps[0]['ref']}…)",
+        lines.append({"id": json.dumps([value, fpid, mpn], ensure_ascii=False), "name": f"{label}{mpn or value} · {name} · {len(ps)}× ({ps[0]['ref']}…)",
                       "line": n, "mpn": mpn, "value": value, "fpid": fpid, "lib": lib, "fp": name, "parts": ps})
     lines.sort(key=lambda l: (l["line"] is None, l["line"] or 0, l["parts"][0]["ref"]))
     return lines

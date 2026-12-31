@@ -1,5 +1,6 @@
 """odw pcb readiness on a synthetic libs checkout, board and fab package, written into a temporary folder."""
 import csv
+import io
 import json
 import os
 import subprocess
@@ -58,6 +59,11 @@ def fp_block(ref, lib, name, x, y, rot=0, side="F.Cu", mpn="", mfr="Acme", value
     return (f'(footprint "{lib}:{name}" (layer "{side}") (at {x} {y} {rot})\n'
             f'  (property "Reference" "{ref}") (property "Value" "{value}") (property "Datasheet" "{ds}")\n'
             f'  (property "MPN" "{mpn}") (property "Manufacturer" "{mfr}") (attr {attr}) {m})\n')
+
+
+def read(path):
+    with open(path, encoding="utf-8") as fh:
+        return fh.read()
 
 
 def write(path, text):
@@ -200,6 +206,18 @@ class Checks(Base):
         self.assertEqual(self.cell(m, "RC0402", "lifecycle")[0], "warning")  # generic R_ by value
         self.assertEqual(self.cell(m, "Y1", "lifecycle")[0], "pass")          # from records/
 
+    def test_lifecycle_words_match_exactly(self):
+        libs = Libs(self.fx.libs)
+        line = {"mpn": "U1-ACTIVE", "fp": "QFN-4", "parts": []}
+        for status, state in (("Active", "pass"), ("Inactive", "fail"), ("Not active", "fail"), ("Active, Production", "pass"),
+                              ("Active soon", "unverified"), ("Preview", "unverified")):
+            libs.lifecycle["U1-ACTIVE"]["lifecycle"] = {"status": status}
+            self.assertEqual(checks.lifecycle(line, libs)[0], state, status)
+
+    def test_option_ids_are_unique(self):
+        m = self.matrix()
+        self.assertEqual(len({o["id"] for o in m["options"]}), len(m["options"]))
+
     def test_the_pin_table_is_not_a_part(self):
         self.assertNotIn("NOT-A-PART", Libs(self.fx.libs).lifecycle)
 
@@ -265,6 +283,32 @@ class PackageChecks(Base):
         self.assertIn("not in the BOM: R2", self.cell(m, "1k", "bom")[1])
         self.assertIn("Q1-NEW", self.cell(m, "Q1-OLD", "bom")[1])
 
+    def test_a_reference_listed_twice_fails(self):
+        d = os.path.join(self.tmp.name, "twice")
+        os.makedirs(d, exist_ok=True)
+        for f in ("b-pos.csv", "b-bom.csv"):
+            text = read(os.path.join(self.fx.package, f))
+            if f == "b-bom.csv":
+                text += '"U1","1","V","acme:QFN-4","Acme","U1-ACTIVE",""\n'
+            else:
+                text += '"U1","V","QFN-4",10.000000,-20.000000,90.000000,top\n'
+            write(os.path.join(d, f), text)
+        m = self.matrix(package=Package(d))
+        self.assertIn("more than once", self.cell(m, "U1-ACTIVE", "pos")[1])
+        self.assertIn("more than once", self.cell(m, "U1-ACTIVE", "bom")[1])
+
+    def test_bom_row_compares_every_column(self):
+        d = os.path.join(self.tmp.name, "maker")
+        text = read(os.path.join(self.fx.package, "b-bom.csv")).replace('"U3","1","V","acme:QFN-4B","Acme"', '"U3","1","V","acme:QFN-4B","Other"')
+        write(os.path.join(d, "b-bom.csv"), text)
+        m = self.matrix(package=Package(d))
+        self.assertIn("Manufacturer 'Other'", self.cell(m, "U2-QUIET", "bom")[1])
+
+    def test_designator_ranges(self):
+        from package import designators
+        self.assertEqual(designators("C501,C804-C806,NT1201"), ["C501", "C804", "C805", "C806", "NT1201"])
+        self.assertEqual(designators("TP1-X3"), ["TP1-X3"])
+
     def test_extra_references(self):
         p = Package(self.fx.package)
         self.assertEqual(p.extra({"U1"}, {"U1", "U2"}), (["Q1", "R1", "R2", "U2", "U3", "X9", "Y1"], ["Q1", "R1", "U3", "Y1"]))
@@ -280,12 +324,12 @@ class CommandLine(Base):
         r = self.run_cli(self.fx.board, "--libs", self.fx.libs, "--lands", os.path.join(self.fx.board_dir, "lands.toml"),
                          "--package", self.fx.package, "--out", out)
         self.assertEqual(r.returncode, 1, r.stderr)
-        m = json.load(open(os.path.join(out, "b-readiness.json")))
+        m = json.loads(read(os.path.join(out, "b-readiness.json")))
         self.assertEqual(m["schema"], "opendap.matrix/v1")
         self.assertEqual(m["package_extra"]["pos"], ["X9"])
-        rows = list(csv.DictReader(open(os.path.join(out, "b-readiness.csv"))))
+        rows = list(csv.DictReader(io.StringIO(read(os.path.join(out, "b-readiness.csv")))))
         self.assertEqual(len(rows), 6 * 8)
-        self.assertIn("## Summary", open(os.path.join(out, "b-readiness.md")).read())
+        self.assertIn("## Summary", read(os.path.join(out, "b-readiness.md")))
 
     def test_no_libs_is_a_usage_error(self):
         r = self.run_cli(self.fx.board, "--libs", os.path.join(self.tmp.name, "nope"), "--json")

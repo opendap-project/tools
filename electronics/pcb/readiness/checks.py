@@ -9,8 +9,9 @@ import os
 
 from libsidx import key
 
-ACTIVE = ("active", "production", "in production", "mass production")
-ENDING = ("nrnd", "not recommended", "eol", "end of life", "obsolete", "last time buy", "discontinued", "ltb")
+ACTIVE = ("active", "production", "in production", "mass production", "active, production")
+ENDING = ("nrnd", "not recommended", "eol", "end of life", "obsolete", "last time buy", "discontinued", "ltb",
+          "inactive", "not active", "out of production", "no longer")
 ORIGIN_TOL = 0.01      # mm: the anchor equals the body centre up to the board file's rounding
 GENERIC = ("R_", "C_")  # generic resistors and capacitors chosen by value keep no part record (libs PLIB-003)
 
@@ -44,7 +45,7 @@ def lifecycle(line, libs):
     low = status.lower()
     if any(w in low for w in ENDING):
         return "fail", where
-    if any(low.startswith(w) or w in low for w in ACTIVE):
+    if low.strip(" .") in ACTIVE:
         return "pass", where
     if low in ("not stated", "not read"):
         return "unverified", where + ": the manufacturer states no status"
