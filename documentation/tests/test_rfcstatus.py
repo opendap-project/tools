@@ -101,6 +101,7 @@ def test_recorded_by_github_url(ws):
 def test_another_number_or_a_file_outside_requirements_adr_specs_does_not_count(ws):
     write_rfc(ws, "0001", rfc("0001", "alpha"))
     cite(ws, "alpha", "docs/specs/x.md", "Follows RFC 0010 and RFC 00011.\n")
+    cite(ws, "alpha", "docs/requirements/requirements.toml", "")  # it has requirements, so README.md is no record
     cite(ws, "alpha", "README.md", "Follows RFC 0001.\n")
     cite(ws, "alpha", "docs/README.md", "Index: RFC 0001.\n")  # an index is not a requirement, ADR or spec
     row = rfcstatus.status(ws)["rfcs"][0]["rows"][0]
@@ -294,3 +295,13 @@ def test_a_former_repository_merged_whole_into_a_root_resolves_to_the_root(ws):
     write_rfc(ws, "0001", rfc("0001", "old-tools"))
     row = rfcstatus.status(ws)["rfcs"][0]["rows"][0]
     assert (row["resolved_as"], row["path"], row["state"]) == ("alpha", "public/alpha", "missing")
+
+
+def test_a_folder_whose_docs_hold_only_specs_still_records_in_its_readme(ws):
+    write_rfc(ws, "0001", rfc("0001", "workspace, alpha"))
+    cite(ws, "..", "docs/specs/w.md", "Nothing here.\n")
+    cite(ws, "..", "README.md", "## Accepted RFCs\n\n- RFC 0001: applied.\n")
+    cite(ws, "alpha", "docs/adr/0001-x.md", "Nothing here.\n")
+    cite(ws, "alpha", "README.md", "RFC 0001\n")
+    rows = {r["repository"]: r["citations"] for r in rfcstatus.status(ws)["rfcs"][0]["rows"]}
+    assert rows == {"workspace": ["README.md"], "alpha": []}

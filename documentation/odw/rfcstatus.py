@@ -7,8 +7,8 @@ workspace's repos.tsv files (`workspace` is the workspace root), then through it
 merged into a root, resolved to the folder that holds its content now. A repository or folder recorded the outcome
 when a Markdown or TOML file under one of its `docs/requirements/`, `docs/adr/` or `docs/specs/` (its own or a
 component's, never a nested repository's or a hidden folder's) cites the RFC by number (`RFC 0004`) or by its GitHub
-URL; one without its own docs/ (the workspace root, rfcs, a root of components) may also record it in its README.md
-or CONTRIBUTING.md, outside a generated index.
+URL; one without its own docs/requirements/ or docs/adr/ (the workspace root, rfcs, a root of components) may also
+record it in its README.md or CONTRIBUTING.md, outside a generated index.
 Spec: docs/specs/docs-gates.md.
 """
 import dataclasses
@@ -26,7 +26,8 @@ RENAME = re.compile(r"^(formerly|from|becomes)\s+`?([A-Za-z0-9._-]+)`?")
 NUMBER = re.compile(r"(?:^|/)(\d{4})-[^/]*\.md$")
 FAILING_STATUSES = ("accepted", "implemented")
 RECORD_DIRS = ("requirements", "adr", "specs")
-ROOT_RECORDS = ("README.md", "CONTRIBUTING.md")  # where a repository without docs/ records
+ROOT_RECORDS = ("README.md", "CONTRIBUTING.md")  # where a folder without its own requirements or ADRs records
+OWN_RECORDS = ("requirements", "adr")
 FORMER = "former-repos.tsv"  # at the workspace root: name<TAB>path of each repository merged into a root
 SKIP_DIRS = {"node_modules", "target", "__pycache__"}
 GENERATED_INDEX = re.compile(r"<!-- index:start -->.*?<!-- index:end -->", re.S)  # lists every RFC; not a record
@@ -173,7 +174,7 @@ def _cites(number):
 
 def _citations(repo_dir, rx):
     found = []
-    if not (repo_dir / "docs").is_dir():
+    if not any((repo_dir / "docs" / kind).is_dir() for kind in OWN_RECORDS):
         texts = {n: GENERATED_INDEX.sub("", (repo_dir / n).read_text(errors="replace"))
                  for n in ROOT_RECORDS if (repo_dir / n).is_file()}
         found = [n for n, t in texts.items() if rx.search(t)]
