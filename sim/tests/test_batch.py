@@ -18,7 +18,7 @@ for _k in [k for k in os.environ if k.startswith("GIT_")]:
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 import ngspice  # noqa: E402
-import simchecks  # noqa: E402
+import study  # noqa: E402
 
 TOOL = os.path.join(HERE, "..", "__main__.py")
 NETLIST = """* RC step written to a data file
@@ -72,7 +72,7 @@ class Discovery(unittest.TestCase):
     def test_studies_by_domain(self):
         write(os.path.join(self.tmp, "studies", "spice", "rc", "checks.toml"), "version = 1\n")
         write(os.path.join(self.tmp, "studies", "power", "buck", "checks.toml"), "version = 1\n")
-        base, found = simchecks.discover(self.tmp)
+        base, found = study.discover(self.tmp)
         self.assertEqual(base, os.path.join(self.tmp, "studies"))
         self.assertEqual([os.path.relpath(f, self.tmp) for f in found],
                          ["studies/power/buck/checks.toml", "studies/spice/rc/checks.toml"])
@@ -80,7 +80,7 @@ class Discovery(unittest.TestCase):
     def test_old_sim_folder_still_found_alongside(self):
         write(os.path.join(self.tmp, "sim", "old", "checks.toml"), "version = 1\n")
         write(os.path.join(self.tmp, "studies", "spice", "rc", "checks.toml"), "version = 1\n")
-        _, found = simchecks.discover(self.tmp)
+        _, found = study.discover(self.tmp)
         self.assertEqual([os.path.relpath(f, self.tmp) for f in found],
                          ["sim/old/checks.toml", "studies/spice/rc/checks.toml"])
 
@@ -88,13 +88,13 @@ class Discovery(unittest.TestCase):
         # leftovers of the old layout (ignored results/, models/) must not pull the report out of studies/
         os.makedirs(os.path.join(self.tmp, "sim", "results"))
         write(os.path.join(self.tmp, "studies", "spice", "rc", "checks.toml"), "version = 1\n")
-        base, found = simchecks.discover(self.tmp)
+        base, found = study.discover(self.tmp)
         self.assertEqual(base, os.path.join(self.tmp, "studies"))
         self.assertEqual([os.path.relpath(f, self.tmp) for f in found], ["studies/spice/rc/checks.toml"])
 
     def test_a_domain_folder(self):
         write(os.path.join(self.tmp, "studies", "spice", "rc", "checks.toml"), "version = 1\n")
-        _, found = simchecks.discover(os.path.join(self.tmp, "studies", "spice"))
+        _, found = study.discover(os.path.join(self.tmp, "studies", "spice"))
         self.assertEqual([os.path.basename(os.path.dirname(f)) for f in found], ["rc"])
 
 
