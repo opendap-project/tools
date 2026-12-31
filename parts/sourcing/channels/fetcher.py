@@ -1,4 +1,9 @@
-"""The channels' fetcher: HTTP GET and POST with a polite delay per host and a dated on-disk cache."""
+"""The channels' fetcher: HTTP GET and POST with a polite delay per host and a dated on-disk cache.
+
+It reads only what a host allows automated clients to read: before the first request to a host it reads
+that host's robots.txt (RFC 9309), refuses every URL the rules disallow for this client (Refused, which the
+channel reports as not read, never as zero stock) and spaces requests by the host's Crawl-delay when that
+is longer than its own delay. It names itself honestly in its User-Agent."""
 import hashlib
 import json
 import os
@@ -7,13 +12,14 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import urllib.robotparser
 from datetime import datetime, timezone
 
 from ..model import parse_qty
 
 
-UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 (KHTML, like Gecko) "
-      "Chrome/129.0 Safari/537.36")
+AGENT = "opendap-sourcing"            # the product token robots.txt rules are matched against
+UA = AGENT + "/1.0 (+https://github.com/opendap-project/tools/tree/main/parts)"
 DEFAULT_CACHE = os.path.join(os.path.expanduser("~"), ".cache", "opendap", "sourcing")
 SECRET_PARAMS = re.compile(r"(?i)(apikey|api_key|callInfo\.apiKey|login)=[^&]*")
 
@@ -24,6 +30,10 @@ def now_iso():
 
 class FetchError(Exception):
     pass
+
+
+class Refused(FetchError):
+    """The host's robots.txt disallows the URL for this client: the page is not read."""
 
 
 class Fetcher:
@@ -47,7 +57,36 @@ class Fetcher:
         self.backoff_429 = backoff_429
         self._last = {}
         self._limited = {}      # host -> consecutive requests that ended rate limited
+        self._robots = {}       # host -> (RobotFileParser, or "all" / "none" when the file sets no rules)
         self.log = []
+
+    def _rules(self, scheme, host):
+        """The host's robots.txt, read once per run (RFC 9309 §2.3.1: a 4xx answer means no rules; a 5xx
+        answer or no answer means the host is treated as disallowing everything)."""
+        if host not in self._robots:
+            url = f"{scheme}://{host}/robots.txt"
+            req = urllib.request.Request(url, headers={"User-Agent": UA})
+            try:
+                with urllib.request.urlopen(req, timeout=self.timeout) as r:
+                    rp = urllib.robotparser.RobotFileParser(url)
+                    rp.parse(r.read().decode("utf-8", "replace").splitlines())
+                    self._robots[host] = rp
+            except urllib.error.HTTPError as e:
+                self._robots[host] = "all" if 400 <= e.code < 500 else "none"
+            except (urllib.error.URLError, TimeoutError, OSError):
+                self._robots[host] = "none"
+        return self._robots[host]
+
+    def allowed(self, url):
+        """(allowed, crawl delay in seconds or None) for one URL under its host's robots.txt."""
+        u = urllib.parse.urlparse(url)
+        rules = self._rules(u.scheme or "https", u.netloc)
+        if rules == "all":
+            return True, None
+        if rules == "none":
+            return False, None
+        delay = rules.crawl_delay(AGENT)
+        return rules.can_fetch(AGENT, url), (float(delay) if delay is not None else None)
 
     def _key(self, method, url, data):
         h = hashlib.sha256(f"{method} {url} {data or ''}".encode()).hexdigest()[:24]
@@ -72,7 +111,12 @@ class Fetcher:
         if self._limited.get(host, 0) >= 2:
             # The host refused twice after backing off: stop asking it during this run.
             raise FetchError(f"{safe}: rate limited (HTTP 429), host not asked again this run")
-        wait = self.HOST_DELAY.get(host, self.delay) - (time.time() - self._last.get(host, 0))
+        ok, crawl_delay = self.allowed(url)
+        if not ok:
+            self.log.append({"url": safe, "error": "refused by robots.txt"})
+            raise Refused(f"{safe}: not read (refused by robots.txt, {now_iso()[:10]})")
+        gap = max(self.HOST_DELAY.get(host, self.delay), crawl_delay or 0.0)
+        wait = gap - (time.time() - self._last.get(host, 0))
         if wait > 0:
             time.sleep(wait)
         hdrs = {"User-Agent": UA, "Accept-Language": "en-US,en;q=0.8"}

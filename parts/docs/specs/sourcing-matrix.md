@@ -54,6 +54,8 @@ rk3566 = "T/A"
 | TTI | TTI Search API v1 | `TTI_API_KEY` |
 | Mouser, Newark, Arrow, TTI, Future, TME, RS, brokers | FindChips search page, when the channel's key is not set | none |
 
+Every request follows the host's robots.txt (RFC 9309), read once per run: a URL the rules disallow for the client is not fetched, and the channel is reported as `not read: … refused by robots.txt` with the date, never as zero stock; a host's `Crawl-delay` spaces the requests when it is longer than the tool's own delay; a robots.txt answered with a 4xx sets no rules, and one that does not answer or answers 5xx is treated as disallowing everything. The client names itself in its User-Agent (`opendap-sourcing/1.0`, with this folder's URL) and never presents itself as a browser. A channel whose host refuses automated access is not read by any other route (no browser session, no proxy).
+
 A channel whose key is not set is read through FindChips; if FindChips fails too, the channel is reported as skipped, never as zero stock. FindChips shows only the distributors that list the part with it, so "no row" there means "not listed on FindChips", which the coverage table states per query. The keyed adapters parse the response shapes in the vendors' API documentation; their tests run on fixtures written from that documentation.
 
 Every fetch is cached under `~/.cache/opendap/sourcing` with the time it was read (`--cache`, `--max-age`, default 24 h); `--offline` rebuilds a matrix from the cache alone. Requests to one host are at least one second apart.

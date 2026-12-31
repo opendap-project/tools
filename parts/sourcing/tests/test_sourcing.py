@@ -266,6 +266,34 @@ class EndToEnd(unittest.TestCase):
             self.assertEqual(itc["coverage"]["mouser"], "findchips")
             self.assertIn("| 1 | XM4X1G32-046 AAT:C |", r.stdout)
 
+    def test_robots_refuses_and_sets_the_pace(self):
+        import urllib.robotparser
+        f = channels.Fetcher(cache_dir=tempfile.mkdtemp())
+        rp = urllib.robotparser.RobotFileParser()
+        rp.parse(["User-agent: *", "Disallow: /api", "Crawl-delay: 10"])
+        f._robots["example.com"] = rp
+        self.assertEqual(f.allowed("https://example.com/search/X"), (True, 10.0))
+        self.assertEqual(f.allowed("https://example.com/api/parts")[0], False)
+        with self.assertRaises(channels.Refused):
+            f.get("https://example.com/api/parts")
+        self.assertEqual(f.log[-1]["error"], "refused by robots.txt")
+        f._robots["open.example"] = "all"          # robots.txt answered 4xx: no rules
+        self.assertEqual(f.allowed("https://open.example/x"), (True, None))
+        f._robots["down.example"] = "none"         # 5xx or no answer: treated as disallowing everything
+        self.assertFalse(f.allowed("https://down.example/x")[0])
+
+    def test_refused_channel_is_not_read(self):
+        class F:
+            def get(self, url, **kw):
+                raise channels.Refused(url + ": not read (refused by robots.txt, 2026-12-31)")
+        listings, cov = channels.collect(F(), "X", ["X"], env={}, use_findchips=False)
+        self.assertEqual(listings, [])
+        self.assertTrue(cov["lcsc"].startswith("not read: "), cov)
+
+    def test_user_agent_names_the_client(self):
+        self.assertTrue(channels.fetcher.UA.startswith("opendap-sourcing/"))
+        self.assertNotIn("Mozilla", channels.fetcher.UA)
+
     def test_offline_without_cache_reports_error(self):
         with tempfile.TemporaryDirectory() as tmp:
             spec = os.path.join(tmp, "c.toml")

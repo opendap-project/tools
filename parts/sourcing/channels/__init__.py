@@ -18,7 +18,7 @@ A keyed channel's API result replaces what FindChips reported for the same distr
 import os
 
 from .digikey import digikey, parse_digikey_detail, parse_digikey_listing  # noqa: F401
-from .fetcher import DEFAULT_CACHE, FetchError, Fetcher, now_iso  # noqa: F401
+from .fetcher import DEFAULT_CACHE, FetchError, Fetcher, Refused, now_iso  # noqa: F401
 from .findchips import findchips, parse_findchips  # noqa: F401
 from .keyed import (arrow_api, element14_api, mouser_api, parse_arrow_api, parse_element14_api,  # noqa: F401
                     parse_mouser_api, parse_tti_api, tti_api)
@@ -39,7 +39,8 @@ def keyed_available(env=os.environ):
 
 def collect(fetcher, query, patterns, env=os.environ, use_findchips=True):
     """All listings for one candidate. Returns (listings, coverage) where coverage says, per
-    matrix channel, how it was read: 'page', 'api', 'findchips', 'skipped: …' or 'error: …'."""
+    matrix channel, how it was read: 'page', 'api', 'findchips', 'skipped: …', 'not read: …' (the host's
+    robots.txt refuses it) or 'error: …'."""
     listings, coverage = [], {}
     keyed = keyed_available(env)
 
@@ -48,6 +49,9 @@ def collect(fetcher, query, patterns, env=os.environ, use_findchips=True):
             rows = fn(fetcher, query, patterns, *args)
             coverage[name] = how
             return rows
+        except Refused as e:
+            coverage[name] = f"not read: {e}"
+            return []
         except (FetchError, ValueError, KeyError, TypeError) as e:
             coverage[name] = f"error: {e}"
             return []
@@ -64,9 +68,9 @@ def collect(fetcher, query, patterns, env=os.environ, use_findchips=True):
         api_rows["arrow"] = run("arrow", "api", arrow_api, env["ARROW_API_KEY"], env["ARROW_LOGIN"])
     if keyed["tti"]:
         api_rows["tti"] = run("tti", "api", tti_api, env["TTI_API_KEY"])
-    fc_ok = use_findchips and not str(coverage.get("findchips", "")).startswith("error")
+    fc_ok = use_findchips and not str(coverage.get("findchips", "")).startswith(("error", "not read"))
     for ch in ("mouser", "newark", "arrow", "tti"):
-        if ch in api_rows and not str(coverage.get(ch, "")).startswith("error"):
+        if ch in api_rows and not str(coverage.get(ch, "")).startswith(("error", "not read")):
             listings += api_rows[ch]
             continue
         if fc_ok:

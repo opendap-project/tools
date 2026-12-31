@@ -14,7 +14,8 @@ Usage:
 
 matrix       reads the candidates (docs/specs/sourcing-matrix.md), collects every candidate's
              listings per channel (Digi-Key, Mouser, Newark, Arrow, TTI, LCSC; FindChips for the
-             distributors without a keyless source), and writes DIR/matrix.md, matrix.csv,
+             distributors without a keyless source), within each host's robots.txt (a refused
+             channel is reported as not read), and writes DIR/matrix.md, matrix.csv,
              listings.csv and matrix.json. DIR is required: sourcing data (stock, prices) is
              never written into a public repository, so choose a private location. Prints
              the Markdown matrix, or the JSON with --json. Fetches are cached with their date
