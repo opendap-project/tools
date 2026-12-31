@@ -12,7 +12,8 @@ odw.check_hooks), at the top, after a Markdown file's intro or, with `place = "e
 per-folder copies of root config (odw.sync_nested). --check reports every target that is missing or differs, and
 every such copy (exit 1); --apply writes the targets, never a copy, and with --dry-run only names them. --json prints
 opendap.check-result/v1: with --check each drift fails; with --apply each target written (or that would be) is
-`info`. Default templates: <workspace>/templates.
+`info`. Default templates: <workspace>/templates. A trusted overlay's templates/sync.toml adds its own set for the
+repositories its list names (odw.sync_sets).
 Spec: docs/specs/workspace-sync.md.
 """
 import dataclasses
@@ -24,9 +25,8 @@ import re
 import shutil
 import subprocess
 import sys
-import tomllib
 
-from odw import audit, check_hooks, clikit, owners, sync_nested, workspace
+from odw import audit, check_hooks, clikit, owners, sync_nested, sync_sets, workspace
 
 TOOL = "odw sync"
 
@@ -37,11 +37,7 @@ class Drift:
     target: str
     template: str
     state: str  # missing | differs | no-block | nested
-
-
-def _entries(templates):
-    doc = tomllib.loads((pathlib.Path(templates) / "sync.toml").read_text())
-    return doc.get("file", [])
+    origin: object = dataclasses.field(default=None, compare=False)  # the template file a [[file]] drift copies
 
 
 BEGIN = "{c} >>> odw sync: managed block from the workspace templates; edit them, not this block"
@@ -53,7 +49,7 @@ LEGACY = ("{c} >>> odapkit sync: managed block from the workspace templates; edi
 
 
 def blocks(templates):
-    return tomllib.loads((pathlib.Path(templates) / "sync.toml").read_text()).get("block", [])
+    return sync_sets.as_set(templates).manifest().get("block", [])
 
 
 def _tracked(ws, repo):
@@ -91,7 +87,9 @@ def _tracks(files, names, excepted):
 
 def render_block(ws, templates, repo, block):
     """The managed block for `repo`: the fragments whose `when_tracked` patterns match a tracked file (outside the
-    fragment's `when_tracked_except` paths), and the generated fragments (`generator`) that render something for it."""
+    fragment's `when_tracked_except` paths), and the generated fragments (`generator`) that render something for it.
+    `templates` is a templates folder or a sync_sets.TemplateSet, where each fragment's template name resolves."""
+    tset = sync_sets.as_set(templates)
     b, e = _markers(block)
     files = _tracked(ws, repo)
     parts = []
@@ -107,7 +105,7 @@ def render_block(ws, templates, repo, block):
             if text:
                 parts.append(text)
             continue
-        parts.append((pathlib.Path(templates) / frag["template"]).read_text().strip("\n"))
+        parts.append(tset.template(frag["template"]).read_text().strip("\n"))
     if not parts:
         return None
     return b + "\n" + "\n\n".join(parts) + "\n" + e + "\n"
@@ -179,12 +177,12 @@ def _compose(blk, want, text):
 def _block_drift(ws, templates):
     out = []
     repos = [r for r in audit.repositories(ws) if (ws / r / ".git").exists()]
-    for blk in blocks(templates):
+    for tset, blk in [(t, b) for t in sync_sets.sets(ws, templates) for b in t.manifest().get("block", [])]:
         for r in repos:
-            if not any(fnmatch.fnmatch(r, g) for g in blk["repos"]) or any(fnmatch.fnmatch(r, g) for g in blk.get("exclude", [])):
+            if not tset.governs(r, blk["repos"], blk.get("exclude", [])):
                 continue
             path = ws / r / blk["target"]
-            want = render_block(ws, templates, r, blk)
+            want = render_block(ws, tset, r, blk)
             if want is None:
                 continue
             if not path.exists():
@@ -206,9 +204,8 @@ GENERATORS = {"codeowners": (owners.read, owners.render)}
 
 def _generated_drift(ws, templates, repos):
     """(Drift, wanted text) for every [[generated]] target that is missing or differs."""
-    doc = tomllib.loads((pathlib.Path(templates) / "sync.toml").read_text())
     out = []
-    for g in doc.get("generated", []):
+    for tset, g in [(t, g) for t in sync_sets.sets(ws, templates) for g in t.manifest().get("generated", [])]:
         if g.get("generator") not in GENERATORS:
             raise clikit.CliError("sync.invalid", f"unknown generator {g.get('generator')!r} in sync.toml",
                                   f"the generators are {', '.join(GENERATORS)}", f"{TOOL} --check --json")
@@ -219,7 +216,7 @@ def _generated_drift(ws, templates, repos):
                                   f"git -C {ws} pull --ff-only", status=2)
         data = load(ws / g["source"])
         for r in owners.candidates(ws, repos):
-            if not any(fnmatch.fnmatch(r, p) for p in g["repos"]) or any(fnmatch.fnmatch(r, p) for p in g.get("exclude", [])):
+            if not tset.governs(r, g["repos"], g.get("exclude", [])):
                 continue
             want = render(data, r)
             path = ws / r / g["target"]
@@ -236,25 +233,29 @@ def check(ws, templates):
     ws, templates = pathlib.Path(ws), pathlib.Path(templates)
     repos = [r for r in audit.repositories(ws) if (ws / r / ".git").exists()]
     out = []
-    for e in _entries(templates):
-        want = (templates / e["template"]).read_bytes()
+    for tset, e in [(t, e) for t in sync_sets.sets(ws, templates) for e in t.manifest().get("file", [])]:
+        origin = tset.template(e["template"])
+        want = origin.read_bytes()
         for r in repos:
-            if not any(fnmatch.fnmatch(r, g) for g in e["repos"]) or any(fnmatch.fnmatch(r, g) for g in e.get("exclude", [])):
+            if not tset.governs(r, e["repos"], e.get("exclude", [])):
                 continue
             path = ws / r / e["target"]
             if not path.exists():
                 if e.get("when", "always") == "always":
-                    out.append(Drift(r, e["target"], e["template"], "missing"))
+                    out.append(Drift(r, e["target"], e["template"], "missing", origin))
             elif path.read_bytes() != want:
-                out.append(Drift(r, e["target"], e["template"], "differs"))
+                out.append(Drift(r, e["target"], e["template"], "differs", origin))
     return (out + [d for d, *_ in _block_drift(ws, templates)] + [d for d, _ in _generated_drift(ws, templates, repos)]
             + _hook_drift(ws, repos) + _nested_drift(ws, templates, repos))
 
 
 def _nested_drift(ws, templates, repos):
     """A per-folder copy of root config ([nested] in sync.toml, odw.sync_nested): reported, never repaired."""
-    return sync_nested.drift(ws, templates, repos,
-                             lambda r, target: Drift(r, target, sync_nested.TEMPLATE, "nested"))
+    out = []
+    for tset in sync_sets.sets(ws, templates):
+        mine = [r for r in repos if tset.scope is None or r in tset.scope]
+        out += sync_nested.drift(ws, tset.dir, mine, lambda r, target: Drift(r, target, sync_nested.TEMPLATE, "nested"))
+    return out
 
 
 HOOK_TYPES = ("pre-commit", "pre-push")
@@ -308,7 +309,7 @@ def apply(ws, templates):
             continue
         path = ws / d.repo / d.target
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes((templates / d.template).read_bytes())
+        path.write_bytes(d.origin.read_bytes())
         changed.append(d)
     return changed
 
