@@ -53,5 +53,65 @@ class Step(unittest.TestCase):
                                        "--keepout", "0.3"]), 0)
 
 
+class Pocket(unittest.TestCase):
+    """A step pocket is a rectangle: what lies inside prints at the step's thickness, the keep-out is checked only at
+    its boundary (K to the apertures inside and outside), and an aperture across the boundary cannot print."""
+
+    def setUp(self):
+        self.rows = stencil.apertures(BOARD)
+
+    def test_parse(self):
+        self.assertEqual(step.parse_pocket("F:9,9,11,11"), {"side": "F", "rect": (9.0, 9.0, 11.0, 11.0), "refs": []})
+        self.assertEqual(step.parse_pocket("auto:U1,U2"), {"side": None, "rect": None, "refs": ["U1", "U2"]})
+        for bad in ("9,9,11,11", "F:11,9,9,11", "auto:", "X:1,1,2,2"):
+            with self.assertRaises(ValueError):
+                step.parse_pocket(bad)
+
+    def test_manual_pocket(self):
+        res = step.check_pocket(self.rows, {"side": "F", "rect": (9.0, 9.0, 11.0, 11.0)}, 0.3)
+        self.assertEqual(res["inside"], [("U1", "A1"), ("U1", "B2")])
+        self.assertAlmostEqual(res["inner_clearance"], 0.375)
+        near = {(e["ref"], e["pad"]): e for e in res["issues"]}
+        self.assertAlmostEqual(near[("C1", "1")]["gap"], 0.2)
+        self.assertEqual(near[("C1", "1")]["result"], "fail")
+        self.assertAlmostEqual(near[("C3", "2")]["gap"], 0.1)
+        self.assertNotIn(("C4", "1"), near)     # the other side
+
+    def test_straddling_aperture_fails(self):
+        res = step.check_pocket(self.rows, {"side": "F", "rect": (9.0, 9.0, 11.5, 11.0)}, 0.1)
+        e = [e for e in res["issues"] if (e["ref"], e["pad"]) == ("C1", "1")][0]
+        self.assertEqual((e["where"], e["result"]), ("straddles", "fail"))
+
+    def test_inner_clearance_under_k_fails(self):
+        res = step.check_pocket(self.rows, {"side": "F", "rect": (9.2, 9.2, 10.8, 10.8)}, 0.3)
+        self.assertTrue(any(e["where"] == "inside" and e["result"] == "fail" for e in res["issues"]))
+
+    def test_auto_grows_until_the_boundary_clears_k(self):
+        p = step.auto_pocket(self.rows, ["U1"], 0.72)
+        self.assertEqual(p["side"], "F")
+        x0, y0, x1, y1 = p["rect"]
+        self.assertAlmostEqual(x0, 10.0 - 0.625 - 0.72)
+        self.assertAlmostEqual(x1, 14.8 + 0.72)          # C1 then C2 pulled in, one pad at a time
+        self.assertAlmostEqual(y1, 12.7 + 0.72)          # both C3 pads
+        res = step.check_pocket(self.rows, p, 0.72)
+        self.assertEqual(res["issues"], [])
+        self.assertEqual(sorted({r for r, _ in res["inside"]}), ["C1", "C2", "C3", "U1"])
+
+    def test_auto_pockets_always_clear_k_inside_and_out(self):
+        for k in (0.05, 0.2, 0.3, 0.45, 0.72, 1.08):
+            for refs in (["U1"], ["C2"], ["C3"], ["C1", "C3"]):
+                p = step.auto_pocket(self.rows, refs, k)
+                self.assertEqual(step.check_pocket(self.rows, p, k)["issues"], [], (k, refs))
+
+    def test_auto_without_neighbours_is_the_part_grown_by_k(self):
+        p = step.auto_pocket(self.rows, ["U1"], 0.1)
+        self.assertEqual(tuple(round(v, 4) for v in p["rect"]), (9.275, 9.275, 10.725, 10.725))
+
+    def test_cli_pocket(self):
+        args = [BOARD, "--thickness", "0.10", "--step-thickness", "0.08"]
+        self.assertEqual(stencil.main(args + ["--pocket", "auto:U1"]), 0)
+        self.assertEqual(stencil.main(args + ["--pocket", "F:9,9,11,11", "--keepout", "0.3"]), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

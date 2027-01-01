@@ -11,9 +11,11 @@ the ratio is at least the floor the caller gives (--ratio-min, default 0.66, the
 for area-ratio release; the standard's text was not read: UNVERIFIED). Volume = area x thickness, before any
 transfer efficiency.
 
-Step stencil (--step REF,... --step-thickness T): the listed parts print at T, and step.py checks that every other
-aperture on their side keeps the step edge's keep-out (--keepout, default 36 x the step depth, UNVERIFIED: see
-step.py); stencil.md and the JSON summary list what is closer.
+Step stencil (--step-thickness T): --step REF,... prints the listed parts at T, each in its own pocket, and step.py
+checks that every other aperture on their side keeps the step edge's keep-out (--keepout, default 36 x the step
+depth, UNVERIFIED: see step.py); --pocket takes a rectangle (F:X0,Y0,X1,Y1) or auto:REF,... (the smallest rectangle
+round those parts whose boundary clears K), prints everything inside at T and checks the keep-out at its boundary
+only. stencil.md and the JSON summary list what breaks it.
 
 Pure Python over core's S-expression model; no KiCad needed. Writes <out>/stencil.csv and stencil.md with --out.
 Exit status: 0 every aperture at or over the floor and no keep-out fails, 1 otherwise, 2 usage error.
@@ -142,11 +144,13 @@ def apertures(path):
     return rows
 
 
-def matrix(rows, t, floor, step_refs=(), step_t=None):
-    """Each aperture's ratio and volume at the stencil's thickness, or the step's for a stepped part."""
+def matrix(rows, t, floor, step_refs=(), step_t=None, step_keys=()):
+    """Each aperture's ratio and volume at the stencil's thickness, or the step's for a stepped part or an aperture in
+    a pocket (step_keys: (side, ref, pad))."""
     out = []
     for r in rows:
-        tt = step_t if r["ref"] in step_refs and step_t else t
+        stepped = r["ref"] in step_refs or (r["side"], r["ref"], r["pad"]) in step_keys
+        tt = step_t if stepped and step_t else t
         ar = area_ratio(r["area"], r["perimeter"], tt)
         out.append(dict(r, thickness=tt, area_ratio=round(ar, 3), volume_mm3=r["area"] * tt,
                         result="pass" if ar >= floor - 1e-9 else "fail"))
@@ -183,6 +187,19 @@ def write_step(fh, s):
             fh.write("| %s | %s | %s | %.3f | %s |\n" % (e["stepped"], e["near"], e["pad"], e["gap"], e["result"]))
 
 
+def write_pockets(fh, s):
+    for p in s.get("pockets", []):
+        x0, y0, x1, y1 = p["rect"]
+        fh.write("\n## Pocket %s: %s side, x %.3f to %.3f, y %.3f to %.3f (%.2f x %.2f mm), keep-out %.3f mm\n\n" % (
+            p["spec"], p["side"], x0, x1, y0, y1, x1 - x0, y1 - y0, p["keepout_mm"]))
+        fh.write("%d apertures of %d parts inside (%s); inner clearance %.3f mm; %d keep-out fails.\n" % (
+            p["apertures"], len(p["parts"]), ", ".join(p["parts"]), p["inner_clearance"], p["fail"]))
+        if p["issues"]:
+            fh.write("\n| Part | Pad | Where | Gap (mm) |\n|---|---|---|---|\n")
+            for e in p["issues"]:
+                fh.write("| %s | %s | %s | %.3f |\n" % (e["ref"], e["pad"], e["where"], e["gap"]))
+
+
 def write(out, m, s):
     os.makedirs(out, exist_ok=True)
     cols = ["ref", "footprint", "pad", "side", "kind", "shape", "w", "h", "thickness", "area", "perimeter", "area_ratio",
@@ -202,6 +219,7 @@ def write(out, m, s):
                 fh.write("| %s | %d | %.3f | %s |\n" % (e["footprint"], e["apertures"], e["min_ratio"],
                                                      ", ".join(e["refs"][:8]) + (" ..." if len(e["refs"]) > 8 else "")))
         write_step(fh, s)
+        write_pockets(fh, s)
 
 
 def main(argv=None):
@@ -214,17 +232,36 @@ def main(argv=None):
     ap.add_argument("--step", help="stepped parts, comma-separated references")
     ap.add_argument("--step-thickness", type=float, help="the step's thickness, mm")
     ap.add_argument("--keepout", type=float, help="step edge keep-out K, mm (default 36 x the step depth)")
+    ap.add_argument("--pocket", action="append", default=[],
+                    help="a step pocket: F:X0,Y0,X1,Y1 or B:... (board mm), or auto:REF[,REF...] (repeatable)")
     a = ap.parse_args(argv)
     if a.thickness <= 0 or not os.path.isfile(a.board):
         ap.error("a board file and a thickness > 0 are needed")
     refs = set(filter(None, (a.step or "").split(",")))
-    if bool(refs) != bool(a.step_thickness) or (a.step_thickness is not None and a.step_thickness <= 0):
-        ap.error("--step and --step-thickness (> 0) go together")
+    if bool(refs or a.pocket) != bool(a.step_thickness) or (a.step_thickness is not None and a.step_thickness <= 0):
+        ap.error("--step or --pocket and --step-thickness (> 0) go together")
     rows = apertures(a.board)
-    m = matrix(rows, a.thickness, a.ratio_min, refs, a.step_thickness)
-    s = summary(m, a.thickness, a.ratio_min)
-    if refs:
+    k = None
+    if a.step_thickness:
         k = a.keepout if a.keepout is not None else step.default_keepout(a.thickness, a.step_thickness)
+    pockets = []
+    try:
+        for spec in a.pocket:
+            p = step.parse_pocket(spec)
+            if p["rect"] is None:
+                p = step.auto_pocket(rows, p["refs"], k)
+            pockets.append(dict(step.check_pocket(rows, p, k), spec=spec))
+    except ValueError as e:
+        ap.error(str(e))
+    keys = {(p["side"], ref, pad) for p in pockets for ref, pad in p["inside"]}
+    m = matrix(rows, a.thickness, a.ratio_min, refs, a.step_thickness, keys)
+    s = summary(m, a.thickness, a.ratio_min)
+    if pockets:
+        s["pockets"] = [{"spec": p["spec"], "side": p["side"], "rect": list(p["rect"]), "keepout_mm": k,
+                         "parts": sorted({ref for ref, _ in p["inside"]}), "apertures": len(p["inside"]),
+                         "inner_clearance": p["inner_clearance"], "issues": p["issues"],
+                         "fail": len(p["issues"])} for p in pockets]
+    if refs:
         try:
             near = step.keepout(rows, refs, k)
         except ValueError as e:
@@ -241,7 +278,13 @@ def main(argv=None):
         if refs:
             print("step %.3f mm over %d parts: %d apertures under the %.3f mm keep-out, %d under twice it" % (
                 a.step_thickness, len(refs), s["step"]["fail"], s["step"]["keepout_mm"], len(s["step"]["near"])))
-    return 1 if s["fail"] or s.get("step", {}).get("fail") else 0
+        for p in s.get("pockets", []):
+            x0, y0, x1, y1 = p["rect"]
+            print("pocket %s: %s x0 %.3f y0 %.3f x1 %.3f y1 %.3f (%.2f x %.2f mm), %d parts, %d apertures, %d keep-out "
+                  "fails" % (p["spec"], p["side"], x0, y0, x1, y1, x1 - x0, y1 - y0, len(p["parts"]), p["apertures"],
+                             p["fail"]))
+    bad = s["fail"] or s.get("step", {}).get("fail") or any(p["fail"] for p in s.get("pockets", []))
+    return 1 if bad else 0
 
 
 if __name__ == "__main__":
