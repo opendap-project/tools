@@ -4,7 +4,8 @@ rails, the plan's checks as an evaluation matrix, and with --build the panel boa
     panel.py CONFIG [--check] [--json] [--build DIR]
 
 CONFIG is the board's panel TOML (format: docs/specs/panel-tool.md). Writes <name>.results.md beside it (the
-matrix), or with --check exits 1 when that file is not what the data gives. --build DIR draws the panel with KiKit in
+matrix) and <name>.tabs.json (the tabs and their BREAK_TAB areas in the board frame), or with --check exits 1
+when either is not what the data gives. --build DIR draws the panel with KiKit in
 KiCad's Python (build.py) into DIR: <name>.kicad_pcb and gerbers/.
 Exit status: 0 written or current, 1 a check fails or the matrix is stale, 2 usage, configuration or KiCad error.
 """
@@ -115,6 +116,17 @@ def report(cfg, p):
     return "\n".join(out)
 
 
+def tabs_json(cfg, p):
+    """The tabs and their BREAK_TAB areas (the tab grown by the MLCC distance into the board), in the board frame,
+    for the board's generator to draw as rule areas."""
+    with open(cfg["panel"]["facts"]) as fh:
+        facts = json.load(fh)
+    doc = {"schema": "opendap.pcb-panel-tabs/v1", "generated_from": cfg["panel"]["config"],
+           "grow_mm": cfg["rules"]["mlcc_mm"], "tabs": p["tabs"],
+           "areas": plan.break_tab_areas(facts, p["tabs"], cfg["rules"]["mlcc_mm"])}
+    return json.dumps(doc, indent=1) + "\n"
+
+
 def kicad_python():
     app = os.environ.get("KICAD_APP", "/Applications/KiCad/KiCad.app")
     py = os.environ.get("KICAD_PYTHON", os.path.join(app, "Contents/Frameworks/Python.framework/Versions/Current/bin/"
@@ -160,17 +172,19 @@ def main(argv):
         p = compute(cfg)
     except (OSError, ValueError, KeyError) as e:
         return fail("config", str(e), a.json)
-    md = os.path.join(os.path.dirname(os.path.abspath(a.config)), cfg["panel"]["name"] + ".results.md")
-    text = report(cfg, p)
+    here = os.path.dirname(os.path.abspath(a.config))
+    outputs = {os.path.join(here, cfg["panel"]["name"] + ".results.md"): report(cfg, p),
+               os.path.join(here, cfg["panel"]["name"] + ".tabs.json"): tabs_json(cfg, p)}
     failed = any(c["verdict"] == "fail" for c in p["checks"])
-    if a.check:
-        cur = open(md).read() if os.path.exists(md) else ""
-        if cur != text:
-            print("%s: %s is not current: run %s %s" % (TOOL, md, TOOL, a.config), file=sys.stderr)
-            return 1
-    else:
-        with open(md, "w") as fh:
-            fh.write(text)
+    for path, text in outputs.items():
+        if a.check:
+            cur = open(path).read() if os.path.exists(path) else ""
+            if cur != text:
+                print("%s: %s is not current: run %s %s" % (TOOL, path, TOOL, a.config), file=sys.stderr)
+                return 1
+        else:
+            with open(path, "w") as fh:
+                fh.write(text)
     if a.build:
         try:
             build(cfg, p, a.build)

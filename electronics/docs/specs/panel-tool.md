@@ -11,7 +11,7 @@ A production panel holds copies of a board between break-away rails, joined to t
 odw pcb panel [--check] [--json] [--build DIR] PANEL.toml
 ```
 
-It writes `<name>.results.md` beside the configuration: the free spans and tabs per edge, the layout and the checks. `--check` writes nothing and exits 1 when that file is not what the data gives. `--json` prints `opendap.pcb-panel-plan/v1` (`spans`, `tabs`, `layout`, `coupons`, `checks`). `--build DIR` writes `<name>.plan.json`, `<name>.kicad_pcb` (with its project files) and `gerbers/` (every layer and the drill files, kicad-cli) into `DIR`; KiKit is imported from KiCad's Python, or from `ODAP_KIKIT_DIR` when set. `odw pcb fab --panel PANEL.toml` runs `--check --build` into the package's `panel/`. Exit status: 0 written or current, 1 a check fails or the matrix is stale, 2 a usage, configuration or build error (`config`, `build`).
+It writes beside the configuration `<name>.results.md`, the free spans and tabs per edge, the layout, the coupons and the checks, and `<name>.tabs.json` (`opendap.pcb-panel-tabs/v1`: `tabs` and, per tab, the `BREAK_TAB` area's `polygon` in the board frame), for the board's generator to draw as rule areas. `--check` writes nothing and exits 1 when either file is not what the data gives. `--json` prints `opendap.pcb-panel-plan/v1` (`spans`, `tabs`, `layout`, `coupons`, `checks`). `--build DIR` writes `<name>.plan.json`, `<name>.kicad_pcb` (with its project files) and `gerbers/` (every layer and the drill files, kicad-cli) into `DIR`; KiKit is imported from KiCad's Python, or from `ODAP_KIKIT_DIR` when set. `odw pcb fab --panel PANEL.toml` runs `--check --build` into the package's `panel/`. Exit status: 0 written or current, 1 a check fails or the matrix is stale, 2 a usage, configuration or build error (`config`, `build`).
 
 ## Configuration
 
@@ -34,6 +34,8 @@ Lengths in mm. The frame is the board facts' frame: origin at the board centre, 
 ## The plan
 
 For each edge, the span runs from one corner's radius to the other's. Each part (not skipped) blocks part of it: a part whose reference marks it as an MLCC, at a distance d under `mlcc_mm` from the edge, blocks its box's projection widened by the square root of `mlcc_mm`² − d² on each side; any other part within `part_mm` of the edge blocks its box's projection. What is left, in pieces of at least `min_span_mm`, are the free spans.
+
+A tab's `BREAK_TAB` area is its length on the outline grown by `mlcc_mm` into the board: a rectangle `mlcc_mm` deep with a quarter disc at each end (8 segments each). A part's box meets it exactly when the part lies within `mlcc_mm` of the tab, so a design rule that holds a capacitor in the area `mlcc_mm` from the edge checks on the board what the span search assumed.
 
 An edge's tabs go one at a time to the span with the most length per tab, and within a span they divide it evenly. An edge with tabs and no span, or a span too short for its tabs, is a configuration error.
 

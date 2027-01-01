@@ -158,3 +158,22 @@ def place_coupons(lay, cfg, geoms):
     check = {"check": "TDR coupons on the rails", "value": "%d of %d" % (len(placed), len(geoms)),
              "limit": "every class", "verdict": "pass" if len(placed) == len(geoms) else "fail"}
     return {"placed": placed, "check": check}
+
+
+def break_tab_areas(facts, tabs, grow, steps=8):
+    """Each tab's BREAK_TAB area in the board frame: the tab's length on the outline grown by `grow` into the
+    board (a half stadium: a rectangle `grow` deep with a quarter disc at each end), so that a part whose box
+    meets it lies within `grow` of the tab. `steps` segments per quarter disc."""
+    x0, y0, x1, y1 = facts["board"]["outline"]
+    put = {"left": lambda u, v: [x0 + v, u], "right": lambda u, v: [x1 - v, u],
+           "top": lambda u, v: [u, y1 - v], "bottom": lambda u, v: [u, y0 + v]}
+    out = []
+    for t in tabs:
+        a0, a1 = t["at"] - t["width"] / 2, t["at"] + t["width"] / 2
+        local = [(a0 - grow, 0.0), (a1 + grow, 0.0)]
+        local += [(a1 + grow * math.cos(math.pi / 2 * i / steps), grow * math.sin(math.pi / 2 * i / steps))
+                  for i in range(1, steps + 1)]
+        local += [(a0 - grow * math.sin(math.pi / 2 * i / steps), grow * math.cos(math.pi / 2 * i / steps))
+                  for i in range(0, steps)]
+        out.append({"edge": t["edge"], "at": t["at"], "polygon": [[_r(c) for c in put[t["edge"]](u, v)] for u, v in local]})
+    return out

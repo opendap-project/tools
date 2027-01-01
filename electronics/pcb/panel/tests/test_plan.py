@@ -89,6 +89,27 @@ class Layout(unittest.TestCase):
         self.assertEqual(plan.checks(plan.layout(FACTS, big), big, {}, [])[0]["verdict"], "fail")
 
 
+class BreakTabAreas(unittest.TestCase):
+    def test_the_tab_grown_into_the_board(self):
+        """A 2 mm tab at y 0 on the left edge (x -20), grown by 1: from y -2 to 2 on the edge, 1 deep at the tab."""
+        a = plan.break_tab_areas(FACTS, [{"edge": "left", "at": 0.0, "width": 2.0}], 1.0, steps=2)[0]
+        self.assertEqual(a["edge"], "left")
+        pts = a["polygon"]
+        self.assertEqual(pts[0], [-20.0, -2.0])
+        self.assertEqual(pts[1], [-20.0, 2.0])
+        self.assertIn([-19.0, 1.0], pts)
+        self.assertIn([-19.0, -1.0], pts)
+        self.assertEqual(len(pts), 2 + 2 + 2)  # the edge, then each quarter disc without its edge point
+        self.assertTrue(all(-20.0 <= x <= -19.0 for x, _ in pts))
+
+    def test_the_other_edges_grow_inward(self):
+        tabs = [{"edge": e, "at": 0.0, "width": 2.0} for e in ("right", "top", "bottom")]
+        r, t, b = [a["polygon"] for a in plan.break_tab_areas(FACTS, tabs, 1.0, steps=2)]
+        self.assertTrue(all(19.0 <= x <= 20.0 for x, _ in r))
+        self.assertTrue(all(29.0 <= y <= 30.0 for _, y in t))
+        self.assertTrue(all(-30.0 <= y <= -29.0 for _, y in b))
+
+
 CLASSES = [{"name": "SE50-L1", "type": "se", "layer": "L1", "reference": ["L2"], "width_um": 188.0},
            {"name": "D90-L4", "type": "diff", "layer": "L4", "reference": ["L3", "L5"], "width_um": 95.5, "gap_um": 150},
            {"name": "RF50-L1", "type": "se", "layer": "L1", "reference": ["L3"], "width_um": 391.0, "cutout_um": 1600,
