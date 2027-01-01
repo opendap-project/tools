@@ -23,6 +23,7 @@ import tempfile
 HELP = """Build a fab + assembly package for one KiCad project, locally.
 Usage: odw pcb fab PROJECT.kicad_pro [--out DIR] [--skip-checks] [--json] [--variant NAME]
                        [--stackup STACKUP.toml] [--notes FAB-NOTES.toml] [--title TEXT]
+                       [--consign CONSIGNMENT.toml --house HOUSE.toml --boards N]
        odw pcb fab PROJECT.kicad_pro --check | --dry-run
 Output (default): <project dir>/fab/<name>-<git describe>/  (fab/ is never committed)
 --check (or --dry-run) runs only the checks the package needs (the project's files, ERC, DRC and the drill
@@ -39,14 +40,17 @@ parts not fitted in --variant (the base population without it), with KiCad's Pyt
 writes the board facts; <name>-fab-notes.md comes from those facts, --notes, --stackup and, for a flex, the
 flex document (notes.py); --stackup also draws <name>-stackup.svg and .pdf (stackdraw.py, titled --title).
 --variant also selects the variant of the Gerbers' fab layers, the pick-and-place and the BOM.
+--consign (with --house and --boards) adds <name>-consignment.csv: the BOM lines the board supplies itself, with
+the house's published attrition for --boards boards (pcb/fab/consign.py): parts and quantities only.
 Example: odw pcb fab hardware/board.kicad_pro --check
 Exit status: 0 package written (or checks pass), 1 a check or an export failed, 2 usage error.
 """
 ME = "odw pcb fab"
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # electronics/ (this file is pcb/fab.py)
 ROLES = re.compile(r"^([FB]\.Stiffener\.(PI|FR4|Steel)|Bend\.Lines|[FB]\.Shield)$")
-VALUED = ("--out", "--variant", "--stackup", "--notes", "--title")
-NEEDS = {"--out": "a DIR", "--variant": "a NAME", "--stackup": "a FILE", "--notes": "a FILE", "--title": "a TEXT"}
+VALUED = ("--out", "--variant", "--stackup", "--notes", "--title", "--consign", "--house", "--boards")
+NEEDS = {"--out": "a DIR", "--variant": "a NAME", "--stackup": "a FILE", "--notes": "a FILE", "--title": "a TEXT",
+         "--consign": "a FILE", "--house": "a FILE", "--boards": "a NUMBER"}
 
 
 class Stop(Exception):
@@ -95,7 +99,7 @@ def logical_pwd():
 
 def parse(argv):
     o = {"pro": "", "out": "", "skip": False, "check": False, "json": False, "variant": "", "stackup": "",
-         "notes": "", "title": ""}
+         "notes": "", "title": "", "consign": "", "house": "", "boards": ""}
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -311,6 +315,15 @@ def assembly(p, out, log):
         sys.stderr.write("WARNING: IPC-2581 export failed\n")
 
 
+def consignment(p, o, out):
+    """<name>-consignment.csv from the package's BOM, when --consign is given (pcb/fab/consign.py)."""
+    if not o["consign"]:
+        return
+    say("== Consignment list")
+    run([sys.executable, os.path.join(HERE, "pcb", "fab", "consign.py"), f"{out}/{p.name}-bom.csv", o["consign"],
+         o["house"], "--boards", o["boards"], "--out", f"{out}/{p.name}-consignment.csv"])
+
+
 def documents(p, o, out, log, work, flex):
     """The fab notes, the stack-up drawing and the interactive HTML BOM."""
     say("== Fab notes and stack-up")
@@ -379,6 +392,7 @@ def package(p, o, flex, out_fd):
         paste(p, out, log, work)
         drill_gate(p, f"{out}/gerbers")
         assembly(p, out, log)
+        consignment(p, o, out)
         documents(p, o, out, log, work, flex)
         manifest(p, out)
     finally:
@@ -395,10 +409,12 @@ def build(argv):
     o = parse(argv)
     if not os.path.isfile(o["pro"]):
         usage(f"no project file {o['pro'] or 'given'} (PROJECT.kicad_pro)")
-    for f in (o["stackup"], o["notes"]):
+    for f in (o["stackup"], o["notes"], o["consign"], o["house"]):
         if f and not os.path.isfile(f):
             usage(f"no file {f}")
-    for k in ("stackup", "notes"):
+    if o["consign"] and not (o["house"] and o["boards"].isdigit() and int(o["boards"]) > 0):
+        usage("--consign needs --house FILE and --boards N (N >= 1)")
+    for k in ("stackup", "notes", "consign", "house"):
         if o[k] and not o[k].startswith("/"):
             o[k] = f"{logical_pwd()}/{o[k]}"
     check = os.path.join(HERE, "hooks", "kicad-check.sh")

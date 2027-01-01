@@ -119,7 +119,20 @@ cite = "..."
 published = false                 # flex assembly limits published or not
 bga_pitch_min_mm = 0.4
 cite = "..."
+[consignment]                     # parts the customer supplies (odw pcb fab --consign, pcb/fab/consign.py)
+packaging = "..."                 # how the house wants them packed, as published
+packaging_cite = "..."
+[[consignment.attrition]]         # first match wins: patterns are regular expressions on the footprint name
+patterns = ["^[A-Z]+_(0201|0402)_"]
+minimum = 100                     # pieces, optional
+extra = 50                        # pieces over per board x boards
+cite = "..."
 ```
+
+`odw pcb fab --consign CONSIGNMENT.toml --house HOUSE.toml --boards N` writes `<name>-consignment.csv` into the
+package: each line the board's consignment file (`opendap.consignment/v1`, `[[line]]` with `mpn` and `reason`) names,
+from the package's BOM, with max(minimum, per board × N + extra) pieces to supply and the rule's cite: parts,
+designators and quantities only.
 
 libs keeps the house files of the fabs the rule sets target (`kicad/design-rules/<fab>-assembly.toml`).
 

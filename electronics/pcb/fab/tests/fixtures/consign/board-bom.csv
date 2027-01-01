@@ -1,0 +1,7 @@
+"Designator","Quantity","Value","Package","Manufacturer","Manufacturer Part Number","Distributor Part Number"
+"U1","1","RK3566","Rockchip_FCCSP-565L_15.5x14.4mm","Rockchip","RK3566",""
+"C1,C2,C3","3","100n","C_0402_1005Metric","Murata","GRM155R71C104KA88D",""
+"C4","1","1u","C_0603_1608Metric","Murata","GRM188R61A105KA61D",""
+"C5","1","1u","C_0201_0603Metric","Murata","GRM033R61A105ME15D",""
+"Q1","1","DMG1012T","SOT-523","Diodes Incorporated","DMG1012T-7",""
+"R1","1","10k","R_0402_1005Metric","Yageo","RC0402FR-0710KL",""
