@@ -75,7 +75,26 @@ def test_a_profile_without_output_or_with_an_unknown_format_is_refused(bb):
 def test_the_inputs_come_from_the_table_not_from_a_case_per_profile(bb):
     assert profiles.inputs("disk") == {"bsp": "emulator/export/bsp", "dev_key": True, "fonts": "ui/export/fonts"}
     assert profiles.inputs("sysroot") == {"bsp": None, "dev_key": False, "fonts": None}
-    assert profiles.inputs("unlisted") == {"bsp": None, "dev_key": False, "fonts": None}
+
+
+def test_a_profile_missing_from_the_table_is_refused_not_built_without_inputs(bb, capsys):
+    # blackbird has a profile this tools release does not list: building it would silently drop the BSP and the
+    # development key (an image that boots and refuses SSH). Refuse it, naming the profile and the update.
+    (bb / "os/image/mkosi.profiles/newformat").mkdir()
+    (bb / "os/image/mkosi.profiles/newformat/mkosi.conf").write_text("[Output]\nOutput=x\nFormat=disk\n")
+    for call in (lambda: profiles.inputs("newformat"), lambda: build.mkosi_args("newformat", dry_run=True)):
+        with pytest.raises(clikit.CliError) as e:
+            call()
+        assert e.value.code == "image.profile_unknown" and e.value.status == 2
+        assert "newformat" in e.value.message and "odw update" in e.value.fix
+    assert cli.main(["build", "newformat", "--dry-run", "--json"]) == 2
+    assert "image.profile_unknown" in capsys.readouterr().out
+
+
+def test_the_renamed_qemu_profile_is_still_renamed_in_the_inputs(bb):
+    with pytest.raises(clikit.CliError) as e:
+        profiles.inputs("qemu")
+    assert e.value.code == "image.profile_renamed" and e.value.status == 2
 
 
 def test_mkosi_args_pass_the_bsp_and_fonts_and_bsp_replaces_it(bb, tmp_path, monkeypatch):

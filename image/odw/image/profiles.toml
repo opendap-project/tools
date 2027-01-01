@@ -7,8 +7,9 @@
 #            SSH access, only for the virtual board
 #   fonts    Blackbird UI's fonts, an extra tree at /usr/share/fonts/blackbird (Git LFS objects: a
 #            checkout without them is refused)
-# A profile missing here gets no inputs. Profiles are output formats only (blackbird os ADR 0014): disk is
-# the bootable image for any device; its board support package here is the virtual board's.
+# A profile missing here is refused (image.profile_unknown, fix: odw update); an empty table takes no inputs.
+# Profiles are output formats only (blackbird os ADR 0014): disk is the bootable image for any device; its board
+# support package here is the virtual board's.
 schema = "opendap.image-profiles/v1"
 
 [profile.disk]

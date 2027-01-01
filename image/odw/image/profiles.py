@@ -95,7 +95,18 @@ def output(profile):
 
 def inputs(profile):
     """{bsp, dev_key, fonts} for `profile` from profiles.toml: paths in the blackbird root, or None."""
-    table = clikit.load_toml(TABLE, "image.profiles_invalid").get("profile", {}).get(profile, {})
+    if profile in RENAMED:
+        raise renamed(profile, RENAMED[profile])
+    listed = clikit.load_toml(TABLE, "image.profiles_invalid").get("profile", {})
+    if profile not in listed:
+        # A profile blackbird has but this tools release does not list: building it would drop the board support
+        # package and the development key without a word (an image that boots and refuses SSH).
+        raise clikit.CliError("image.profile_unknown",
+                              f"the profile {profile} is not in this tools release's image/odw/image/profiles.toml",
+                              f"blackbird is newer than tools: without its row, {profile} would build without its "
+                              "board support package, development key and fonts",
+                              "odw update", status=2)
+    table = listed[profile]
     return {"bsp": table.get("bsp"), "dev_key": bool(table.get("dev_key")), "fonts": table.get("fonts")}
 
 
