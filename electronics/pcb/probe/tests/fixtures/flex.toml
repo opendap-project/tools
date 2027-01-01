@@ -1,0 +1,7 @@
+schema = "opendap.probe/v1"
+sides = ["F", "B"]
+min_target_mm = 0.25
+min_target_source = "fixture"
+targets = ["R_*"]
+stiffened = true
+bend_margin_mm = 1.0
