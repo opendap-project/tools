@@ -41,3 +41,6 @@ brew "lima"
 
 # Motion review and presentation videos: recording, frames, encoding (toolkit-verify odw motion)
 brew "ffmpeg"
+
+# Drawing sheets (SVG) to PDF: odw render's svg adapter
+brew "librsvg"

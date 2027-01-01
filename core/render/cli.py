@@ -13,8 +13,8 @@ list    the components under PATH, their sources, and each adapter's program and
 update  regenerates each component's outputs/ from its sources: the outputs, outputs/README.md and
         outputs/stamp.json. Files that come out the same are not rewritten; a 3D render within the tolerance of
         RFC 0021 §5.4 keeps its committed bytes. --dry-run names what it would write and writes nothing.
-check   compares each component's stamp with its sources, options and outputs, without running KiCad, FreeCAD
-        or Blender (the outputs-current hook). --regenerate updates the components first and fails when their
+check   compares each component's stamp with its sources, options and outputs, without running KiCad, FreeCAD,
+        Blender or librsvg (the outputs-current hook). --regenerate updates the components first and fails when their
         outputs/ then differ from git's index (the outputs-regenerate hook, before a push).
 
 outputs.toml (opendap.outputs/v1), at the component's root, beside export/:
@@ -22,7 +22,7 @@ outputs.toml (opendap.outputs/v1), at the component's root, beside export/:
     schema = "opendap.outputs/v1"
 
     [[source]]
-    type = "kicad-sch"               # kicad-sch | kicad-pcb | freecad | blender
+    type = "kicad-sch"               # kicad-sch | kicad-pcb | freecad | blender | svg
     path = "hardware/demo/demo.kicad_sch"   # relative to this folder
     # name = "demo"                  # the folder under outputs/, one plain name (default: the file's stem)
     # kicad_theme = "lib/colour-themes/opendap.json"   # KiCad sources: a colour theme file in the component,
@@ -38,8 +38,9 @@ outputs.toml (opendap.outputs/v1), at the component's root, beside export/:
 
     # freecad: glb (default true); views must stay empty (freecadcmd has no 3D view)
     # blender: views (front, back, top, bottom, left, right, iso; default front, top, iso), size, glb (true)
+    # svg: a drawing sheet, as <name>.pdf at the sheet's own size; no options
 
-Outputs: outputs/<name>/schematic.pdf, schematic/<sheet>.svg, pcb/<layer>.svg, render/<view>.png, <name>.glb.
+Outputs: outputs/<name>/schematic.pdf, schematic/<sheet>.svg, pcb/<layer>.svg, render/<view>.png, <name>.glb, <name>.pdf (svg).
 
 Examples:
     odw render list --json
@@ -47,7 +48,7 @@ Examples:
     odw render check --json
     odw render check --regenerate board/hardware/main-board/t1-main-board.kicad_pcb
 
-Environment: KICAD_CLI, KICAD_APP, KICAD10_3DMODEL_DIR, ODAP_FREECADCMD, ODAP_BLENDER.
+Environment: KICAD_CLI, KICAD_APP, KICAD10_3DMODEL_DIR, ODAP_FREECADCMD, ODAP_BLENDER, ODAP_RSVG_CONVERT.
 Exit status: 0 current or written, 1 stale, failed or a program missing, 2 usage error.
 Standard library only (Python 3.11 or later).
 """

@@ -11,6 +11,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import zlib
 
@@ -32,6 +33,7 @@ import cad  # noqa: E402
 import core  # noqa: E402
 import kicad_render as kicad  # noqa: E402
 import normalize  # noqa: E402
+import svgpdf  # noqa: E402
 
 
 def run(*argv, cwd=None):
@@ -384,7 +386,7 @@ class Cli(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         doc = json.loads(r.stdout)
         self.assertEqual(doc["schema"], "opendap.render-list/v1")
-        self.assertEqual({a["type"] for a in doc["adapters"]}, {"kicad-sch", "kicad-pcb", "freecad", "blender"})
+        self.assertEqual({a["type"] for a in doc["adapters"]}, {"kicad-sch", "kicad-pcb", "freecad", "blender", "svg"})
         self.assertEqual([s["type"] for s in doc["components"][0]["sources"]], ["kicad-sch", "kicad-pcb"])
 
 
@@ -494,6 +496,68 @@ class FreeCAD(unittest.TestCase):
             r = run("check", comp)
             self.assertEqual(r.returncode, 2)
             self.assertIn("freecadcmd has not", r.stderr)
+
+
+SHEET = ('<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="60mm" viewBox="0 0 100 60">'
+         '<rect x="5" y="5" width="90" height="50" fill="none" stroke="#000" stroke-width="0.3"/>'
+         '<path d="M10 30 H90" stroke="#000" stroke-width="0.2"/></svg>\n')
+
+
+class SvgOptions(unittest.TestCase):
+    def test_a_svg_source_takes_no_options_and_needs_the_extension(self):
+        with tempfile.TemporaryDirectory() as t:
+            with open(os.path.join(t, "sheet.svg"), "w") as fh:
+                fh.write(SHEET)
+            with open(os.path.join(t, "outputs.toml"), "w") as fh:
+                fh.write('schema = "opendap.outputs/v1"\n[[source]]\ntype = "svg"\npath = "sheet.svg"\nviews = ["top"]\n')
+            r = run("check", t)
+            self.assertEqual(r.returncode, 2)
+            self.assertIn("unknown keys views", r.stderr)
+            with open(os.path.join(t, "outputs.toml"), "w") as fh:
+                fh.write('schema = "opendap.outputs/v1"\n[[source]]\ntype = "svg"\npath = "outputs.toml"\n')
+            self.assertEqual(run("check", t).returncode, 2)
+
+    def test_list_names_rsvg_convert(self):
+        rows = {t: p for t, p, _ in core.programs()}
+        self.assertEqual(rows["svg"], "rsvg-convert")
+
+    def test_a_missing_program_is_unavailable(self):
+        with tempfile.TemporaryDirectory() as t:
+            with open(os.path.join(t, "sheet.svg"), "w") as fh:
+                fh.write(SHEET)
+            with open(os.path.join(t, "outputs.toml"), "w") as fh:
+                fh.write('schema = "opendap.outputs/v1"\n[[source]]\ntype = "svg"\npath = "sheet.svg"\n')
+            r = subprocess.run([sys.executable, TOOL, "update", t], capture_output=True, text=True,
+                               env={**os.environ, "ODAP_RSVG_CONVERT": os.path.join(t, "none")})
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("render.unavailable", r.stderr + r.stdout)
+
+
+@unittest.skipIf(svgpdf.rsvg_convert() is None, "rsvg-convert not found")
+class Svg(unittest.TestCase):
+    def test_pdf_deterministic_and_dated_fixed(self):
+        with tempfile.TemporaryDirectory() as t:
+            comp = os.path.join(t, "comp")
+            os.makedirs(os.path.join(comp, "export"))
+            with open(os.path.join(comp, "export", "sheet.svg"), "w") as fh:
+                fh.write(SHEET)
+            with open(os.path.join(comp, "outputs.toml"), "w") as fh:
+                fh.write('schema = "opendap.outputs/v1"\n[[source]]\ntype = "svg"\npath = "export/sheet.svg"\n')
+            r = run("update", comp)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            first = tree(os.path.join(comp, "outputs"))
+            pdf = first["sheet/sheet.pdf"]
+            self.assertTrue(pdf.startswith(b"%PDF-"))
+            os.remove(os.path.join(comp, "outputs", "sheet", "sheet.pdf"))
+            time.sleep(1.1)              # a clock-stamped PDF would differ a second later
+            self.assertEqual(run("update", comp).returncode, 0)
+            self.assertEqual(tree(os.path.join(comp, "outputs"))["sheet/sheet.pdf"], pdf)
+            self.assertEqual(run("check", comp).returncode, 0)
+            stamp = json.load(open(os.path.join(comp, "outputs", "stamp.json")))
+            self.assertIn("rsvg-convert", stamp["sources"][0]["programs"])
+            with open(os.path.join(comp, "export", "sheet.svg"), "w") as fh:
+                fh.write(SHEET.replace("M10 30", "M10 31"))
+            self.assertEqual(run("check", comp).returncode, 1)
 
 
 if __name__ == "__main__":

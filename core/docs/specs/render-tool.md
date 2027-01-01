@@ -1,8 +1,8 @@
 # Render tool
 
 - **Status:** Implemented (2026-10-29). It implements [RFC 0021](https://github.com/opendap-project/rfcs/blob/main/text/0021-committed-visual-outputs.md) (committed visual outputs): §2 to §8 in the tool, §6 in the hooks.
-- **Tool:** `odw render` ([`core/bin/odw-render`](../../bin/odw-render), an entry point to [`core/render/`](../../render/): `cli.py` the command line, `core.py` the engine, `normalize.py` the determinism rewrites; the KiCad adapters in [`electronics/render/kicad_render.py`](../../../electronics/render/kicad_render.py), the FreeCAD and Blender adapters in [`mechanical/render/cad.py`](../../../mechanical/render/cad.py), HL-71); Python 3.11 standard library, and the program of each declared source.
-- **Tests:** [`core/render/tests/test_render.py`](../../render/tests/test_render.py), fixtures in [`core/render/tests/fixtures/`](../../render/tests/fixtures/). The KiCad, FreeCAD and Blender tests skip when their program is missing.
+- **Tool:** `odw render` ([`core/bin/odw-render`](../../bin/odw-render), an entry point to [`core/render/`](../../render/): `cli.py` the command line, `core.py` the engine, `normalize.py` the determinism rewrites; the KiCad adapters in [`electronics/render/kicad_render.py`](../../../electronics/render/kicad_render.py), the FreeCAD and Blender adapters in [`mechanical/render/cad.py`](../../../mechanical/render/cad.py), the SVG adapter in [`core/render/svgpdf.py`](../../render/svgpdf.py), HL-71); Python 3.11 standard library, and the program of each declared source.
+- **Tests:** [`core/render/tests/test_render.py`](../../render/tests/test_render.py), fixtures in [`core/render/tests/fixtures/`](../../render/tests/fixtures/). The KiCad, FreeCAD, Blender and SVG tests skip when their program is missing.
 
 ## 1. What it does
 
@@ -26,8 +26,11 @@ PATH is a component, a folder holding components, or a file inside one; the defa
 | `kicad-pcb` | `kicad-cli` | `pcb/<layer>.svg`, `render/<view>.png`, `<name>.glb` when `glb = true` |
 | `freecad` | `freecadcmd` (`ODAP_FREECADCMD`) | `<name>.glb` |
 | `blender` | `blender --background --factory-startup` (`ODAP_BLENDER`) | `render/<view>.png`, `<name>.glb` |
+| `svg` | `rsvg-convert` from librsvg (`ODAP_RSVG_CONVERT`) | `<name>.pdf` |
 
 KiCad runs with a fresh `KICAD_CONFIG_HOME` that holds only the declared `kicad_theme`, and with `ODAP_LIBS_DIR` set to the pinned libs checkout when the component pins one (its drawing sheet and 3D models may name it; stamp keys keep the variable form); KiCad's stock 3D models come from `KICAD10_3DMODEL_DIR`, else from beside the app's `kicad-cli`.
+
+An `svg` source is a drawing sheet another tool generates (a fabrication drawing, for example): its PDF keeps the sheet's own size, and it takes no options. The RFC 0021 §3 table lists the four model adapters; the `svg` adapter adds a document output on the same contract (manifest, stamp, hooks). `rsvg-convert` runs with `SOURCE_DATE_EPOCH` set to 2000-01-01, and the PDF's dates are then normalized as below; the bytes depend on librsvg's version (in the stamp) and on the fonts the sheet names that the host has, so a sheet names generic families (`sans-serif`) or fonts the project ships.
 
 ## 3. Determinism
 

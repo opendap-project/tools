@@ -15,6 +15,7 @@ import tomllib
 import cad
 import kicad_render as kicad
 import normalize
+import svgpdf
 from normalize import read_bytes
 
 MANIFEST, FOLDER, STAMP, INDEX = "outputs.toml", "outputs", "stamp.json", "README.md"
@@ -22,7 +23,7 @@ SCHEMA, STAMP_SCHEMA = "opendap.outputs/v1", "opendap.outputs-stamp/v1"
 FORMAT = 1                      # bumped when a change in this tool changes its outputs: every stamp goes stale
 MAX_FILE = 5 * 1024 * 1024      # per file (§8.1), check-added-large-files' limit
 MAX_COMPONENT = 100 * 1024 * 1024
-ADAPTERS = {a.type: a for a in (kicad.Sch(), kicad.Pcb(), cad.FreeCAD(), cad.Blender())}
+ADAPTERS = {a.type: a for a in (kicad.Sch(), kicad.Pcb(), cad.FreeCAD(), cad.Blender(), svgpdf.Svg())}
 # A source's name is its folder under outputs/: one plain path segment.
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 SKIP_DIRS = {".git", "node_modules", "target", "__pycache__", FOLDER}
@@ -376,5 +377,5 @@ def programs():
     rows = []
     for t, a in ADAPTERS.items():
         p = a.program()
-        rows.append((t, p[0] if p else {"kicad-sch": "kicad", "kicad-pcb": "kicad"}.get(t, t), p[1] if p else None))
+        rows.append((t, p[0] if p else {"kicad-sch": "kicad", "kicad-pcb": "kicad", "svg": "rsvg-convert"}.get(t, t), p[1] if p else None))
     return rows
