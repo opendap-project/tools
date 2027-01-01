@@ -122,7 +122,12 @@ class Footprints(unittest.TestCase):
                     centre = ((min(p[0] for p in pts) + max(p[0] for p in pts)) / 2,
                               (min(p[1] for p in pts) + max(p[1] for p in pts)) / 2)
                     numbered = [(str(p["number"]), rect_of(p)) for p in lands if p["number"]]
-                    self.assertTrue(next_to_pin1(centre, body, numbered, first), "pin-1 mark not next to pad %s" % first)
+                    # a land enclosed by other lands cannot be marked by the rule: the footprint then says so
+                    exempt = [pr for pr in find(n, "property") if pr[1] == "Craft_Exempt"]
+                    ok = next_to_pin1(centre, body, numbered, first)
+                    self.assertEqual(bool(exempt), not ok, "pin-1 mark not next to pad %s, and no exemption" % first)
+                    if exempt:
+                        self.assertTrue(exempt[0][2].startswith("CRAFT-13: "), exempt[0][2])
                     for p in lands:
                         r = rect_of(p, 0.15)
                         self.assertFalse(any(r[0] < x < r[2] and r[1] < y < r[3] for x, y in pts), "pin-1 mark near pad %s" % p["number"])
@@ -210,6 +215,31 @@ class Pin1Geometry(unittest.TestCase):
     def test_pads_on_one_land(self):
         lands = [("A1", (-3.3, -0.6, -2.7, 0.6)), ("B12", (-3.3, -0.6, -2.7, 0.6)), ("A4", (-2.5, -0.6, -1.9, 0.6))]
         self.assertTrue(next_to_pin1((-3.0, -0.9), (-4.5, 0.5, 4.5, 7.5), lands, "A1"))
+
+
+class EnclosedPin1(unittest.TestCase):
+    """CRAFT-13 on a land whose pin 1 is enclosed by another land (a top-port microphone's signal pads inside
+    its ground bars): no mark can be next to pin 1 by the rule, so the footprint carries Craft_Exempt; a pin 1
+    on the edge carries none."""
+    def part(self, enclosed):
+        bars = [{"number": "3", "type": "smd", "shape": "rect", "at": a, "size": s}
+                for a, s in (([0, -1.725], [1.3, 0.35]), ([0, 1.725], [1.3, 0.35]),
+                             ([-1.225, 0], [0.35, 2.3]), ([1.225, 0], [0.35, 2.3]))]
+        sig = [{"number": "1", "type": "smd", "shape": "rect", "at": [0.425, 0.675], "size": [0.4, 0.95]},
+               {"number": "2", "type": "smd", "shape": "rect", "at": [-0.425, 0.675], "size": [0.4, 0.95]}]
+        return {"part": {"mpn": "FIXTURE", "library": "Fixture"}, "pins": [{"number": "1"}],
+                "footprint": {"name": "Fixture", "body": {"x": 3.0, "y": 4.0, "z": 1.0},
+                              "pads": sig + (bars if enclosed else [])}}
+
+    def exemption(self, enclosed):
+        props = [p for p in find(parse(kigen.footprint(self.part(enclosed))[0]), "property") if p[1] == "Craft_Exempt"]
+        return props[0][2] if props else ""
+
+    def test_enclosed_pin1_is_exempt(self):
+        self.assertTrue(self.exemption(True).startswith("CRAFT-13: pin 1's land is enclosed by pads 3"))
+
+    def test_edge_pin1_is_not_exempt(self):
+        self.assertEqual(self.exemption(False), "")
 
 
 @unittest.skipUnless(kicadcli.cli(), "kicad-cli not found")

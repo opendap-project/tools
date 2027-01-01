@@ -234,6 +234,26 @@ def pin1_triangle(pads, body, first="1", crt=None):
     return min(ok, key=lambda pts: round(area(cover(crt, tri_box(pts))) - area(crt), 6))  # first on a tie
 
 
+def pin1_exemption(pads, first, tri):
+    """The Craft_Exempt text when the mark `tri` cannot be next to pin 1 by CRAFT-13's rule, else "".
+
+    A land enclosed by other lands (a microphone's signal pads inside its ground ring) has no point outside the
+    body nearer to it than to the lands around it: the placer then takes the nearest body side, which shows pin
+    1's side and corner, and the footprint says why the rule is not met."""
+    p1 = [p for p in copper(pads) if p["number"] == first][0]
+    tb = tri_box(tri)
+    centre = ((tb[0] + tb[2]) / 2, (tb[1] + tb[3]) / 2)
+    if marks_pin1(centre, p1, pads):
+        return ""
+    def gap(b):
+        return math.hypot(max(b[0] - centre[0], 0, centre[0] - b[2]), max(b[1] - centre[1], 0, centre[1] - b[3]))
+    own = gap(pad_box(p1))
+    nearer = sorted({p["number"] for p in copper(pads) if p["number"] and p["number"] != first
+                     and gap(pad_box(p)) <= own + 1e-6})
+    return ("CRAFT-13: pin %s's land is enclosed by pads %s, so no point outside the body is nearer to it; "
+            "the triangle marks pin %s's side" % (first, ", ".join(nearer), first))
+
+
 def marks_pin1(centre, p1, pads):
     """CRAFT-13 "next to pin 1": the centre is nearer to the edge of pin 1's land than to the edge of any
     other land (pads drawn on one land are one land), as the craft standard states it."""
@@ -409,6 +429,9 @@ def footprint(part):
     # the footprint file is the same whichever part writes it
     n.append(prop("Datasheet", fp.get("datasheet", part["part"].get("datasheet", "")), (0, 0), "F.Fab", True))
     n.append(prop("Description", fp.get("description", ""), (0, 0), "F.Fab", True))
+    why = pin1_exemption(pads, pin1_number(part), tri) if tri and not mark else ""
+    if why:  # the board craft check reads the field (Craft_Exempt, pcb-craft-check)
+        n.append(prop("Craft_Exempt", why, (0, 0), "F.Fab", True))
     n.append(S("attr", Sym(fp.get("attr", "smd"))))
     n.append(S("duplicate_pad_numbers_are_jumpers", Sym("no")))
 
