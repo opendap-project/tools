@@ -42,7 +42,7 @@ The matrix lists, for every edge, each stretch that carries no span and why: the
 
 An edge's tabs go one at a time to the span with the most length per tab, and within a span they divide it evenly. An edge with tabs and no span, or a span too short for its tabs, is a configuration error.
 
-The boards sit on a grid centred on the panel; the rails run the length of the grid on the two sides. The checks: the panel within `max_mm`, every tab inside a free span, the outline between neighbouring tabs within `tab_pitch_max_mm` when given, and, with `[coupons]`, every coupon on a rail and every class of the stack-up covered.
+The boards sit on a grid centred on the panel; the rails run the length of the grid on the two sides. The checks: the panel within `max_mm`, every tab inside a free span, every tab's far end on a rail or, on the sides without one, inside a free span of the next board's facing edge (the boards are identical and turned the same way; a tab with no next board joins nothing and fails), the outline between neighbouring tabs within `tab_pitch_max_mm` when given, and, with `[coupons]`, every coupon on a rail and every class of the stack-up covered.
 
 A coupon's geometry comes from its stack-up class: the signal layer (`L1` is `F.Cu`, the last copper layer `B.Cu`, `Ln` between them `In(n−1).Cu`), the width, a pair's gap, the reference layers, and for a class whose reference is not the next layer, the layers between cut out under the line by `cutout_um` (a class without it is an error), with a same-layer ground pour at `coplanar_gap_um` when given. The coupons follow one another down the first rail from its top, `keep_mm` from each end, then the second rail.
 

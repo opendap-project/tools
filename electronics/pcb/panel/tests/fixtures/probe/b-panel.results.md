@@ -42,6 +42,7 @@ TDR coupons on the rails, one per class of the stack-up (b.stackup.toml): 30.0 m
 |---|---|---|---|
 | panel size | 54.00 x 122.00 mm | 250 x 250 mm | pass |
 | tabs on free spans | 3 of 3 | every tab | pass |
+| tabs land on a rail or a free span | 3 of 3 | every tab | pass |
 | outline between neighbouring tabs | 92.01 mm | 100 mm (fixture) | pass |
 | TDR coupons on the rails | 2 of 2 | every class | pass |
 | TDR coupon classes | 2 coupons, 0 omitted with a reason | every class: a coupon or a reason | pass |

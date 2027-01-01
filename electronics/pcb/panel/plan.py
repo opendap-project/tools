@@ -250,3 +250,27 @@ def coverage(classes, used, omit):
              "value": ("%s without a coupon or a reason" % ", ".join(loose)) if loose else
              "%d coupons, %d omitted with a reason" % (len(used), len(omit)), "verdict": "fail" if loose else "pass"}
     return {"omitted": [{"class": c, "why": omit[c]} for c in classes if c in omit], "check": check}
+
+
+OPPOSITE = {"left": "right", "right": "left", "top": "bottom", "bottom": "top"}
+
+
+def landing(tabs, spans, cfg):
+    """Where each tab's far end joins: the rail on the rails' sides; on the other sides the next board's facing
+    edge, where the tab must fall on a free span too (the same board turned the same way); with no next board
+    it joins nothing (KiKit drops it)."""
+    g, rail = cfg["boards"], cfg["rails"]["sides"]
+    bad = []
+    for t in tabs:
+        e = t["edge"]
+        if (rail == "lr" and e in ("left", "right")) or (rail == "tb" and e in ("top", "bottom")):
+            continue
+        n = g["rows"] if e in ("top", "bottom") else g["cols"]
+        far = any(s <= t["at"] - t["width"] / 2 + 1e-9 and t["at"] + t["width"] / 2 <= f + 1e-9
+                  for s, f in spans.get(OPPOSITE[e], []))
+        if n < 2:
+            bad.append("%s %.2f: no board or rail to join" % (e, t["at"]))
+        elif not far:
+            bad.append("%s %.2f: the next board's %s edge has no span there" % (e, t["at"], OPPOSITE[e]))
+    return {"check": "tabs land on a rail or a free span", "value": "; ".join(bad) or "%d of %d" % (len(tabs), len(tabs)),
+            "limit": "every tab", "verdict": "fail" if bad else "pass"}

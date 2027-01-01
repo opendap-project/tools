@@ -69,6 +69,7 @@ def compute(cfg):
     tabs = plan.choose_tabs(spans, cfg["tabs"]["counts"], cfg["tabs"]["width_mm"])
     lay = plan.layout(facts, cfg)
     checks = plan.checks(lay, cfg, spans, tabs)
+    checks.append(plan.landing(tabs, spans, cfg))
     sup = plan.support(facts, tabs)
     if "tab_pitch_max_mm" in cfg["rules"]:
         lim = cfg["rules"]["tab_pitch_max_mm"]

@@ -174,6 +174,26 @@ class Coupons(unittest.TestCase):
         self.assertEqual((len(c["placed"]), c["check"]["verdict"]), (2, "fail"))
 
 
+class Landing(unittest.TestCase):
+    def test_a_tab_between_boards_lands_on_a_span_of_the_facing_edge(self):
+        """Two boards in a column: a top tab joins the board above at its bottom edge."""
+        spans = {"top": [[10.0, 18.0]], "bottom": [[-5.0, 5.0]], "left": [[-28.0, 28.0]]}
+        ok = [{"edge": "top", "at": 0.0, "width": 3.0}]
+        bad = [{"edge": "top", "at": 14.0, "width": 3.0}]
+        self.assertEqual(plan.landing(ok, spans, CFG)["verdict"], "pass")
+        row = plan.landing(bad, spans, CFG)
+        self.assertEqual(row["verdict"], "fail")
+        self.assertIn("top 14.00", row["value"])
+
+    def test_a_tab_towards_the_rail_always_lands(self):
+        self.assertEqual(plan.landing([{"edge": "left", "at": 0.0, "width": 3.0}], {}, CFG)["verdict"], "pass")
+
+    def test_a_tab_with_nothing_to_join_fails(self):
+        one = dict(CFG, boards={"rows": 1, "cols": 1, "space_mm": 2.0})
+        self.assertEqual(plan.landing([{"edge": "top", "at": 0.0, "width": 3.0}], {"bottom": [[-9.0, 9.0]]}, one)
+                         ["verdict"], "fail")
+
+
 class Coverage(unittest.TestCase):
     def test_every_class_has_a_coupon_or_a_reason(self):
         r = plan.coverage(["A", "B", "C"], ["A"], {"B": "mirrors A"})
