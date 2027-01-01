@@ -40,6 +40,8 @@ parts not fitted in --variant (the base population without it), with KiCad's Pyt
 writes the board facts; <name>-fab-notes.md comes from those facts, --notes, --stackup and, for a flex, the
 flex document (notes.py); --stackup also draws <name>-stackup.svg and .pdf (stackdraw.py, titled --title).
 --variant also selects the variant of the Gerbers' fab layers, the pick-and-place and the BOM.
+Interchange files: <name>.step and <name>.xml (IPC-2581) warn when they fail; <name>.d356, the IPC-D-356
+netlist a fab's bare-board net test (opens and shorts) reads, stops the package when it fails.
 --consign (with --house and --boards) adds <name>-consignment.csv: the BOM lines the board supplies itself, with
 the house's published attrition for --boards boards (pcb/fab/consign.py): parts and quantities only.
 --panel adds the board's production panel (odw pcb panel, pcb/panel/panel.py, KiKit): <out>/panel/ with the panel
@@ -311,10 +313,21 @@ def assembly(p, out, log):
          f"{out}/{p.name}-assembly-top.pdf", p.pcb], log)
     run([p.cli, "pcb", "export", "pdf", "--layers", "B.Fab,Edge.Cuts", "--mode-single", "--mirror", "--output",
          f"{out}/{p.name}-assembly-bottom.pdf", p.pcb], log)
-    if run([p.cli, "pcb", "export", "step", "--output", f"{out}/{p.name}.step", p.pcb], log, check=False):
-        sys.stderr.write("WARNING: STEP export failed (missing 3D models?)\n")
-    if run([p.cli, "pcb", "export", "ipc2581", "--output", f"{out}/{p.name}.xml", p.pcb], log, check=False):
-        sys.stderr.write("WARNING: IPC-2581 export failed\n")
+    for argv, warn in interchange(p, out):
+        if warn is None:
+            run(argv, log)
+        elif run(argv, log, check=False):
+            sys.stderr.write("WARNING: %s\n" % warn)
+
+
+def interchange(p, out):
+    """The interchange exports: [(argv, warning)], a warning when a failure only warns, None when it stops the
+    package. The IPC-D-356 netlist is what a fab's bare-board net test reads (opens and shorts against our
+    netlist), so it is required; STEP and IPC-2581 warn."""
+    return [([p.cli, "pcb", "export", "step", "--output", f"{out}/{p.name}.step", p.pcb],
+             "STEP export failed (missing 3D models?)"),
+            ([p.cli, "pcb", "export", "ipc2581", "--output", f"{out}/{p.name}.xml", p.pcb], "IPC-2581 export failed"),
+            ([p.cli, "pcb", "export", "ipcd356", "--output", f"{out}/{p.name}.d356", p.pcb], None)]
 
 
 def consignment(p, o, out):

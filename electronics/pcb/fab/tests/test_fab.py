@@ -181,5 +181,21 @@ class Board(unittest.TestCase):
             self.assertTrue(r1)
 
 
+class Interchange(unittest.TestCase):
+    """The package's interchange files: STEP and IPC-2581 warn when they fail; the IPC-D-356 netlist, which the
+    fab tests the bare board against, stops the package."""
+
+    def test_ipcd356_netlist_ships_beside_ipc2581(self):
+        sys.path.insert(0, PCB)
+        import fab as engine
+        p = type("P", (), {"cli": "kicad-cli", "name": "b", "pcb": "b.kicad_pcb"})()
+        steps = {a[3]: (a, warn) for a, warn in engine.interchange(p, "/out")}
+        self.assertEqual(steps["ipcd356"][0], ["kicad-cli", "pcb", "export", "ipcd356", "--output", "/out/b.d356",
+                                                "b.kicad_pcb"])
+        self.assertIsNone(steps["ipcd356"][1])
+        self.assertEqual(steps["ipc2581"][0][-2:], ["/out/b.xml", "b.kicad_pcb"])
+        self.assertTrue(steps["ipc2581"][1] and steps["step"][1])
+
+
 if __name__ == "__main__":
     unittest.main()
