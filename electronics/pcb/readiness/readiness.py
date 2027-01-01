@@ -64,8 +64,10 @@ def bom_lines(parts, line_map):
 
 
 class Context:
-    def __init__(self, board, libs_dir, lands, package, cache, house=None, facts=(), substrate="rigid", hanging="B"):
+    def __init__(self, board, libs_dir, lands, package, cache, house=None, facts=(), substrate="rigid", hanging="B",
+                 envelopes=None, density=assembly.DENSITY_MAX_G_CM3):
         self.house, self.facts, self.substrate, self.hanging = house, list(facts), substrate, hanging
+        self.envelopes, self.density = envelopes, density
         self.board, self.dir = board, os.path.dirname(os.path.abspath(board))
         self.env = {"KIPRJMOD": self.dir, "ODAP_LIBS_DIR": libs_dir,
                     "OPENDAP_KICAD_3DMODELS": os.path.join(libs_dir, "kicad", "3dmodels")}
@@ -129,7 +131,8 @@ def study(ctx, lines):
             "packaging": lambda o: assembly.packaging(_line(o), fx(o), h),
             "msl": lambda o: assembly.msl(_line(o), fx(o), h),
             "reflow": lambda o: assembly.reflow(_line(o), fx(o), h, len(sides)),
-            "second_side": lambda o: assembly.second_side(_line(o), g(_line(o)), fx(o), h, ctx.hanging, sides),
+            "second_side": lambda o: assembly.second_side(_line(o), g(_line(o)), fx(o), h, ctx.hanging, sides,
+                                                          ctx.envelopes, ctx.density),
         }
         crit += [{"id": i, "title": t, "kind": "hard", "evaluate": hfn[i]} for i, t in HOUSE]
     options = [{"id": l["id"], "name": l["name"], "_line": l} for l in lines]
@@ -143,6 +146,20 @@ def study(ctx, lines):
         o.update({"line": l["line"], "mpn": l["mpn"], "value": l["value"], "footprint": l["fpid"],
                   "refs": [p["ref"] for p in l["parts"]]})
     return m
+
+
+def load_envelopes(path):
+    """{ref: {box, height, side}} from a board's export facts (opendap.board-facts/v1)."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            d = json.load(fh)
+    except (OSError, ValueError) as e:
+        raise clikit.CliError("input.invalid", f"{path}: {e}", "give the board's export facts JSON", f"ls {path}", 2)
+    if d.get("schema") != "opendap.board-facts/v1":
+        raise clikit.CliError("input.invalid", f"{path}: schema is not opendap.board-facts/v1",
+                              "the envelopes come from the component export's board facts", f"head {path}", 2)
+    return {p["ref"]: {"box": p["box"], "height": p["height"], "side": p["side"]} for p in d.get("parts", [])
+            if p.get("box") and p.get("height") is not None}
 
 
 def _line(option):
@@ -198,6 +215,10 @@ def body(argv):
     p.add_argument("--facts", help=f"the parts' assembly facts from their datasheets ({assembly.FACTS_SCHEMA})")
     p.add_argument("--substrate", choices=("rigid", "flex"), default="rigid", help="the board's substrate, for the house's limits (default rigid)")
     p.add_argument("--hanging-side", choices=("F", "B"), default="B", help="the side reflowed first, which hangs in the second pass (default B)")
+    p.add_argument("--envelopes", help="the board's export facts (opendap.board-facts/v1: each part's box and height): bound a "
+                   "hanging part's mass with no published mass by its envelope and --density-max")
+    p.add_argument("--density-max", type=float, default=assembly.DENSITY_MAX_G_CM3,
+                   help=f"g/cm³ for that bound (default {assembly.DENSITY_MAX_G_CM3}, copper)")
     p.add_argument("--cache", action="store_true", help="also verify each datasheet in the local parts cache")
     p.add_argument("--out", help="write <board>-readiness.md, .csv and .json here")
     p.add_argument("--json", action="store_true", help="print the matrix as JSON")
@@ -222,7 +243,9 @@ def body(argv):
     if a.facts and not house:
         raise clikit.CliError("input.invalid", "--facts without --house", "the facts are graded against a house's capabilities",
                               f"{TOOL} {a.board} --house <house.toml> --facts {a.facts}", 2)
-    ctx = Context(a.board, os.path.abspath(a.libs), lands, package, a.cache, house, facts, a.substrate, a.hanging_side)
+    envelopes = load_envelopes(a.envelopes) if a.envelopes else None
+    ctx = Context(a.board, os.path.abspath(a.libs), lands, package, a.cache, house, facts, a.substrate, a.hanging_side,
+                  envelopes, a.density_max)
     parts = kicadfp.board_footprints(a.board)
     m = study(ctx, bom_lines(parts, line_map))
     extra = None

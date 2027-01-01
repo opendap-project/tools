@@ -463,5 +463,22 @@ class CommandLine(Base):
         self.assertEqual(json.loads(r.stdout)["error"]["code"], "libs.not_found")
 
 
+class Envelopes(unittest.TestCase):
+    def test_board_facts_give_each_part_s_box_and_height(self):
+        import readiness
+        with tempfile.TemporaryDirectory() as d:
+            f = os.path.join(d, "facts.json")
+            with open(f, "w") as fh:
+                json.dump({"schema": "opendap.board-facts/v1", "parts": [
+                    {"ref": "U1", "box": [0, 0, 7, 7], "height": 0.9, "side": "front"},
+                    {"ref": "H1", "box": [0, 0, 1, 1], "height": None, "side": "front"}]}, fh)
+            env = readiness.load_envelopes(f)
+            self.assertEqual(env, {"U1": {"box": [0, 0, 7, 7], "height": 0.9, "side": "front"}})
+            with open(f, "w") as fh:
+                json.dump({"schema": "other/v1", "parts": []}, fh)
+            with self.assertRaises(Exception):
+                readiness.load_envelopes(f)
+
+
 if __name__ == "__main__":
     unittest.main()

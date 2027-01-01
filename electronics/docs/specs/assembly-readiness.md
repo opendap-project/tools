@@ -14,7 +14,8 @@ It reads files only and needs no KiCad: the board (`.kicad_pcb`), its `fp-lib-ta
 
 ```sh
 odw pcb readiness BOARD.kicad_pcb [--libs DIR] [--lines FILE] [--lands FILE] [--package DIR] [--cache]
-                  [--house FILE [--facts FILE] [--substrate rigid|flex] [--hanging-side F|B]] [--out DIR] [--json]
+                  [--house FILE [--facts FILE] [--substrate rigid|flex] [--hanging-side F|B]
+                  [--envelopes FACTS.json [--density-max G_CM3]]] [--out DIR] [--json]
 ```
 
 - `--libs`: the libs checkout; default `$ODAP_LIBS_DIR`, which `odw pcb` sets from the component's `component.toml` (`pcb/consumes.py`).
@@ -26,6 +27,10 @@ odw pcb readiness BOARD.kicad_pcb [--libs DIR] [--lines FILE] [--lands FILE] [--
 - `--facts`: the parts' assembly facts from their datasheets (`opendap.assembly-facts/v1`, §6); needs `--house`.
 - `--substrate`: `rigid` (default) or `flex`, which selects the house's flex limits.
 - `--hanging-side`: the side reflowed first, which hangs under the board in the second pass (default `B`).
+- `--envelopes`: the board's export facts (`opendap.board-facts/v1`, the component export: each part's box and
+  height). A hanging part with no published mass is bounded by its envelope (box area × height) times
+  `--density-max` (default 8.96 g/cm³, copper: the CRC Handbook figure near room temperature; a part with a denser
+  body, a tungsten or gold slug or a tantalum capacitor, needs its own mass in the facts).
 - `--out`: writes `<board>-readiness.md` (summary, matrix and reasons), `.csv` (one row per line and check: line, mpn, footprint, refs, check, result, reason) and `.json` (the matrix). Without `--out` or `--json` the Markdown goes to stdout.
 
 Exit status: 0 when no line fails, 1 when a line fails or the package holds references the board does not place or list, 2 usage or input error.
@@ -85,7 +90,7 @@ missing, which goes to the questions for the house or the maker.
 | `packaging` | a packaging the house feeds by machine (`feeders`) | one it only accepts (`accepts`) | one it does not accept | none, or marked UNVERIFIED | — |
 | `msl` | MSL at most `msl_handled_max`, or not moisture sensitive | above it: dry pack and bake to the label, for the house to confirm | — | none, not a J-STD-020 level, or UNVERIFIED | — |
 | `reflow` | the part's maximum peak ≥ the house's `reflow_peak_min_c` (the lowest peak its lead-free profile runs) and rated cycles ≥ the passes the board takes (1 for parts on one side, else `reflow_passes`) | cycles not stated | maximum below that peak, or fewer cycles | no maximum, or UNVERIFIED | not reflowed |
-| `second_side` | on the hanging side, mass / solderable pad area ≤ `[second_side] max_mg_per_mm2` | above it: glue, a carrier or the other side | — | no mass, or no footprint | not on the hanging side, or a single-sided board |
+| `second_side` | on the hanging side, mass / solderable pad area ≤ `[second_side] max_mg_per_mm2`; with no published mass, the envelope bound (`--envelopes`) under it | above it, or the bound above it: glue, a carrier or the other side (or the real mass) | — | no mass and no envelope, or no footprint | not on the hanging side, or a single-sided board |
 
 **Reflow profile window.** One profile reflows the whole board, so its peak has to stay at or below every part's
 maximum: the summary gives the window from `reflow_peak_min_c` to the lowest stated maximum, and the part that sets it.

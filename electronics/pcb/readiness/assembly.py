@@ -221,8 +221,42 @@ def pad_area(geo):
     return a
 
 
-def second_side(line, geo, f, house, hanging="B", board_sides=("F", "B")):
-    """Parts on the side reflowed first hang under the board in the second pass: mass over pad area."""
+# The densest material taken for a part with no published mass: copper, 8.96 g/cm3 (CRC Handbook, near room
+# temperature, as compiled in "Densities of the elements (data page)"; the Copper Development Association gives 8.92
+# at 20 degrees C). A plastic package, a ceramic or ferrite chip and their leads are lighter per volume; a part with a
+# denser body (a tungsten or gold slug, a tantalum capacitor) needs its own mass in the facts.
+DENSITY_MAX_G_CM3 = 8.96
+
+
+def mass_bound(line, envelopes, hanging, density=DENSITY_MAX_G_CM3, geo=None):
+    """The heaviest hanging part's envelope (plan box x height, mm) times the density ceiling, g; None when a hanging
+    part has no envelope. The plan box is the footprint's body drawing (F.Fab) joined with its pads (the leads lie over
+    them) when the footprint has one, else the envelope's box; the height is the envelope's."""
+    side = {"F": "front", "B": "back"}[hanging]
+    plan = None
+    if geo and geo.get("body_from") == "F.Fab" and geo.get("pad_box"):
+        b, q = geo["body"], geo["pad_box"]
+        plan = (max(b[2], q[2]) - min(b[0], q[0]), max(b[3], q[3]) - min(b[1], q[1]))
+    best = None
+    for p in line["parts"]:
+        if p["side"] != hanging:
+            continue
+        e = (envelopes or {}).get(p["ref"])
+        if not e or e.get("side", side) != side:
+            return None
+        x0, y0, x1, y1 = e["box"]
+        dx, dy = plan or (x1 - x0, y1 - y0)
+        dims = (dx, dy, e["height"])
+        g = dims[0] * dims[1] * dims[2] * density / 1000.0
+        if best is None or g > best[0]:
+            best = (g, p["ref"], dims)
+    return best
+
+
+def second_side(line, geo, f, house, hanging="B", board_sides=("F", "B"), envelopes=None,
+                density=DENSITY_MAX_G_CM3):
+    """Parts on the side reflowed first hang under the board in the second pass: mass over pad area. With no
+    published mass, the part's envelope times the density ceiling bounds it (mass_bound)."""
     if len(set(board_sides)) < 2:
         return "n/a", "single-sided board: one reflow pass, nothing hangs"
     sides = sorted({p["side"] for p in line["parts"]})
@@ -233,6 +267,17 @@ def second_side(line, geo, f, house, hanging="B", board_sides=("F", "B")):
     if geo is None:
         return "unverified", "footprint not found: no pad area"
     area = pad_area(geo)
+    if mass is None or _unverified(f, "mass_g"):
+        b = mass_bound(line, envelopes, hanging, density, geo) if envelopes else None
+        if b and area > 0:
+            g, ref, (dx, dy, dz) = b
+            r = g * 1000 / area
+            rule = house["second_side"].get("cite", "")
+            how = (f"bound {g * 1000:.1f} mg ({ref} envelope {dx:.2f} x {dy:.2f} x {dz:.2f} mm x {density} g/cm³) "
+                   f"on {area:.2f} mm² = {r:.1f} mg/mm²")
+            if r <= lim:
+                return "pass", f"{how} ≤ {lim} ({rule}); no published mass needed"
+            return "warning", f"{how} > {lim} ({rule}): the bound is over the limit: the real mass, glue or a carrier"
     if mass is None:
         if _unverified(f, "mass_g"):
             return "unverified", f"on side {hanging}; mass not published{_cite(f)} (pad area {area:.2f} mm²)"

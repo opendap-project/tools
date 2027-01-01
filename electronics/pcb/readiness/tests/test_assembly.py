@@ -143,6 +143,36 @@ class SecondSide(unittest.TestCase):
         self.assertEqual(assembly.second_side(line(sides=("B",)), QFN, None, HOUSE, "B", ("B",))[0], "n/a")
         self.assertEqual(assembly.second_side(line(sides=("B",)), QFN, None, HOUSE)[0], "unverified")
 
+    def test_an_envelope_bounds_an_unpublished_mass(self):
+        f = {"mpns": ["X"], "source": "DS", "unverified": ["mass_g"]}
+        env = {"U0": {"box": [0.0, 0.0, 1.0, 1.0], "height": 0.5, "side": "back"}}
+        state, why = assembly.second_side(line(sides=("B",)), QFN, f, HOUSE, envelopes=env, density=8.96)
+        self.assertEqual(state, "pass")
+        self.assertIn("bound", why)
+        self.assertIn("17.9 mg", why)                     # the QFN's fab body 2 x 2 mm x 0.5 mm x 8.96 g/cm3
+        env["U0"] = {"box": [0.0, 0.0, 3.0, 3.0], "height": 3.0, "side": "back"}
+        state, why = assembly.second_side(line(sides=("B",)), QFN, None, HOUSE, envelopes=env, density=8.96)
+        self.assertEqual(state, "warning")                # 107.5 mg on 1.05 mm2: over the limit, needs the real mass
+        self.assertIn("bound", why)
+
+    def test_the_plan_box_is_the_fab_body_joined_with_the_pads(self):
+        env = {"U0": {"box": [0.0, 0.0, 9.0, 9.0], "height": 1.0, "side": "back"}}
+        geo = {"body": [-0.9, -0.7, 0.9, 0.7], "body_from": "F.Fab", "pad_box": [-1.3, -0.25, 1.3, 0.25]}
+        g, ref, dims = assembly.mass_bound(line(sides=("B",)), env, "B", 8.96, geo)
+        self.assertEqual((ref, tuple(round(v, 3) for v in dims)), ("U0", (2.6, 1.4, 1.0)))
+        geo["body_from"] = "F.CrtYd"
+        self.assertEqual(round(assembly.mass_bound(line(sides=("B",)), env, "B", 8.96, geo)[2][0], 3), 9.0)
+
+    def test_a_published_mass_wins_over_the_bound(self):
+        f = {"mpns": ["X"], "mass_g": 0.0001}
+        env = {"U0": {"box": [0.0, 0.0, 3.0, 3.0], "height": 1.0, "side": "back"}}
+        self.assertEqual(assembly.second_side(line(sides=("B",)), QFN, f, HOUSE, envelopes=env)[0], "pass")
+
+    def test_the_bound_needs_every_hanging_part_s_envelope(self):
+        env = {"U0": {"box": [0.0, 0.0, 1.0, 1.0], "height": 0.5, "side": "back"}}
+        self.assertEqual(assembly.second_side(line(sides=("B", "B")), QFN, None, HOUSE, envelopes=env)[0],
+                         "unverified")
+
     def test_a_mass_not_published_cites_the_documents_read(self):
         f = {"mpns": ["X"], "source": "DS rev 1, read in full", "unverified": ["mass_g"]}
         state, why = assembly.second_side(line(sides=("B",)), QFN, f, HOUSE)
