@@ -15,7 +15,7 @@ It reads files only and needs no KiCad: the board (`.kicad_pcb`), its `fp-lib-ta
 ```sh
 odw pcb readiness BOARD.kicad_pcb [--libs DIR] [--lines FILE] [--lands FILE] [--package DIR] [--cache]
                   [--house FILE [--facts FILE] [--substrate rigid|flex] [--hanging-side F|B]
-                  [--envelopes FACTS.json [--density-max G_CM3]]] [--out DIR] [--json]
+                  [--envelopes FACTS.json] [--model-heights] [--density-max G_CM3]] [--out DIR] [--json]
 ```
 
 - `--libs`: the libs checkout; default `$ODAP_LIBS_DIR`, which `odw pcb` sets from the component's `component.toml` (`pcb/consumes.py`).
@@ -31,6 +31,10 @@ odw pcb readiness BOARD.kicad_pcb [--libs DIR] [--lines FILE] [--lands FILE] [--
   height). A hanging part with no published mass is bounded by its envelope (box area × height) times
   `--density-max` (default 8.96 g/cm³, copper: the CRC Handbook figure near room temperature; a part with a denser
   body, a tungsten or gold slug or a tantalum capacitor, needs its own mass in the facts).
+- `--model-heights`: where `--envelopes` gives no part, its height comes from its footprint's 3D model
+  (`heights.py`: the STEP's largest z, times the model's z scale, plus its z offset; a model turned about x or y
+  takes its largest extent) and its plan box from the footprint's body drawing, else its courtyard, joined with its
+  pads. A board with no export facts (a flex) gets the bound this way.
 - `--out`: writes `<board>-readiness.md` (summary, matrix and reasons), `.csv` (one row per line and check: line, mpn, footprint, refs, check, result, reason) and `.json` (the matrix). Without `--out` or `--json` the Markdown goes to stdout.
 
 Exit status: 0 when no line fails, 1 when a line fails or the package holds references the board does not place or list, 2 usage or input error.

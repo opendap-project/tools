@@ -231,12 +231,15 @@ DENSITY_MAX_G_CM3 = 8.96
 def mass_bound(line, envelopes, hanging, density=DENSITY_MAX_G_CM3, geo=None):
     """The heaviest hanging part's envelope (plan box x height, mm) times the density ceiling, g; None when a hanging
     part has no envelope. The plan box is the footprint's body drawing (F.Fab) joined with its pads (the leads lie over
-    them) when the footprint has one, else the envelope's box; the height is the envelope's."""
+    them) when the footprint has one, else the envelope's box, else (an envelope with a height only, from the 3D
+    model) the courtyard joined with the pads; the height is the envelope's."""
     side = {"F": "front", "B": "back"}[hanging]
-    plan = None
-    if geo and geo.get("body_from") == "F.Fab" and geo.get("pad_box"):
+    plan = joined = None
+    if geo and geo.get("pad_box"):
         b, q = geo["body"], geo["pad_box"]
-        plan = (max(b[2], q[2]) - min(b[0], q[0]), max(b[3], q[3]) - min(b[1], q[1]))
+        joined = (max(b[2], q[2]) - min(b[0], q[0]), max(b[3], q[3]) - min(b[1], q[1]))
+        if geo.get("body_from") == "F.Fab":
+            plan = joined
     best = None
     for p in line["parts"]:
         if p["side"] != hanging:
@@ -244,8 +247,13 @@ def mass_bound(line, envelopes, hanging, density=DENSITY_MAX_G_CM3, geo=None):
         e = (envelopes or {}).get(p["ref"])
         if not e or e.get("side", side) != side:
             return None
-        x0, y0, x1, y1 = e["box"]
-        dx, dy = plan or (x1 - x0, y1 - y0)
+        if plan or e.get("box") is None:
+            if not (plan or joined):
+                return None
+            dx, dy = plan or joined
+        else:
+            x0, y0, x1, y1 = e["box"]
+            dx, dy = x1 - x0, y1 - y0
         dims = (dx, dy, e["height"])
         g = dims[0] * dims[1] * dims[2] * density / 1000.0
         if best is None or g > best[0]:

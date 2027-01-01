@@ -163,6 +163,13 @@ class SecondSide(unittest.TestCase):
         geo["body_from"] = "F.CrtYd"
         self.assertEqual(round(assembly.mass_bound(line(sides=("B",)), env, "B", 8.96, geo)[2][0], 3), 9.0)
 
+    def test_a_height_only_envelope_takes_the_courtyard_and_pads(self):
+        env = {"U0": {"box": None, "height": 1.0, "side": "back"}}
+        geo = {"body": [-1.0, -1.0, 1.0, 1.0], "body_from": "F.CrtYd", "pad_box": [-1.3, -0.25, 1.3, 0.25]}
+        g, ref, dims = assembly.mass_bound(line(sides=("B",)), env, "B", 8.96, geo)
+        self.assertEqual(tuple(round(v, 3) for v in dims), (2.6, 2.0, 1.0))
+        self.assertIsNone(assembly.mass_bound(line(sides=("B",)), env, "B", 8.96, None))
+
     def test_a_published_mass_wins_over_the_bound(self):
         f = {"mpns": ["X"], "mass_g": 0.0001}
         env = {"U0": {"box": [0.0, 0.0, 3.0, 3.0], "height": 1.0, "side": "back"}}

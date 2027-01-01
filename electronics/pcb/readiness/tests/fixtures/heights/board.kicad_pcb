@@ -1,0 +1,33 @@
+(kicad_pcb
+	(version 20241229)
+	(generator "test")
+	(footprint "Test:Box"
+		(layer "F.Cu")
+		(at 10 10)
+		(property "Reference" "U1" (at 0 0 0) (layer "F.SilkS"))
+		(model "${FIXTURE}/box.step" (offset (xyz 0 0 0.1)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0)))
+	)
+	(footprint "Test:Box"
+		(layer "B.Cu")
+		(at 20 10)
+		(property "Reference" "U2" (at 0 0 0) (layer "B.SilkS"))
+		(model "${FIXTURE}/box.step" (offset (xyz 0 0 0)) (scale (xyz 1 1 2)) (rotate (xyz 0 0 0)))
+	)
+	(footprint "Test:Box"
+		(layer "F.Cu")
+		(at 30 10)
+		(property "Reference" "U3" (at 0 0 0) (layer "F.SilkS"))
+		(model "${FIXTURE}/box.step" (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 90 0 0)))
+	)
+	(footprint "Test:Box"
+		(layer "F.Cu")
+		(at 40 10)
+		(property "Reference" "U4" (at 0 0 0) (layer "F.SilkS"))
+		(model "${FIXTURE}/missing.step")
+	)
+	(footprint "Test:Bare"
+		(layer "F.Cu")
+		(at 50 10)
+		(property "Reference" "U5" (at 0 0 0) (layer "F.SilkS"))
+	)
+)

@@ -217,6 +217,8 @@ def body(argv):
     p.add_argument("--hanging-side", choices=("F", "B"), default="B", help="the side reflowed first, which hangs in the second pass (default B)")
     p.add_argument("--envelopes", help="the board's export facts (opendap.board-facts/v1: each part's box and height): bound a "
                    "hanging part's mass with no published mass by its envelope and --density-max")
+    p.add_argument("--model-heights", action="store_true",
+                   help="take each part's height from its 3D model (heights.py) where --envelopes gives none")
     p.add_argument("--density-max", type=float, default=assembly.DENSITY_MAX_G_CM3,
                    help=f"g/cm³ for that bound (default {assembly.DENSITY_MAX_G_CM3}, copper)")
     p.add_argument("--cache", action="store_true", help="also verify each datasheet in the local parts cache")
@@ -244,6 +246,12 @@ def body(argv):
         raise clikit.CliError("input.invalid", "--facts without --house", "the facts are graded against a house's capabilities",
                               f"{TOOL} {a.board} --house <house.toml> --facts {a.facts}", 2)
     envelopes = load_envelopes(a.envelopes) if a.envelopes else None
+    if a.model_heights:
+        import heights
+        env = {"KIPRJMOD": os.path.dirname(os.path.abspath(a.board)), "ODAP_LIBS_DIR": os.path.abspath(a.libs),
+               "OPENDAP_KICAD_3DMODELS": os.path.join(os.path.abspath(a.libs), "kicad", "3dmodels")}
+        modelled = heights.model_heights(a.board, lambda path: kicadfp.expand(path, env))
+        envelopes = {**{r: dict(e, box=None) for r, e in modelled.items()}, **(envelopes or {})}
     ctx = Context(a.board, os.path.abspath(a.libs), lands, package, a.cache, house, facts, a.substrate, a.hanging_side,
                   envelopes, a.density_max)
     parts = kicadfp.board_footprints(a.board)
