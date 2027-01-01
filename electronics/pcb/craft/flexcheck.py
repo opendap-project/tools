@@ -18,6 +18,7 @@ import re
 
 import craftrules
 import pcbmodel
+import support
 
 RULES = craftrules.load()
 ROLES = dict(s.split("=", 1) for s in RULES.limit("CRAFT-201", "role_layers"))  # "User.11" -> "F.Stiffener.PI"
@@ -81,6 +82,14 @@ def box_poly(box):
 
 def chain(lc):
     return [(lc.CPoint(i).x / MM, lc.CPoint(i).y / MM) for i in range(lc.PointCount())]
+
+
+def board_outline(board):
+    """The board's outline as one polygon (mm), its arcs as KiCad approximates them; None without one."""
+    ps = pcbmodel.pcbnew.SHAPE_POLY_SET()
+    if not board.GetBoardPolygonOutlines(ps, False) or not ps.OutlineCount():
+        return None
+    return chain(ps.Outline(0))
 
 
 def shape_poly(s):
@@ -193,12 +202,19 @@ def check(b, cfg, out, notes):
     c202 = Check("CRAFT-202", "Q1", "Stiffeners closed, with their thickness")
     stiff = stiffeners(board, c202)
     c203 = Check("CRAFT-203", "Q1", "Parts only on stiffened areas")
+    edge = board_outline(board)
     for fp in board.GetFootprints():
         if not len(fp.Pads()) or "FPC-Tail_" in fp.GetFPIDAsString():
             continue
-        cy = fp.GetCourtyard(pcbmodel.pcbnew.F_CrtYd if not pcbmodel.is_on_bottom(fp) else pcbmodel.pcbnew.B_CrtYd)
-        box = pcbmodel.bbox_mm(cy.BBox()) if cy.OutlineCount() else pcbmodel.bbox_mm(fp.GetBoundingBox(False))
-        if not any(all(inside(p, s) for p in box_poly(box)) for s in stiff):
+        layer = pcbmodel.pcbnew.F_CrtYd if not pcbmodel.is_on_bottom(fp) else pcbmodel.pcbnew.B_CrtYd
+        lines = [support.drawn(pcbmodel.bbox_mm(g.GetBoundingBox()), g.GetWidth() / MM)
+                 for g in fp.GraphicalItems() if g.GetLayer() == layer]
+        if lines:
+            box = (min(b[0] for b in lines), min(b[1] for b in lines), max(b[2] for b in lines),
+                   max(b[3] for b in lines))
+        else:
+            box = pcbmodel.bbox_mm(fp.GetBoundingBox(False))
+        if not support.supported(box, stiff, edge):
             c203.fail("%s: courtyard not inside a stiffener" % fp.GetReference())
     c204 = Check("CRAFT-204", "Q1", "Bend zones named with radius, angle and type; bend lines inside them")
     zones = bends(board, c204)
