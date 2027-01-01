@@ -143,6 +143,13 @@ class SecondSide(unittest.TestCase):
         self.assertEqual(assembly.second_side(line(sides=("B",)), QFN, None, HOUSE, "B", ("B",))[0], "n/a")
         self.assertEqual(assembly.second_side(line(sides=("B",)), QFN, None, HOUSE)[0], "unverified")
 
+    def test_a_mass_not_published_cites_the_documents_read(self):
+        f = {"mpns": ["X"], "source": "DS rev 1, read in full", "unverified": ["mass_g"]}
+        state, why = assembly.second_side(line(sides=("B",)), QFN, f, HOUSE)
+        self.assertEqual(state, "unverified")
+        self.assertIn("not published", why)
+        self.assertIn("DS rev 1, read in full", why)
+
     def test_pad_area_counts_numbered_solderable_pads(self):
         # 3 × 0.06 + EP 0.8 + the EP via circle π/4 × 0.09; the unnumbered paste pad is not counted
         self.assertAlmostEqual(assembly.pad_area(QFN), 0.18 + 0.8 + 0.785398 * 0.09, places=5)

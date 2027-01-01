@@ -234,6 +234,8 @@ def second_side(line, geo, f, house, hanging="B", board_sides=("F", "B")):
         return "unverified", "footprint not found: no pad area"
     area = pad_area(geo)
     if mass is None:
+        if _unverified(f, "mass_g"):
+            return "unverified", f"on side {hanging}; mass not published{_cite(f)} (pad area {area:.2f} mm²)"
         return "unverified", f"on side {hanging}; no mass in the part's assembly facts (pad area {area:.2f} mm²)"
     if area <= 0:
         return "unverified", f"on side {hanging}; no solderable pad area"
