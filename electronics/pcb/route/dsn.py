@@ -145,6 +145,11 @@ def rewrite(pcb, p, stage_name=None, wiring=None, rules=None):
     outline = outline_points(structure)
     if rules is not None and rules["edge_clearance_mm"] > 0:
         structure.extend(edge_band(outline, p["signal_layers"], rules["edge_clearance_mm"]))
+    # KiCad exports a zone as a plane over the zone's outline; a profile plane of the same net and layer replaces
+    # it (run passes the zone's filled islands, which the outline would join into one)
+    mine = {(pl["net"], L) for pl in p.get("plane", []) for L in pl["layers"]}
+    structure[:] = [k for k in structure if not (isinstance(k, list) and k[0] == "plane" and isinstance(k[2], list)
+                                                 and (str(k[1]), k[2][1]) in mine)]
     for pl in p.get("plane", []):
         for L in pl["layers"]:
             pts = pl.get("polygon_mm") or outline

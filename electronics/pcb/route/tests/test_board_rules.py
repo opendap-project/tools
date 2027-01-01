@@ -54,6 +54,14 @@ class Load(unittest.TestCase):
         self.assertEqual(r["class_clearance_mm"]["DDR_50SE"], 0.31)
         self.assertNotIn("ZONE_CORE", r["class_clearance_mm"])
 
+    def test_the_header_reports_the_floor_the_dru_rules_set(self):
+        # the .kicad_pro says 0.09 / 0.08 mm; the .kicad_dru's "track minimum" raises the width to 0.1 mm, so the
+        # header reports what a Default track routes at, not the project file's minimums
+        line = br.summary(br.load(self.board))
+        self.assertIn(">= 0.1 mm wide", line)
+        self.assertIn("copper to edge 0.3 mm", line)
+        self.assertIn("7 .kicad_dru rules, 1 not read", line)
+
     def test_a_missing_project_file_is_refused(self):
         os.remove(os.path.join(self.d, "tiny.kicad_pro"))
         with self.assertRaisesRegex(br.BoardRulesError, "kicad_pro"):

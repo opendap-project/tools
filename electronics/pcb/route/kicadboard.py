@@ -20,6 +20,7 @@ TOML). Python 3.9.
 
 import hashlib
 import json
+import os
 import sys
 import uuid
 
@@ -265,6 +266,36 @@ def apply(board_path, route_path, profile_path, out=None, keep=False, fill=False
     board.Save(out or board_path)
 
 
+def islands(board_path, route_path, profile_path, out):
+    """Each [[plane]] net's filled islands on each of its layers once the route data is applied and every zone
+    filled, from KiCad's own fill: {"<net>|<layer>": [ring, ...]}, one outer ring per island in page mm (its holes
+    left out). A net with no zone on a layer has no key. Written to out as JSON."""
+    tmp = out + ".kicad_pcb"
+    apply(board_path, route_path, profile_path, tmp, keep=True, fill=True)
+    board = pcbnew.LoadBoard(tmp)
+    with open(profile_path) as fh:
+        p = json.load(fh)
+    res = {}
+    for pl in p.get("plane", []):
+        for name in pl["layers"]:
+            lid = board.GetLayerID(name)
+            zones = [z for z in board.Zones() if not z.GetIsRuleArea() and z.GetNetname() == pl["net"]
+                     and z.IsOnLayer(lid)]
+            if not zones:
+                continue
+            rings = []
+            for z in zones:
+                ps = z.GetFilledPolysList(lid)
+                for i in range(ps.OutlineCount()):
+                    o = ps.COutline(i)
+                    rings.append([[round(pcbnew.ToMM(o.CPoint(j).x), 6), round(pcbnew.ToMM(o.CPoint(j).y), 6)]
+                                  for j in range(o.PointCount())])
+            res["%s|%s" % (pl["net"], name)] = rings
+    os.remove(tmp)
+    with open(out, "w") as fh:
+        json.dump(res, fh)
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a[:1] == ["export"] and len(a) == 3:
@@ -273,8 +304,11 @@ if __name__ == "__main__":
         areas(a[1], a[2], a[3])
     elif a[:1] == ["digest"] and len(a) == 2:
         print(digest(a[1]))
+    elif a[:1] == ["islands"] and len(a) == 5:
+        islands(a[1], a[2], a[3], a[4])
     elif a[:1] == ["apply"] and len(a) >= 4:
         out = a[a.index("--out") + 1] if "--out" in a else None
         apply(a[1], a[2], a[3], out, "--keep" in a, "--fill" in a)
     else:
-        raise SystemExit("usage: kicadboard.py export BOARD OUT.dsn | apply BOARD ROUTE.json PROFILE.json [--out F]")
+        raise SystemExit("usage: kicadboard.py export BOARD OUT.dsn | apply BOARD ROUTE.json PROFILE.json [--out F] | "
+                         "islands BOARD ROUTE.json PROFILE.json OUT.json")

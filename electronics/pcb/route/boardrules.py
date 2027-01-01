@@ -324,6 +324,15 @@ def floor(r, classes, layer):
     return max(r["min_track_width_mm"], width or 0.0), max(r["min_clearance_mm"], clr)
 
 
+def summary(r):
+    """The header line of a run: the floor a Default track on F.Cu routes at (floor(), so the .kicad_dru rules
+    count, not only the .kicad_pro minimums), the copper-to-outline clearance and the rules read."""
+    w, c = floor(r, ["Default"], "F.Cu")
+    return ("board rules: a Default track on F.Cu >= %g mm wide, >= %g mm from other copper, copper to edge %g mm; "
+            "%d .kicad_dru rules, %d not read by the router" % (round(w, 4), round(c, 4), r["edge_clearance_mm"],
+                                                                len(r["rules"]), len(r["skipped"])))
+
+
 def unread_errors(r, allowed):
     """What stops a route over the unread rules: each routing rule no pass reads and `allowed` ({rule: reason},
     the profile's reviewed [[unread_rule]] list) does not name, and each allowed rule that is no longer unread."""

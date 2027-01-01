@@ -120,6 +120,29 @@ def main():
     zones = [z for z in b.Zones() if not z.GetIsRuleArea()]
     out["pour"] = [(z.GetZoneName(), z.GetNetname(), b.GetLayerName(z.GetLayer()), z.IsFilled()) for z in zones]
     out["pour_tracks"] = len([t for t in b.GetTracks()])
+    # A plane cut in two by another net's track on its layer: KiCad fills two islands, and islands() reports both.
+    bi = os.path.join(d, "split.kicad_pcb")
+    b = pcbnew.LoadBoard(bp)
+    z = pcbnew.ZONE(b)
+    z.SetLayer(b.GetLayerID("In1.Cu"))
+    if not b.GetNetsByName().has_key("GND"):              # an unused net is not saved with the board
+        b.Add(pcbnew.NETINFO_ITEM(b, "GND"))
+    z.SetNet(b.GetNetsByName()["GND"])
+    z.SetZoneName("GND_PLANE")
+    z.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_NEVER)
+    o = z.Outline()
+    o.NewOutline()
+    for x, y in ((0, 0), (20, 0), (20, 10), (0, 10)):
+        o.Append(mm(x), mm(y))
+    b.Add(z)
+    b.Save(bi)
+    rs = os.path.join(d, "split.json")
+    json.dump({"tracks": [{"net": "SIG", "layer": "In1.Cu", "width_mm": 0.2, "points": [[10.0, -1.0], [10.0, 11.0]]}],
+               "vias": []}, open(rs, "w"))
+    io = os.path.join(d, "islands.json")
+    kicadboard.islands(bi, rs, sys.argv[1], io)
+    isl = json.load(open(io))
+    out["islands"] = {k: sorted(round(min(q[0] for q in r), 2) for r in v) for k, v in isl.items()}
     print(json.dumps(out))
 
 

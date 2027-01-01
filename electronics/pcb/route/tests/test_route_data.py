@@ -228,6 +228,44 @@ class Rewrite(unittest.TestCase):
         self.assertEqual(dsn.net_classes(t, profile()), {"/DDR DQ0": "DDR_50SE", "GND": None, "SIG": None})
 
 
+class PlaneIslands(unittest.TestCase):
+    """A plane the board fills as a zone reaches the router as its islands (route.split_planes), so a connection
+    between two islands is one the router must make (the flex's ground beside its FH12-6S, tools 90f46ee)."""
+
+    def setUp(self):
+        import route
+        self.route = route
+
+    def test_each_island_becomes_a_plane_of_its_net(self):
+        planes = [{"net": "GND", "layers": ["In1.Cu", "In2.Cu"]}]
+        isl = {"GND|In1.Cu": [[[0, 0], [9, 0], [9, 10], [0, 10]], [[11, 0], [20, 0], [20, 10], [11, 10]]]}
+        out = self.route.split_planes(planes, isl)
+        self.assertEqual([(q["layers"], q.get("polygon_mm", [None])[0]) for q in out],
+                         [(["In1.Cu"], [0, 0]), (["In1.Cu"], [11, 0]), (["In2.Cu"], None)])
+
+    def test_two_islands_are_two_planes_in_the_dsn(self):
+        p = profile()
+        isl = {"GND|In1.Cu": [[[0, 0], [9, 0], [9, 10], [0, 10]], [[11, 0], [20, 0], [20, 10], [11, 10]]]}
+        p["plane"] = self.route.split_planes(p["plane"], isl)
+        t = specctra.parse(load("tiny.dsn"))
+        dsn.rewrite(t, p)
+        planes = [q for q in specctra.kids(specctra.kid(t, "structure"), "plane") if q[1] == "GND"]
+        self.assertEqual(len(planes), 2)
+
+    def test_the_exported_zone_plane_gives_way_to_the_islands(self):
+        # KiCad exports the board's GND zone as a plane over its outline; left in, it would join the islands again
+        p = profile()
+        isl = {"GND|In1.Cu": [[[0, 0], [9, 0], [9, 10], [0, 10]], [[11, 0], [20, 0], [20, 10], [11, 10]]]}
+        p["plane"] = self.route.split_planes(p["plane"], isl)
+        t = specctra.parse(load("tiny.dsn"))
+        s = specctra.kid(t, "structure")
+        for L in ("In1.Cu", "In2.Cu"):
+            s.append(["plane", specctra.Quoted("GND"), ["polygon", L, "0"] + ["0", "0", "20000", "0", "20000", "-10000"]])
+        dsn.rewrite(t, p)
+        planes = [(q[2][1], len(q[2])) for q in specctra.kids(specctra.kid(t, "structure"), "plane") if q[1] == "GND"]
+        self.assertEqual(sorted(planes), [("In1.Cu", 11), ("In1.Cu", 11), ("In2.Cu", 9)])
+
+
 class Groups(unittest.TestCase):
     def test_groups_by_zone_classes_and_area_rules(self):
         import route

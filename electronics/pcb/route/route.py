@@ -104,9 +104,7 @@ def board_rules(board, p):
     except boardrules.BoardRulesError as e:
         fail("input.invalid", str(e))
     allowed = {u["rule"]: u["reason"] for u in p.get("unread_rule", [])}
-    print("board rules: track >= %g mm, clearance >= %g mm, copper to edge %g mm; %d .kicad_dru rules, %d not "
-          "read by the router" % (r["min_track_width_mm"], r["min_clearance_mm"], r["edge_clearance_mm"],
-                                  len(r["rules"]), len(r["skipped"])), file=sys.stderr)
+    print(boardrules.summary(r), file=sys.stderr)
     for u in r["skipped"]:
         if u["rule"] in allowed:
             print("  not read (reviewed): %s: %s" % (u["rule"], allowed[u["rule"]]), file=sys.stderr)
@@ -296,6 +294,40 @@ def keepouts_for(board, groups, p, work):
             for k, items in res.items()}
 
 
+def plane_islands(board, p, wiring, work):
+    """The profile with each [[plane]] that the board fills as a zone replaced by that zone's islands, as KiCad fills
+    it with the wiring so far (kicadboard.islands): a plane drawn over the whole outline tells the router every via
+    of its net reaches every other, while the fill is cut into islands by the other nets' copper on its layer, so a
+    connection between two islands would never be routed. A plane with no zone on the board keeps the outline."""
+    if not p.get("plane"):
+        return p
+    wj, out = os.path.join(work, "islands-wiring.json"), os.path.join(work, "islands.json")
+    with open(wj, "w") as fh:
+        json.dump({k: wiring.get(k, []) for k in ("tracks", "vias", "zones")}, fh)
+    pj = profile_json(p)
+    try:
+        kicad("islands", board, wj, pj, out)
+    finally:
+        os.remove(pj)
+    with open(out) as fh:
+        isl = json.load(fh)
+    return dict(p, plane=split_planes(p["plane"], isl))
+
+
+def split_planes(planes, isl):
+    """[[plane]] entries, one per layer and island: isl {"<net>|<layer>": [ring, ...]} (page mm) replaces a plane's
+    outline on that layer; a layer with no entry keeps the plane as it is."""
+    out = []
+    for pl in planes:
+        for L in pl["layers"]:
+            rings = isl.get("%s|%s" % (pl["net"], L))
+            if rings is None:
+                out.append(dict(pl, layers=[L]))
+            else:
+                out += [dict(pl, layers=[L], polygon_mm=[list(q) for q in r]) for r in rings if len(r) >= 3]
+    return out
+
+
 def cmd_run(a):
     stage = opt(a, "--stage")
     wiring = opt(a, "--wiring")
@@ -322,6 +354,7 @@ def cmd_run(a):
     st = prof.stage(p, stage) if stage else None
     opts["planes"] = (st or {}).get("planes", True)
     acc = read_wiring(wiring) or {"tracks": [], "vias": []}
+    p = plane_islands(board, p, acc, work)
     if "confine" not in p and not p.get("area_rule"):
         data = route_once(tree, p, stage, acc, work, "stage", opts)
     else:

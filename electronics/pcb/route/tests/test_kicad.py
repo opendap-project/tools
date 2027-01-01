@@ -69,6 +69,13 @@ class KiCadSide(unittest.TestCase):
                          [["POUR_SIG", "SIG", "F.Cu", True], ["ROUTE_RAIL", "SIG", "B.Cu", True]])
         self.assertEqual(self.out["pour_tracks"], 0)
 
+    def test_a_plane_cut_by_another_net_reports_each_island(self):
+        # GND on In1.Cu over 0..20 mm, a SIG track across it at x 10: two islands, west and east of the track
+        west, east = self.out["islands"]["GND|In1.Cu"]
+        self.assertEqual(list(self.out["islands"]), ["GND|In1.Cu"])
+        self.assertLess(west, 0.5)
+        self.assertGreater(east, 10.1)                  # east of the track and its clearance
+
     def test_forbidden_areas_carry_their_kind_and_layers(self):
         self.assertEqual(self.out["free"], [["F.Cu", "wire_keepout"]])
 
