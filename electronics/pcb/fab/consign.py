@@ -5,8 +5,8 @@ send.
 Inputs: the package's BOM (<name>-bom.csv, kicad-cli's grouped BOM), the board's consignment file
 (opendap.consignment/v1: [[line]] mpn, reason) and an assembly house file (opendap.assembly-house/v1) whose
 [consignment] table publishes the attrition: [[consignment.attrition]] rules, first match wins, each with
-`patterns` (regular expressions on the BOM's Package, the footprint name), `minimum` (pieces, optional), `extra`
-(pieces over the need) and `cite`. To supply = max(minimum, per board x boards + extra).
+`patterns` (regular expressions on the footprint name: the BOM's Package without its library), `minimum` (pieces,
+optional), `extra` (pieces over the need) and `cite`. To supply = max(minimum, per board x boards + extra).
 
 The list names parts, designators and quantities only, the columns below. Standard library only.
 Exit status: 0 written, 1 a consigned MPN is not in the BOM or no rule matches, 2 usage error.
@@ -47,8 +47,9 @@ def bom(path):
 
 
 def rule_for(package, rules):
+    name = package.rsplit(":", 1)[-1]  # the footprint name, without its library
     for r in rules:
-        if any(re.search(p, package) for p in r["patterns"]):
+        if any(re.search(p, name) for p in r["patterns"]):
             return r
     return None
 

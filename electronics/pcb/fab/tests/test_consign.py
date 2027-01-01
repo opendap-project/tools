@@ -23,7 +23,7 @@ class Consign(unittest.TestCase):
         r = self.rows(5)
         self.assertEqual(r["GRM155R71C104KA88D"]["supply"], 100)    # 3 x 5 = 15, +50 = 65, at least 100
         self.assertEqual(r["GRM033R61A105ME15D"]["supply"], 100)    # 0201 (its 0603 is the metric code)
-        self.assertEqual(r["GRM188R61A105KA61D"]["supply"], 50)     # 5 + 30 = 35, at least 50
+        self.assertEqual(r["GRM188R61A105KA61D"]["supply"], 50)     # 5 + 30 = 35, at least 50 (Board:C_0603_...)
         self.assertEqual(r["DMG1012T-7"]["supply"], 50)             # SOT
         self.assertEqual(r["RK3566"]["supply"], 10)                 # 5 + 5
 
