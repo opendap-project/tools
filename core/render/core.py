@@ -160,7 +160,7 @@ def _source(path, i, s):
     if a is None or not isinstance(s.get("path"), str):
         raise Problem("outputs.invalid", "%s: type is one of %s, with a path" % (where, ", ".join(ADAPTERS)),
                       "the format is in odw render --help", "odw render --help", 2)
-    allowed = set(a.defaults) | {"type", "path", "name"}
+    allowed = set(a.defaults) | set(getattr(a, "optional", ())) | {"type", "path", "name"}
     extra = sorted(set(s) - allowed)
     if extra:
         raise Problem("outputs.invalid", "%s: unknown keys %s" % (where, ", ".join(extra)),
@@ -185,6 +185,10 @@ def _source(path, i, s):
     if bad:
         raise Problem("outputs.invalid", "%s: %s" % (where, bad), "the options are in odw render --help",
                       "odw render --help", 2)
+    for q in src.get("pages", []):
+        if not _inside(top, q, a.extensions):
+            raise Problem("outputs.invalid", "%s: no %s page %s in the component" % (where, "/".join(a.extensions), q),
+                          "each page is relative to the folder of outputs.toml, inside it", "odw render --help", 2)
     return src
 
 

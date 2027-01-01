@@ -517,6 +517,19 @@ class SvgOptions(unittest.TestCase):
                 fh.write('schema = "opendap.outputs/v1"\n[[source]]\ntype = "svg"\npath = "outputs.toml"\n')
             self.assertEqual(run("check", t).returncode, 2)
 
+    def test_pages_must_be_svg_files_inside(self):
+        with tempfile.TemporaryDirectory() as t:
+            with open(os.path.join(t, "sheet.svg"), "w") as fh:
+                fh.write(SHEET)
+            for pages, word in (('["missing.svg"]', "no .svg page"), ('[]', "non-empty list"),
+                                ('["../x.svg"]', "not a .svg path")):
+                with open(os.path.join(t, "outputs.toml"), "w") as fh:
+                    fh.write('schema = "opendap.outputs/v1"\n[[source]]\ntype = "svg"\npath = "sheet.svg"\n'
+                             'pages = %s\n' % pages)
+                r = run("check", t)
+                self.assertEqual(r.returncode, 2, pages)
+                self.assertIn(word, r.stderr, pages)
+
     def test_list_names_rsvg_convert(self):
         rows = {t: p for t, p, _ in core.programs()}
         self.assertEqual(rows["svg"], "rsvg-convert")
@@ -557,6 +570,29 @@ class Svg(unittest.TestCase):
             self.assertIn("rsvg-convert", stamp["sources"][0]["programs"])
             with open(os.path.join(comp, "export", "sheet.svg"), "w") as fh:
                 fh.write(SHEET.replace("M10 30", "M10 31"))
+            self.assertEqual(run("check", comp).returncode, 1)
+
+    def test_pages_make_one_pdf_and_each_page_is_an_input(self):
+        with tempfile.TemporaryDirectory() as t:
+            comp = os.path.join(t, "comp")
+            os.makedirs(os.path.join(comp, "doc"))
+            for n in ("p1", "p2", "p3"):
+                with open(os.path.join(comp, "doc", n + ".svg"), "w") as fh:
+                    fh.write(SHEET.replace("M10 30", "M10 %d" % (30 + len(n))))
+            with open(os.path.join(comp, "outputs.toml"), "w") as fh:
+                fh.write('schema = "opendap.outputs/v1"\n[[source]]\ntype = "svg"\npath = "doc/p1.svg"\n'
+                         'pages = ["doc/p2.svg", "doc/p3.svg"]\nname = "doc"\n')
+            self.assertEqual(run("update", comp).returncode, 0)
+            pdf = tree(os.path.join(comp, "outputs"))["doc/doc.pdf"]
+            if shutil.which("pdfinfo"):      # cairo packs its page objects in compressed streams
+                out = os.path.join(t, "doc.pdf")
+                with open(out, "wb") as fh:
+                    fh.write(pdf)
+                info = subprocess.run(["pdfinfo", out], capture_output=True, text=True).stdout
+                self.assertRegex(info, r"Pages:\s+3\b")
+            self.assertEqual(run("check", comp).returncode, 0)
+            with open(os.path.join(comp, "doc", "p3.svg"), "w") as fh:
+                fh.write(SHEET)
             self.assertEqual(run("check", comp).returncode, 1)
 
 

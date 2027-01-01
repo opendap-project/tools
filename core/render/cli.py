@@ -38,7 +38,8 @@ outputs.toml (opendap.outputs/v1), at the component's root, beside export/:
 
     # freecad: glb (default true); views must stay empty (freecadcmd has no 3D view)
     # blender: views (front, back, top, bottom, left, right, iso; default front, top, iso), size, glb (true)
-    # svg: a drawing sheet, as <name>.pdf at the sheet's own size; no options
+    # svg: a drawing sheet, as <name>.pdf at the sheet's own size
+    # pages = ["p2.svg", "p3.svg"]   # svg: more sheets after path, one page each, in the same PDF
 
 Outputs: outputs/<name>/schematic.pdf, schematic/<sheet>.svg, pcb/<layer>.svg, render/<view>.png, <name>.glb, <name>.pdf (svg).
 
