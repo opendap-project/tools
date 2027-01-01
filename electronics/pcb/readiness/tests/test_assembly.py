@@ -143,6 +143,14 @@ class SecondSide(unittest.TestCase):
         self.assertEqual(assembly.second_side(line(sides=("B",)), QFN, None, HOUSE, "B", ("B",))[0], "n/a")
         self.assertEqual(assembly.second_side(line(sides=("B",)), QFN, None, HOUSE)[0], "unverified")
 
+    def test_a_part_the_bound_does_not_fit_stays_unverified_with_its_reason(self):
+        f = {"mpns": ["X"], "source": "DS", "unverified": ["mass_g"], "no_mass_bound": "cavity package"}
+        env = {"U0": {"box": [0.0, 0.0, 10.0, 10.0], "height": 5.0, "side": "back"}}
+        state, why = assembly.second_side(line(sides=("B",)), QFN, f, HOUSE, envelopes=env, density=8.96)
+        self.assertEqual(state, "unverified")
+        self.assertIn("bound not applicable (cavity package)", why)
+        self.assertIn("mass not published", why)
+
     def test_an_envelope_bounds_an_unpublished_mass(self):
         f = {"mpns": ["X"], "source": "DS", "unverified": ["mass_g"]}
         env = {"U0": {"box": [0.0, 0.0, 1.0, 1.0], "height": 0.5, "side": "back"}}

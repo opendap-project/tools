@@ -53,3 +53,14 @@ A coupon's geometry comes from its stack-up class: the signal layer (`L1` is `F.
 ## Tests
 
 `python3 -m unittest discover tests` from `pcb/panel/`: spans, rejected stretches, tabs, support, layout, checks, coupon geometry, placement and class coverage, and the probe fixture's matrix (no KiCad); `tests/test_build.py` draws the probe fixture's panel (`b.kicad_pcb`, four layers) with KiKit and checks its size, coupons and Gerbers, so a KiKit or KiCad change that breaks the build fails; it is skipped without KiCad and fails when KiKit is missing from KiCad's Python. The KiKit build is exercised by `--build` on a real board.
+
+## Open items
+
+A flex circuit does not fit the tool yet; a flex board is delivered in the fab's own array until these exist:
+
+- **Board facts for a flex.** The plan reads `odw pcb fab`'s board facts (outline, corner radius, part boxes); a flex project has none.
+- **Polygon outlines.** The plan walks the four edges of a rounded rectangle; a flex outline (a head, a neck, a tail) needs the spans found along any polygon or arc outline.
+- **Tab sites with flex keep-outs.** Besides parts and capacitors, a tab on a flex keeps away from stiffeners, coverlay openings, bend areas and contact fingers (a connector tail).
+- **Laser-cut tabs.** Mouse bites are drilled and break rigid laminate; a flex array is held by cut tabs, drawn on the outline layer without holes.
+- **A carrier or frame.** A flex array is often assembled on a carrier or in a stiffened frame; the panel would carry its outline and tooling holes.
+- **The fab's figures.** The assembly house publishes no flex array rules (tab width, spacing, frame width); the configuration needs them, with their source, before a flex panel can be checked.

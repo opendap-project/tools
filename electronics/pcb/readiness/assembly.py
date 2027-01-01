@@ -264,7 +264,8 @@ def mass_bound(line, envelopes, hanging, density=DENSITY_MAX_G_CM3, geo=None):
 def second_side(line, geo, f, house, hanging="B", board_sides=("F", "B"), envelopes=None,
                 density=DENSITY_MAX_G_CM3):
     """Parts on the side reflowed first hang under the board in the second pass: mass over pad area. With no
-    published mass, the part's envelope times the density ceiling bounds it (mass_bound)."""
+    published mass, the part's envelope times the density ceiling bounds it (mass_bound), unless its facts set
+    no_mass_bound, the reason the bound does not describe it (a cavity package)."""
     if len(set(board_sides)) < 2:
         return "n/a", "single-sided board: one reflow pass, nothing hangs"
     sides = sorted({p["side"] for p in line["parts"]})
@@ -276,7 +277,8 @@ def second_side(line, geo, f, house, hanging="B", board_sides=("F", "B"), envelo
         return "unverified", "footprint not found: no pad area"
     area = pad_area(geo)
     if mass is None or _unverified(f, "mass_g"):
-        b = mass_bound(line, envelopes, hanging, density, geo) if envelopes else None
+        skip = (f or {}).get("no_mass_bound")
+        b = mass_bound(line, envelopes, hanging, density, geo) if envelopes and not skip else None
         if b and area > 0:
             g, ref, (dx, dy, dz) = b
             r = g * 1000 / area
@@ -288,7 +290,8 @@ def second_side(line, geo, f, house, hanging="B", board_sides=("F", "B"), envelo
             return "warning", f"{how} > {lim} ({rule}): the bound is over the limit: the real mass, glue or a carrier"
     if mass is None:
         if _unverified(f, "mass_g"):
-            return "unverified", f"on side {hanging}; mass not published{_cite(f)} (pad area {area:.2f} mm²)"
+            na = f"; bound not applicable ({f['no_mass_bound']})" if f.get("no_mass_bound") else ""
+            return "unverified", f"on side {hanging}; mass not published{_cite(f)}{na} (pad area {area:.2f} mm²)"
         return "unverified", f"on side {hanging}; no mass in the part's assembly facts (pad area {area:.2f} mm²)"
     if area <= 0:
         return "unverified", f"on side {hanging}; no solderable pad area"

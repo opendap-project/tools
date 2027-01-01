@@ -160,6 +160,7 @@ reflow_cycles = 3
 mass_g = 0.0006
 source = "document, revision, pages"
 unverified = ["mass_g"]           # fields not found; the check reports them unverified
+no_mass_bound = "cavity package"  # optional: why the envelope bound does not describe the part; unverified, not bounded
 note = "why"
 ```
 
