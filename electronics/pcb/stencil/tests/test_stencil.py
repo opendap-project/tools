@@ -79,6 +79,13 @@ class Board(unittest.TestCase):
         s = json.loads(r.stdout)
         self.assertEqual((s["fail"], s["apertures"]), (1, 6))
 
+    def test_cli_runs_isolated_like_odw_pcb(self):
+        # odw-pcb runs the engine with -P, which drops the script's folder from sys.path.
+        r = subprocess.run([sys.executable, "-P", os.path.join(os.path.dirname(HERE), "stencil.py"), BOARD,
+                            "--thickness", "0.10", "--json"], capture_output=True, text=True)
+        self.assertNotIn("ModuleNotFoundError", r.stderr)
+        self.assertEqual(r.returncode, 1, r.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

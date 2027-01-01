@@ -28,7 +28,9 @@ import math
 import os
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "core", "kicad"))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)  # odw-pcb runs engines with -P, which leaves this folder off sys.path
+sys.path.insert(0, os.path.join(HERE, "..", "..", "..", "core", "kicad"))
 from sexpr import kid, kids, parse, val  # noqa: E402
 
 import step  # noqa: E402  (this folder)
