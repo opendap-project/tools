@@ -83,6 +83,7 @@ class Envelopes(unittest.TestCase):
             'version = 1\n[[envelope]]\nkey = "x"\nname = "A"\nland = "l"\nboxes = [{ size = [1, 1, 1], at = [0, 0, 0] }]\n',
             'version = 1\n[[envelope]]\nkey = "x"\nname = "A"\nland = "l"\ncite = "c"\nboxes = [{ size = [1, 0, 1], at = [0, 0, 0] }]\n',
             'version = 1\n' + '[[envelope]]\nkey = "x"\nname = "A"\nland = "l"\ncite = "c"\nboxes = [{ size = [1, 1, 1], at = [0, 0, 0] }]\n' * 2,
+            'version = 1\n[[envelope]]\nkey = "x"\nname = "A"\nland = "l"\ncite = "c"\nmpns = ["P"]\nboxes = [{ size = [1, 1, 1], at = [0, 0, 0] }]\n',
         ]
         for text in bad:
             with tempfile.NamedTemporaryFile("w", suffix=".toml", delete=False) as fh:

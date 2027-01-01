@@ -46,6 +46,7 @@ import tomllib
 
 import datacheck
 import libconfig
+import stockmodels
 import custom_pads  # noqa: F401  kigen.custom_pads: test_library's pad fixtures
 import lands
 import symlib
@@ -76,7 +77,7 @@ def load_parts(paths=None):
 
 
 def load_envelopes(path=ENVELOPES):
-    """The [[envelope]] entries of envelopes.toml: key, name, land, cite, boxes."""
+    """The [[envelope]] entries of envelopes.toml: key, name, land, cite, boxes; stock and mpns (stockmodels.py)."""
     with open(path, "rb") as fh:
         data = tomllib.load(fh)
     out = data.get("envelope", [])
@@ -91,6 +92,7 @@ def load_envelopes(path=ENVELOPES):
         for b in e["boxes"]:
             if len(b["size"]) != 3 or len(b["at"]) != 3 or min(b["size"]) <= 0:
                 raise ValueError("envelope %s: a box needs size [x, y, z] > 0 and at [x, y, z0]" % e["name"])
+    stockmodels.validate(out)                    # stock / mpns: each stock footprint resolves to one envelope
     return out
 
 
