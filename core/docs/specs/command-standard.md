@@ -161,7 +161,7 @@ A test in `tools/workspace`, run in every root's `full` stage for the tools that
   2. it becomes `opendap-<tool>`, declared with `front = "opendap"`, `audience = "developer"`, `stability = "preview"`, `replaces = "<old name>"`;
   3. the old `odw` name stays as a `deprecated` entry that forwards to the new one for one minor release, then is removed; when every caller is in the workspace and switches in the same change, the old name goes at once;
   4. it reads `OPENDAP_*` instead of `ODAP_*` (for example `ODAP_IMAGE` → `OPENDAP_IMAGE`) and passes conformance item 7.
-- **First graduates:** `cross`, `deploy`, `dev-key` and the sysroot's install step are `opendap` plugins in the host repository (`opendap cross`, `opendap deploy`, `opendap dev-key`, `opendap sysroot`; BP-44), with their `odw` names gone at once (every caller switched in the same change); building the sysroot stays `odw image build sysroot`. The emulator (`odap-vdev` → `opendap emulator`) is next.
+- **First graduates:** `cross`, `deploy`, `dev-key` and the sysroot's install step are `opendap` plugins in the host repository (`opendap cross`, `opendap deploy`, `opendap dev-key`, `opendap sysroot`; BP-44), with their `odw` names gone at once (every caller switched in the same change); building the sysroot stays `odw image build sysroot`. The emulator followed: `opendap emulator`, declared by blackbird's `tools.toml` (BP-50), its old name `odap-vdev` gone at once with every caller switched, reading `OPENDAP_IMAGE`, `OPENDAP_DEV_KEY` and its own `OPENDAP_EMULATOR_*`.
 
 ## 10. Delta from what exists (measured 2026-10-26)
 

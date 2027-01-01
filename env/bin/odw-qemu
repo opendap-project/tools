@@ -7,7 +7,7 @@
 # builds the aarch64 system emulator and installs it to ~/.local/opt/opendap/qemu-<version>-<build>,
 # then links qemu-system-aarch64 into ~/.local/bin, ahead of Homebrew's on PATH. No administrator
 # rights. The build says what it is in its version line (`--with-pkgversion`), which is how
-# odap-vdev tells it from a stock QEMU. ODAP_JOBS sets the build's parallelism (default 4: the
+# opendap emulator tells it from a stock QEMU. ODAP_JOBS sets the build's parallelism (default 4: the
 # machine is shared). install --dry-run names the download, the build folder and the link, says
 # which build tools are missing, and changes nothing.
 #
@@ -70,7 +70,7 @@ status() {
     [ "$CLI_JSON" = 1 ] || echo "$line"
     case ":$PATH:" in
       *":$HOME/.local/bin:"*) ;;
-      *) echo "odw qemu: add ~/.local/bin to PATH (before Homebrew) so odap-vdev finds it" >&2 ;;
+      *) echo "odw qemu: add ~/.local/bin to PATH (before Homebrew) so opendap emulator finds it" >&2 ;;
     esac
     found="$(command -v qemu-system-aarch64 || true)"
     [ "$found" = "$link" ] || echo "odw qemu: qemu-system-aarch64 on PATH is $found, not $link" >&2

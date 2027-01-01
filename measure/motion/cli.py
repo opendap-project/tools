@@ -10,7 +10,7 @@ Usage: odw motion record (--region X,Y,W,H [--screen N] | --qmp SOCKET [--keys Q
            measure; --run starts CMD once recording runs (the input that triggers the motion), and
            recording stops --seconds after. Prints the file (default: a temporary .mp4).
            --qmp records a QEMU machine's own display instead (its QMP socket; for the virtual
-           T1, odap-vdev's): the frames the guest drew, sampled on a clock (2 ms each), whatever
+           T1, opendap emulator's): the frames the guest drew, sampled on a clock (2 ms each), whatever
            windows cover the screen, and without the host's compositor in the chain. QEMU serves
            one QMP client at a time, so the input that triggers the motion goes over the
            recorder's own connection: --keys presses each QEMU key code at its time in the

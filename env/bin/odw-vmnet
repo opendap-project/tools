@@ -11,7 +11,7 @@
 # as a launchd daemon bridged to the interface of the default route (ODAP_LAN_INTERFACE overrides
 # it). Run it as yourself or through sudo; as yourself it asks for your password only for the
 # steps that need administrator rights, and only on a terminal: without one, sudo must not need a
-# password (sudo -n) or the step fails. odap-vdev finds the daemon by its socket,
+# password (sudo -n) or the step fails. opendap emulator finds the daemon by its socket,
 # /var/run/socket_vmnet.bridged.<interface>. install and uninstall take --dry-run: they name every
 # step and run none. status --json prints opendap.vmnet-status/v1 (running, interface, socket).
 #
@@ -123,7 +123,7 @@ PLIST
   while [ ! -S "$sock" ] && [ "$i" -lt 10 ]; do sleep 0.5; i=$((i + 1)); done
   [ -S "$sock" ] || cli_fail "vmnet.not_started" "socket_vmnet did not start" "its log says why" "sudo tail $log"
   echo "socket_vmnet bridged to $iface: $sock"
-  echo "Restart a running virtual device to give it the LAN: odap-vdev stop && odap-vdev start" >&2
+  echo "Restart a running virtual device to give it the LAN: opendap emulator stop && opendap emulator start" >&2
 }
 
 dry() { echo "odw vmnet: would $*" >&2; }

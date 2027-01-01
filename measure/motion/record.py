@@ -103,7 +103,7 @@ class Qmp:
         self.f.flush()
         reply = self.read()
         if "error" in reply:
-            die(f"QMP {name}: {reply['error']['desc']}", 1, err="qmp.refused", hint="QEMU refused the command; QMP serves one client at a time", fix="odap-vdev status")
+            die(f"QMP {name}: {reply['error']['desc']}", 1, err="qmp.refused", hint="QEMU refused the command; QMP serves one client at a time", fix="opendap emulator status")
         return reply.get("return")
 
 
@@ -112,7 +112,7 @@ def record_qmp(a):
     the rate holds), each dump read back and piped to the encoder."""
     if a.dry_run:
         if not os.path.exists(a.qmp):
-            die(f"no QMP socket at {a.qmp}", err="qmp.not_found", hint="a running QEMU machine serves it", fix="odap-vdev status")
+            die(f"no QMP socket at {a.qmp}", err="qmp.not_found", hint="a running QEMU machine serves it", fix="opendap emulator status")
         print(f"{TOOL}: would record the display behind {a.qmp} for {a.seconds:g} s at {a.fps} fps to "
               f"{a.out or 'a temporary .mp4'}", file=sys.stderr)
         return

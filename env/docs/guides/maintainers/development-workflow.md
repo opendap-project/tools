@@ -13,15 +13,15 @@
 2. **The build VM builds images and the sysroot, nothing else.** It runs mkosi, because mkosi needs Linux; toolkit-image's `odw image` drives it.
 3. **Virtual devices and the T1 are runtimes.** Software reaches them as development system extensions (package layer L3 of ADR 0011), without rebuilding the image.
 4. **The fastest loop that can show a change is the one to use:** domain and core crates natively, the product UI in a window, the virtual device for the Linux device stack, the T1 for the hardware.
-5. **Tools are one task each, named by their domain** (`odw image`, `odap-vdev`…), find other repositories through the workspace manifest (`manifest.toml`), and pass other repositories' content to builds as inputs, never as paths written into a definition.
+5. **Tools are one task each, named by their domain** (`odw image`, `opendap emulator`…), find other repositories through the workspace manifest (`manifest.toml`), and pass other repositories' content to builds as inputs, never as paths written into a definition.
 
 ## 2. Roles
 
 | Machine | Does | Never does |
 |---|---|---|
-| **Host** (macOS, or Linux) | Edit, `cargo check`, `cargo test`, `cargo clippy`; run the product UI natively; cross-build for aarch64 (`opendap cross`); deploy (`opendap deploy`); run and drive virtual devices (`odap-vdev`); every repository check (pre-commit, REUSE) | Hold anything another machine needs in order to build |
+| **Host** (macOS, or Linux) | Edit, `cargo check`, `cargo test`, `cargo clippy`; run the product UI natively; cross-build for aarch64 (`opendap cross`); deploy (`opendap deploy`); run and drive virtual devices (`opendap emulator`); every repository check (pre-commit, REUSE) | Hold anything another machine needs in order to build |
 | **Build VM** (Lima, `env/build-vm.yaml`, the workspace and `~/.local/share/opendap` mounted) | `mkosi` builds: images (`disk`, the bootable image for any device with its board support package, and `oci`) and the `sysroot` profile | Compile OpenDAP software; hold a Rust toolchain; keep state that is not in the image definition |
-| **Virtual devices** (QEMU, [blackbird emulator/](https://github.com/opendap-project/blackbird/tree/main/emulator) `odap-vdev`) | Run Blackbird OS on a virtual model: display, touch, buttons, audio, battery, USB, microSD, LAN (VD-001) | Build anything |
+| **Virtual devices** (QEMU, [blackbird emulator/](https://github.com/opendap-project/blackbird/tree/main/emulator) `opendap emulator`) | Run Blackbird OS on a virtual model: display, touch, buttons, audio, battery, USB, microSD, LAN (VD-001) | Build anything |
 | **T1** | Run Blackbird OS on the hardware | Build anything |
 
 On a Linux host the build VM is optional: mkosi can run on the host itself. Only macOS is tested (TK-011).
@@ -53,9 +53,9 @@ On a Linux host the build VM is optional: mkosi can run on the host itself. Only
 |---|---|---|---|
 | **Host tests** | `cargo test -p <crate>` | Domain and core crates, which are platform-agnostic (Rust crate architecture §4); adapters with fakes | Seconds |
 | **UI on the host** | `cargo run -p blackbird-apps-player` | Product UI: layout, tokens, type, icons, touch with the pointer, with Blackbird UI's published outputs | Seconds |
-| **Virtual device** | `opendap deploy` in the Cargo workspace, then `odap-vdev screen capture / input press ROLE / input tap`, the `--window`, and `odap-vdev ssh journalctl -t composer` | The composer, the boot UI, and anything that needs DRM, libinput, logind, systemd, ALSA or a board's description | Seconds to deploy; a cross-build is incremental |
+| **Virtual device** | `opendap deploy` in the Cargo workspace, then `opendap emulator screen capture / input press ROLE / input tap`, the `--window`, and `opendap emulator ssh journalctl -t composer` | The composer, the boot UI, and anything that needs DRM, libinput, logind, systemd, ALSA or a board's description | Seconds to deploy; a cross-build is incremental |
 | **T1** | The same extensions over SSH on the USB network link (`OPENDAP_DEVICE_SSH`), once the hardware exists | Timing, power, audio quality, the real panel, buttons and LED | — |
-| **Image** | `odw image build disk`, then `odap-vdev start` | Changes to the image definition: packages, units, configuration | Minutes |
+| **Image** | `odw image build disk`, then `opendap emulator start` | Changes to the image definition: packages, units, configuration | Minutes |
 
 **Development extensions.** `opendap deploy` cross-builds the deployable crates of the Cargo workspace (each declares `[package.metadata.opendap.deploy]` `extension` and `restart` in its own `Cargo.toml`), stages their binaries as `/var/lib/extensions/odap-dev-<extension>/usr/lib/blackbird/…` with `ID=_any`, merges them with `systemd-sysext refresh`, syncs the disk and restarts the units. Several extensions deploy side by side (`system`, `board` and `testing` in blackbird today). `systemd-sysext unmerge` and removing the directories return the device to its image. Development extensions never go into images and are not how software ships (§6).
 
@@ -79,7 +79,7 @@ Build outputs, virtual environments and test caches (`target/`, `.venv/`, `.pyte
 
 - **Packages.** A change is released as a `.deb` in the OpenDAP repositories (L2), and images are built from those packages (OS-010). Development extensions are only a shortcut to the same files.
 - **Checks before a commit:** `cargo test`; `cargo clippy`; for anything with a screen, the virtual device with screenshots; the repository's pre-commit (REUSE).
-- **Definition of done** for anything with a screen: exercised on a virtual device, driven through `odap-vdev`, checked functionally and visually from its screenshots, and on the T1 once the hardware exists.
+- **Definition of done** for anything with a screen: exercised on a virtual device, driven through `opendap emulator`, checked functionally and visually from its screenshots, and on the T1 once the hardware exists.
 
 ## 7. Conformance with the defined stack
 
