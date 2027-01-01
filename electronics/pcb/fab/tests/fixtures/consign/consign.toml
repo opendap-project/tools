@@ -1,0 +1,16 @@
+schema = "opendap.consignment/v1"
+[[line]]
+mpn = "RK3566"
+reason = "the assembler may not stock it"
+[[line]]
+mpn = "GRM155R71C104KA88D"
+reason = "fixture"
+[[line]]
+mpn = "GRM188R61A105KA61D"
+reason = "fixture"
+[[line]]
+mpn = "GRM033R61A105ME15D"
+reason = "fixture"
+[[line]]
+mpn = "DMG1012T-7"
+reason = "fixture"

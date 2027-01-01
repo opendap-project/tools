@@ -1,0 +1,19 @@
+schema = "opendap.assembly-house/v1"
+name = "Fab"
+[consignment]
+packaging = "one continuous strip or a reel per part"
+packaging_cite = "P20"
+[[consignment.attrition]]
+patterns = ["^[A-Z]+_(0201|0402)_"]
+minimum = 100
+extra = 50
+cite = "0201, 0402: at least 100, 50 over, P20"
+[[consignment.attrition]]
+patterns = ["^[A-Z]+_(0603|0805|1206|2225)_", "^SOT-", "^SOD-"]
+minimum = 50
+extra = 30
+cite = "0603 and up, SOT, SOD: at least 50, 30 over, P20"
+[[consignment.attrition]]
+patterns = [".*"]
+extra = 5
+cite = "expensive parts: 1-5 over, P20 (the upper figure)"
