@@ -134,6 +134,23 @@ class Cli(unittest.TestCase):
         fx = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "probe", "b-panel.toml")
         self.assertEqual(panel.main(["--check", fx]), 0)
 
+    def test_the_matrix_names_its_configuration(self):
+        import panel
+        fx = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "probe", "b-panel.toml")
+        cfg = panel.load(fx)
+        self.assertIn("from b-panel.toml:", panel.report(cfg, panel.compute(cfg)).splitlines()[0])
+
+    def test_a_name_with_a_path_is_refused(self):
+        import panel
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "probe", "b-panel.toml")
+            bad = os.path.join(d, "p.toml")
+            with open(src) as fh, open(bad, "w") as out:
+                out.write(fh.read().replace('name = "b-panel"', 'name = "../b-panel"'))
+            with self.assertRaises(ValueError):
+                panel.load(bad)
+
 
 if __name__ == "__main__":
     unittest.main()
