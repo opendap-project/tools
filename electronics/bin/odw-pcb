@@ -7,6 +7,7 @@
 #        odw pcb stencil BOARD.kicad_pcb [--thickness MM] [--ratio-min R] [--out DIR] [--json]
 #        odw pcb panel PANEL.toml [--check] [--json] [--build DIR]
 #        odw pcb probe BOARD.kicad_pcb --config PROBE.toml [--out DIR] [--json]
+#        odw pcb silk BOARD.kicad_pcb [--check]
 #
 # floorplan reads a study's floorplan configuration (zones, corridors, rule areas, fixed parts and the
 # area budget; format in docs/specs/floorplan-tool.md) and writes <name>.result.json, the area budget per
@@ -15,21 +16,19 @@
 # (pcbnew); footprints come from the libs release the component pins (ODAP_LIBS_DIR, set here from
 # component.toml when unset), or ODAP_KICAD_LIB_DIR. KiCad is found through $KICAD_PYTHON, then
 # KiCad.app ($KICAD_APP, default /Applications/KiCad/KiCad.app).
-#
 # fab builds the fab and assembly package of one KiCad project, locally, with pcb/fab.py (ERC and DRC first,
 # through hooks/kicad-check.sh); its usage is odw pcb fab --help.
-#
 # readiness checks a board's BOM lines for turn-key assembly (orderable MPN, lifecycle, datasheet, land source,
 # 3D model, CPL convention, with --package the fab package against the board, and with --house the prototype assembly
 # checks against an assembly house and the parts' datasheet facts) as an evaluation matrix, with
 # pcb/readiness/readiness.py; libs is the release the component pins; its usage is odw pcb readiness --help.
 # stencil: paste apertures' area ratio and volume (pcb/stencil/stencil.py). panel: a production panel, --build with
 # KiKit (docs/specs/panel-tool.md). probe: every net reaches a flying-probe target (docs/specs/probe-tool.md).
-#
+# silk: footprint silk at 0.15 mm, clear of pads and via lands, pin-1 marks kept (docs/specs/silk-tool.md).
 # Examples: odw pcb floorplan studies/layout/floorplan/floorplan.toml; odw pcb fab hardware/board.kicad_pro --check
 #
-# Exit status: 0 written (readiness, stencil, panel, probe: nothing fails), 1 a fab check or export failed, a readiness
-# line, a stencil aperture, a panel check or a net's probe access fails, 2 usage, configuration, libs or KiCad error.
+# Exit status: 0 written or nothing fails, 1 a fab check or export, a readiness line, a stencil aperture, a panel
+# check, a net's probe access or silk --check fails, 2 usage, configuration, libs or KiCad error.
 set -eu
 self="$(readlink -f "$0" 2>/dev/null || echo "$0")"
 here="$(cd "$(dirname "$self")/.." && pwd)"
@@ -37,11 +36,11 @@ CLI_TOOL="odw pcb"
 # shellcheck source=../lib/cli.sh
 . "$here/lib/cli.sh"
 case "${1:-}" in
-  -h|--help|help) cli_header "$self" 32; exit 0 ;;
-  "") cli_header "$self" 32; exit 2 ;;
-  floorplan|fab|readiness|stencil|panel|probe) verb="$1"; shift ;;
+  -h|--help|help) cli_header "$self" 31; exit 0 ;;
+  "") cli_header "$self" 31; exit 2 ;;
+  floorplan|fab|readiness|stencil|panel|probe|silk) verb="$1"; shift ;;
   -*) cli_usage "unknown flag $1" ;;
-  *) cli_usage "unknown command $1 (floorplan, fab, readiness, stencil, panel, probe)" ;;
+  *) cli_usage "unknown command $1 (floorplan, fab, readiness, stencil, panel, probe, silk)" ;;
 esac
 ODAP_PYTHON="${ODAP_PYTHON:-${ODAPKIT_PYTHON3:-$(command -v python3 || echo python3)}}"
 case "$verb" in
@@ -49,6 +48,7 @@ case "$verb" in
   stencil) exec "$ODAP_PYTHON" -P "$here/pcb/stencil/stencil.py" "$@" ;;
   panel) exec "$ODAP_PYTHON" -P "$here/pcb/panel/panel.py" "$@" ;;
   probe) exec "$ODAP_PYTHON" -P "$here/pcb/probe/probe.py" "$@" ;;
+  silk) exec "$ODAP_PYTHON" -P "$here/pcb/silk/silk.py" "$@" ;;
 esac
 config=""
 for a in "$@"; do case "$a" in *.toml) [ "$verb" = floorplan ] && config="$a" ;; *.kicad_pcb) config="$a" ;; esac; done

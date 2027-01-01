@@ -40,7 +40,7 @@ probe = [{ call = ["check", "--json", "{root}/pcb/dru/tests/fixtures/dru/hardwar
 
 [[tool]]
 name = "pcb"
-summary = "PCB studies from data (floorplan, area budget, study board), fab package, assembly readiness, stencil check, production panel and probe access"
+summary = "PCB studies from data (floorplan, area budget, study board), fab package, assembly readiness, stencil check, production panel, probe access and silk clearance"
 entry = "bin/odw-pcb"
 audience = "maintainer"
 stability = "preview"
@@ -50,6 +50,7 @@ probe = [
   { call = ["stencil", "--json", "--ratio-min", "0.5", "{root}/pcb/stencil/tests/fixtures/shapes.kicad_pcb"], reaches = "pcb/stencil/stencil.py" },
   { call = ["panel", "--check", "--json", "{root}/pcb/panel/tests/fixtures/probe/b-panel.toml"], reaches = "pcb/panel/panel.py" },
   { call = ["probe", "--json", "--config", "{root}/pcb/probe/tests/fixtures/flex.toml", "{root}/pcb/probe/tests/fixtures/flex.kicad_pcb"], reaches = "pcb/probe/probe.py" },
+  { call = ["silk", "--check", "{root}/pcb/silk/tests/fixtures/two.kicad_pcb"], reaches = "pcb/silk/silk.py" },
 ]
 
 [[tool]]
