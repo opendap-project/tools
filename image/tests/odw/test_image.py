@@ -22,6 +22,9 @@ def bb(tmp_path, monkeypatch):
     (root / "emulator/export/bsp/mkosi.conf").write_text("[Content]\n")
     (root / "ui/export/fonts").mkdir(parents=True)
     (root / "ui/export/fonts/A.otf").write_bytes(b"OTTO....")
+    (root / "os/image/profiles.toml").write_text(
+        'schema = "opendap.image-profiles/v1"\n[profile.disk]\nbsp = "emulator/export/bsp"\ndev_key = true\n'
+        'fonts = "ui/export/fonts"\n[profile.oci]\nfonts = "ui/export/fonts"\n[profile.sysroot]\n')
     monkeypatch.setenv("ODAP_BLACKBIRD_DIR", str(root))
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
@@ -73,22 +76,33 @@ def test_a_profile_without_output_or_with_an_unknown_format_is_refused(bb):
 
 
 def test_the_inputs_come_from_the_table_not_from_a_case_per_profile(bb):
+    # The table is blackbird's (os/image/profiles.toml, HL-142): the same one opendap image build reads.
+    assert profiles.table() == bb / "os/image/profiles.toml"
     assert profiles.inputs("disk") == {"bsp": "emulator/export/bsp", "dev_key": True, "fonts": "ui/export/fonts"}
     assert profiles.inputs("sysroot") == {"bsp": None, "dev_key": False, "fonts": None}
 
 
 def test_a_profile_missing_from_the_table_is_refused_not_built_without_inputs(bb, capsys):
-    # blackbird has a profile this tools release does not list: building it would silently drop the BSP and the
-    # development key (an image that boots and refuses SSH). Refuse it, naming the profile and the update.
+    # A profile folder without its row in blackbird's table: building it would silently drop the BSP and the
+    # development key (an image that boots and refuses SSH). Refuse it, naming the profile and the table.
     (bb / "os/image/mkosi.profiles/newformat").mkdir()
     (bb / "os/image/mkosi.profiles/newformat/mkosi.conf").write_text("[Output]\nOutput=x\nFormat=disk\n")
     for call in (lambda: profiles.inputs("newformat"), lambda: build.mkosi_args("newformat", dry_run=True)):
         with pytest.raises(clikit.CliError) as e:
             call()
         assert e.value.code == "image.profile_unknown" and e.value.status == 2
-        assert "newformat" in e.value.message and "odw update" in e.value.fix
+        assert "newformat" in e.value.message and "profiles.toml" in e.value.fix
     assert cli.main(["build", "newformat", "--dry-run", "--json"]) == 2
     assert "image.profile_unknown" in capsys.readouterr().out
+
+
+def test_a_blackbird_without_the_table_is_refused_with_the_update(bb):
+    # A blackbird checkout from before HL-142 has no os/image/profiles.toml: refuse, never build without inputs.
+    (bb / "os/image/profiles.toml").unlink()
+    with pytest.raises(clikit.CliError) as e:
+        profiles.inputs("disk")
+    assert e.value.code == "image.profiles_missing" and e.value.status == 2
+    assert "pull" in e.value.fix
 
 
 def test_the_renamed_qemu_profile_is_still_renamed_in_the_inputs(bb):

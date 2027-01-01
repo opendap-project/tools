@@ -20,6 +20,7 @@ printf 'OTTO' > "$tmp/bb/ui/export/fonts/Test.otf"
 # Each profile names its output in its own mkosi.conf; a BSP is a mkosi config directory.
 printf '[Output]\nOutput=blackbird-os-disk\nFormat=disk\n' > "$tmp/bb/os/image/mkosi.profiles/disk/mkosi.conf"
 printf '[Output]\nOutput=blackbird-os-sysroot\nFormat=tar\n' > "$tmp/bb/os/image/mkosi.profiles/sysroot/mkosi.conf"
+printf 'schema = "opendap.image-profiles/v1"\n[profile.disk]\nbsp = "emulator/export/bsp"\ndev_key = true\nfonts = "ui/export/fonts"\n[profile.sysroot]\n' > "$tmp/bb/os/image/profiles.toml"
 printf '[Content]\n' > "$tmp/bb/emulator/export/bsp/mkosi.conf"
 
 run() { out="$("$@" 2>"$tmp/err")"; rc=$?; err="$(cat "$tmp/err")"; }

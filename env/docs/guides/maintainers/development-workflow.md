@@ -57,7 +57,7 @@ On a Linux host the build VM is optional: mkosi can run on the host itself. Only
 | **T1** | The same extensions over SSH on the USB network link (`OPENDAP_DEVICE_SSH`), once the hardware exists | Timing, power, audio quality, the real panel, buttons and LED | — |
 | **Image** | `odw image build disk`, then `opendap emulator start` | Changes to the image definition: packages, units, configuration | Minutes |
 
-**Development extensions.** `opendap deploy` cross-builds the deployable crates of the Cargo workspace (each declares `[package.metadata.opendap.deploy]` `extension` and `restart` in its own `Cargo.toml`), stages their binaries as `/var/lib/extensions/odap-dev-<extension>/usr/lib/blackbird/…` with `ID=_any`, merges them with `systemd-sysext refresh`, syncs the disk and restarts the units. Several extensions deploy side by side (`system`, `board` and `testing` in blackbird today). `systemd-sysext unmerge` and removing the directories return the device to its image. Development extensions never go into images and are not how software ships (§6).
+**Development extensions.** `opendap deploy` cross-builds the deployable crates of the Cargo workspace (each declares `[package.metadata.opendap.deploy]` `extension` and `restart` in its own `Cargo.toml`), stages their binaries as `/var/lib/extensions/opendap-dev-<extension>/usr/lib/blackbird/…` with `ID=_any`, merges them with `systemd-sysext refresh`, syncs the disk and restarts the units. Several extensions deploy side by side (`system`, `board` and `testing` in blackbird today). `systemd-sysext unmerge` and removing the directories return the device to its image. Development extensions never go into images and are not how software ships (§6).
 
 ## 5. What lives where
 

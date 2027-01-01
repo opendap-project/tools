@@ -34,7 +34,7 @@ def dev_key_tree():
 
 def mkosi_args(profile, bsp=None, dry_run=False):
     """The mkosi options that pass `profile` its inputs: the development key tree (only with the profile's own BSP),
-    the BSP (--bsp, else the profile's) and the fonts, as profiles.toml says."""
+    the BSP (--bsp, else the profile's) and the fonts, as blackbird's os/image/profiles.toml says."""
     profiles.profile_dir(profile)
     want = profiles.inputs(profile)
     args = []

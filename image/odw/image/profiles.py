@@ -1,7 +1,8 @@
 """Where an image profile's definition and output are, and what it takes from other repositories.
 
 The output's name comes from the profile's own mkosi.conf (`Output=`, `Format=`, `CompressOutput=`), and its
-inputs from profiles.toml beside this module: the engine has no case per profile.
+inputs from blackbird's os/image/profiles.toml, the table the developers' `opendap image build` reads too (HL-142):
+the engine has no case per profile.
 """
 import configparser
 import os
@@ -10,7 +11,6 @@ import pathlib
 from odw import clikit, workspace
 
 TOOL = "odw image"
-TABLE = pathlib.Path(__file__).with_name("profiles.toml")
 # The file name mkosi gives each format's output: its suffix, and whether CompressOutput= (zstd by default for
 # these) adds .zst. Formats that make a folder have no suffix.
 FORMATS = {"disk": (".raw", False), "tar": (".tar", True), "cpio": (".cpio", True), "uki": (".efi", False),
@@ -93,21 +93,32 @@ def output(profile):
     return output_dir() / f"{name}{suffix}"
 
 
+def table():
+    """blackbird's table of the profiles' inputs, os/image/profiles.toml (opendap.image-profiles/v1)."""
+    return image_dir() / "profiles.toml"
+
+
 def inputs(profile):
-    """{bsp, dev_key, fonts} for `profile` from profiles.toml: paths in the blackbird root, or None."""
+    """{bsp, dev_key, fonts} for `profile` from blackbird's profiles.toml: paths in the blackbird root, or None."""
     if profile in RENAMED:
         raise renamed(profile, RENAMED[profile])
-    listed = clikit.load_toml(TABLE, "image.profiles_invalid").get("profile", {})
+    t = table()
+    if not t.is_file():
+        # A blackbird checkout from before the table moved there (HL-142): building would drop every input.
+        raise clikit.CliError("image.profiles_missing", f"no {t}",
+                              "this blackbird checkout is older than its profiles' inputs table",
+                              f"git -C {t.parents[2]} pull", status=2)
+    listed = clikit.load_toml(t, "image.profiles_invalid").get("profile", {})
     if profile not in listed:
-        # A profile blackbird has but this tools release does not list: building it would drop the board support
-        # package and the development key without a word (an image that boots and refuses SSH).
+        # A profile folder without its row: building it would drop the board support package and the development
+        # key without a word (an image that boots and refuses SSH).
         raise clikit.CliError("image.profile_unknown",
-                              f"the profile {profile} is not in this tools release's image/odw/image/profiles.toml",
-                              f"blackbird is newer than tools: without its row, {profile} would build without its "
-                              "board support package, development key and fonts",
-                              "odw update", status=2)
-    table = listed[profile]
-    return {"bsp": table.get("bsp"), "dev_key": bool(table.get("dev_key")), "fonts": table.get("fonts")}
+                              f"the profile {profile} has no row in {t}",
+                              f"without its row, {profile} would build without its board support package, "
+                              "development key and fonts",
+                              f"add [profile.{profile}] to {t}", status=2)
+    row = listed[profile]
+    return {"bsp": row.get("bsp"), "dev_key": bool(row.get("dev_key")), "fonts": row.get("fonts")}
 
 
 def building(profile=None):

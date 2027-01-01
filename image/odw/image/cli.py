@@ -13,7 +13,7 @@ EXAMPLES = ["odw image build disk --dry-run", "odw image path disk --json", "odw
 EPILOG = """\
 build   build PROFILE (default disk) with mkosi in the build VM; prints the output's path. While it builds, the
         output has a <output>.building marker next to it. The profile's inputs from other repositories come from
-        the engine's profiles.toml (board support package, development key, fonts); --bsp PATH replaces the BSP
+        blackbird's os/image/profiles.toml (board support package, development key, fonts); --bsp PATH replaces it
 path    the output of PROFILE, named from its mkosi.conf (blackbird os/image/mkosi.output/)
 vm      the build VM (Lima, created on first use from env/build-vm.yaml): start, stop, status, shell [-- CMD],
         idle-stop. It stops itself after ODAP_BUILD_VM_IDLE minutes (default 10, 0: never) with no build and no
