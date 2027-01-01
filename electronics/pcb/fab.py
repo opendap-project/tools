@@ -22,7 +22,7 @@ import tempfile
 
 HELP = """Build a fab + assembly package for one KiCad project, locally.
 Usage: odw pcb fab PROJECT.kicad_pro [--out DIR] [--skip-checks] [--json] [--variant NAME]
-                       [--stackup STACKUP.toml] [--notes FAB-NOTES.toml] [--title TEXT]
+                       [--stackup STACKUP.toml] [--notes FAB-NOTES.toml] [--title TEXT] [--panel PANEL.toml]
                        [--consign CONSIGNMENT.toml --house HOUSE.toml --boards N]
        odw pcb fab PROJECT.kicad_pro --check | --dry-run
 Output (default): <project dir>/fab/<name>-<git describe>/  (fab/ is never committed)
@@ -42,15 +42,17 @@ flex document (notes.py); --stackup also draws <name>-stackup.svg and .pdf (stac
 --variant also selects the variant of the Gerbers' fab layers, the pick-and-place and the BOM.
 --consign (with --house and --boards) adds <name>-consignment.csv: the BOM lines the board supplies itself, with
 the house's published attrition for --boards boards (pcb/fab/consign.py): parts and quantities only.
+--panel adds the board's production panel (odw pcb panel, pcb/panel/panel.py, KiKit): <out>/panel/ with the panel
+board and its Gerbers and drill files, after its matrix's checks pass.
 Example: odw pcb fab hardware/board.kicad_pro --check
 Exit status: 0 package written (or checks pass), 1 a check or an export failed, 2 usage error.
 """
 ME = "odw pcb fab"
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # electronics/ (this file is pcb/fab.py)
 ROLES = re.compile(r"^([FB]\.Stiffener\.(PI|FR4|Steel)|Bend\.Lines|[FB]\.Shield)$")
-VALUED = ("--out", "--variant", "--stackup", "--notes", "--title", "--consign", "--house", "--boards")
+VALUED = ("--out", "--variant", "--stackup", "--notes", "--title", "--consign", "--house", "--boards", "--panel")
 NEEDS = {"--out": "a DIR", "--variant": "a NAME", "--stackup": "a FILE", "--notes": "a FILE", "--title": "a TEXT",
-         "--consign": "a FILE", "--house": "a FILE", "--boards": "a NUMBER"}
+         "--consign": "a FILE", "--house": "a FILE", "--boards": "a NUMBER", "--panel": "a FILE"}
 
 
 class Stop(Exception):
@@ -99,7 +101,7 @@ def logical_pwd():
 
 def parse(argv):
     o = {"pro": "", "out": "", "skip": False, "check": False, "json": False, "variant": "", "stackup": "",
-         "notes": "", "title": "", "consign": "", "house": "", "boards": ""}
+         "notes": "", "title": "", "consign": "", "house": "", "boards": "", "panel": ""}
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -394,6 +396,10 @@ def package(p, o, flex, out_fd):
         assembly(p, out, log)
         consignment(p, o, out)
         documents(p, o, out, log, work, flex)
+        if o["panel"]:
+            say("== Panel")
+            run([sys.executable, os.path.join(HERE, "pcb", "panel", "panel.py"), o["panel"], "--check", "--build",
+                 f"{out}/panel"])
         manifest(p, out)
     finally:
         shutil.rmtree(work, ignore_errors=True)
@@ -409,12 +415,12 @@ def build(argv):
     o = parse(argv)
     if not os.path.isfile(o["pro"]):
         usage(f"no project file {o['pro'] or 'given'} (PROJECT.kicad_pro)")
-    for f in (o["stackup"], o["notes"], o["consign"], o["house"]):
+    for f in (o["stackup"], o["notes"], o["consign"], o["house"], o["panel"]):
         if f and not os.path.isfile(f):
             usage(f"no file {f}")
     if o["consign"] and not (o["house"] and o["boards"].isdigit() and int(o["boards"]) > 0):
         usage("--consign needs --house FILE and --boards N (N >= 1)")
-    for k in ("stackup", "notes", "consign", "house"):
+    for k in ("stackup", "notes", "consign", "house", "panel"):
         if o[k] and not o[k].startswith("/"):
             o[k] = f"{logical_pwd()}/{o[k]}"
     check = os.path.join(HERE, "hooks", "kicad-check.sh")

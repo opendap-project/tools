@@ -1,0 +1,42 @@
+max_mm = [250.0, 250.0]
+
+[panel]
+name = "b-panel"
+board = "b.kicad_pcb"
+facts = "b.facts.json"
+
+[rules]
+min_span_mm = 5.0
+mlcc_mm = 5.08
+part_mm = 0.5
+mlcc_prefixes = ["C"]
+skip_prefixes = ["H"]
+
+[tabs]
+width_mm = 3.0
+counts = { left = 2, right = 1 }
+
+[boards]
+rows = 2
+cols = 1
+space_mm = 2.0
+
+[rails]
+sides = "lr"
+width_mm = 5.0
+
+[cuts]
+drill_mm = 0.5
+spacing_mm = 0.8
+offset_mm = 0.25
+
+[fiducials]
+hoffset_mm = 2.5
+voffset_mm = 5.0
+copper_mm = 1.0
+opening_mm = 2.0
+
+[tooling]
+hoffset_mm = 2.5
+voffset_mm = 2.5
+diameter_mm = 1.152
