@@ -73,20 +73,59 @@ class Layout(unittest.TestCase):
         self.p = plan.layout(FACTS, CFG)
 
     def test_size(self):
-        """2 boards of 60 in a column with 2 between: 122 tall; 40 wide plus two 5 mm rails: 50."""
-        self.assertEqual(self.p["size_mm"], [50.0, 122.0])
+        """2 boards of 60 in a column with 2 between: 122 tall; 40 wide plus two 5 mm rails 2 mm off: 54."""
+        self.assertEqual(self.p["size_mm"], [54.0, 122.0])
 
     def test_boards_are_centred_in_the_column(self):
         self.assertEqual(self.p["boards"], [[0.0, -31.0], [0.0, 31.0]])
 
     def test_rails(self):
-        self.assertEqual(self.p["rails"], [[-25.0, -61.0, -20.0, 61.0], [20.0, -61.0, 25.0, 61.0]])
+        self.assertEqual(self.p["rails"], [[-27.0, -61.0, -22.0, 61.0], [22.0, -61.0, 27.0, 61.0]])
 
     def test_checks(self):
         rows = plan.checks(self.p, CFG, {"left": [[-28.0, 28.0]]}, [{"edge": "left", "at": 0.0, "width": 3.0}])
         self.assertEqual([r["verdict"] for r in rows], ["pass", "pass"])
         big = dict(CFG, max_mm=[40.0, 250.0])
         self.assertEqual(plan.checks(plan.layout(FACTS, big), big, {}, [])[0]["verdict"], "fail")
+
+
+CLASSES = [{"name": "SE50-L1", "type": "se", "layer": "L1", "reference": ["L2"], "width_um": 188.0},
+           {"name": "D90-L4", "type": "diff", "layer": "L4", "reference": ["L3", "L5"], "width_um": 95.5, "gap_um": 150},
+           {"name": "RF50-L1", "type": "se", "layer": "L1", "reference": ["L3"], "width_um": 391.0, "cutout_um": 1600,
+            "coplanar_gap_um": 600}]
+COUPONS = {"classes": ["SE50-L1", "D90-L4", "RF50-L1"], "length_mm": 40.0, "end_mm": 1.5, "gap_mm": 1.0,
+           "keep_mm": 7.0, "pitch_mm": 1.0}
+
+
+class Coupons(unittest.TestCase):
+    def test_layers_by_copper_count(self):
+        self.assertEqual([plan.kicad_layer(n, 8) for n in ("L1", "L2", "L7", "L8")], ["F.Cu", "In1.Cu", "In6.Cu", "B.Cu"])
+
+    def test_geometry_from_the_stackup_class(self):
+        g = [plan.coupon_geometry(c, 8) for c in CLASSES]
+        self.assertEqual(g[0], {"name": "SE50-L1", "diff": False, "layer": "F.Cu", "refs": ["In1.Cu"], "cut": [],
+                                "width_mm": 0.188, "gap_mm": 0.0, "cutout_mm": 0.0, "coplanar_mm": 0.0})
+        self.assertEqual((g[1]["diff"], g[1]["layer"], g[1]["refs"], g[1]["gap_mm"]), (True, "In3.Cu", ["In2.Cu", "In4.Cu"], 0.15))
+        self.assertEqual((g[2]["refs"], g[2]["cut"], g[2]["cutout_mm"], g[2]["coplanar_mm"]), (["In2.Cu"], ["In1.Cu"], 1.6, 0.6))
+
+    def test_a_layer_between_without_a_cutout_fails(self):
+        with self.assertRaises(ValueError):
+            plan.coupon_geometry({"name": "X", "type": "se", "layer": "L1", "reference": ["L3"], "width_um": 100}, 8)
+
+    def test_coupons_fill_the_left_rail_then_the_right(self):
+        """Rails 122 long, 7 kept at each end: 108 each; a coupon takes 40 + 2 x 1.5 = 43, one more mm apart."""
+        lay = plan.layout(FACTS, CFG)
+        c = plan.place_coupons(lay, dict(CFG, coupons=COUPONS), [plan.coupon_geometry(x, 8) for x in CLASSES])
+        self.assertEqual([(x["name"], x["rail"], x["x"], x["y0"], x["y1"]) for x in c["placed"]],
+                         [("SE50-L1", 0, -24.5, 12.5, 52.5), ("D90-L4", 0, -24.5, -31.5, 8.5),
+                          ("RF50-L1", 1, 24.5, 12.5, 52.5)])
+        self.assertEqual(c["check"]["verdict"], "pass")
+
+    def test_coupons_that_do_not_fit_fail(self):
+        lay = plan.layout(FACTS, CFG)
+        c = plan.place_coupons(lay, dict(CFG, coupons=dict(COUPONS, length_mm=80.0)),
+                               [plan.coupon_geometry(x, 8) for x in CLASSES])
+        self.assertEqual((len(c["placed"]), c["check"]["verdict"]), (2, "fail"))
 
 
 class Cli(unittest.TestCase):

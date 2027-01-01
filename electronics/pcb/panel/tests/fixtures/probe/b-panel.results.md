@@ -11,9 +11,17 @@ The board's production panel. Break tabs sit on the edge spans of 5 mm or more w
 | top | -18.00 to 18.00 | — |
 | bottom | none | — |
 
-2 x 1 boards, 2.0 mm apart; rails on the left and right edges, 5.0 mm; tabs 3.0 mm wide, mouse bites 0.50 mm at 0.80 mm; panel 50.00 x 122.00 mm.
+2 x 1 boards, 2.0 mm apart; rails on the left and right edges, 5.0 mm; tabs 3.0 mm wide, mouse bites 0.50 mm at 0.80 mm; panel 54.00 x 122.00 mm.
+
+TDR coupons on the rails, one per class of the stack-up (b.stackup.toml): 30.0 mm between the probe vias (drill 0.30 mm, pad 0.60 mm, ground vias 1.00 mm from the signal), reference planes under each, the layers between cut out as the class gives.
+
+| Coupon | Layer | Reference | Cut out | Width | Gap | Rail | From | To |
+|---|---|---|---|---|---|---|---|---|
+| SE50-L1 | F.Cu | In1.Cu | — | 0.1800 | — | 1 | 22.50 | 52.50 |
+| D100-L1 | F.Cu | In1.Cu | — | 0.1200 | 0.180 | 1 | -11.50 | 18.50 |
 
 | Check | Value | Limit | Verdict |
 |---|---|---|---|
-| panel size | 50.00 x 122.00 mm | 250 x 250 mm | pass |
+| panel size | 54.00 x 122.00 mm | 250 x 250 mm | pass |
 | tabs on free spans | 3 of 3 | every tab | pass |
+| TDR coupons on the rails | 2 of 2 | every class | pass |

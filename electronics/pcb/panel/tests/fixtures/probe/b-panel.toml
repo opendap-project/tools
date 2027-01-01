@@ -40,3 +40,15 @@ opening_mm = 2.0
 hoffset_mm = 2.5
 voffset_mm = 2.5
 diameter_mm = 1.152
+
+[coupons]
+stackup = "b.stackup.toml"
+classes = ["SE50-L1", "D100-L1"]
+length_mm = 30.0
+end_mm = 1.5
+gap_mm = 1.0
+keep_mm = 7.0
+pitch_mm = 1.0
+via_mm = [0.3, 0.6]
+clearance_mm = 0.2
+plane_mm = 4.0

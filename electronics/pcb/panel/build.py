@@ -33,6 +33,9 @@ def main():
     fakeKiCADGui()
     preset = ki.obtainPreset([], **sections(p))
     doPanelization(sys.argv[2], sys.argv[3], preset)
+    if p.get("coupons"):
+        import coupons
+        coupons.draw(sys.argv[3], p)
 
 
 if __name__ == "__main__":

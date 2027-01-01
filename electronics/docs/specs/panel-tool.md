@@ -1,9 +1,9 @@
 # Panel tool
 
 - **Status:** draft
-- **Tool:** `odw pcb panel` ([`bin/odw-pcb`](../../bin/odw-pcb), the engine in [`pcb/panel/`](../../pcb/panel/): `panel.py` the command, `plan.py` the plan, `build.py` and `tabsplugin.py` the panel board); Python 3.11 for the plan, KiCad 10's Python with [KiKit](https://github.com/yaqwsx/KiKit) 1.8.1 (pinned in `env/setup.sh`) for the board.
+- **Tool:** `odw pcb panel` ([`bin/odw-pcb`](../../bin/odw-pcb), the engine in [`pcb/panel/`](../../pcb/panel/): `panel.py` the command, `plan.py` the plan, `build.py`, `tabsplugin.py` and `coupons.py` the panel board); Python 3.11 for the plan, KiCad 10's Python with [KiKit](https://github.com/yaqwsx/KiKit) 1.8.1 (pinned in `env/setup.sh`) for the board.
 
-A production panel holds copies of a board between break-away rails, joined to them by tabs that are broken after assembly. Where a tab may sit depends on the board: a tab breaks the laminate next to it, so it keeps away from parts close to the edge and further still from ceramic capacitors, which crack under that stress. `odw pcb panel` reads the board facts and the panel's data, finds the free spans of every edge, places the tabs, lays out the boards and rails, checks the plan and writes it as an evaluation matrix; with `--build` it draws the panel with KiKit and exports its Gerbers and drill files. Nothing in the tool names a board: every value is in the configuration, with its source.
+A production panel holds copies of a board between break-away rails, joined to them by tabs that are broken after assembly. Where a tab may sit depends on the board: a tab breaks the laminate next to it, so it keeps away from parts close to the edge and further still from ceramic capacitors, which crack under that stress. `odw pcb panel` reads the board facts and the panel's data, finds the free spans of every edge, places the tabs, lays out the boards and rails, places a TDR coupon per impedance class on the rails, checks the plan and writes it as an evaluation matrix; with `--build` it draws the panel with KiKit and exports its Gerbers and drill files. Nothing in the tool names a board: every value is in the configuration, with its source.
 
 ## Command
 
@@ -11,7 +11,7 @@ A production panel holds copies of a board between break-away rails, joined to t
 odw pcb panel [--check] [--json] [--build DIR] PANEL.toml
 ```
 
-It writes `<name>.results.md` beside the configuration: the free spans and tabs per edge, the layout and the checks. `--check` writes nothing and exits 1 when that file is not what the data gives. `--json` prints `opendap.pcb-panel-plan/v1` (`spans`, `tabs`, `layout`, `checks`). `--build DIR` writes `<name>.plan.json`, `<name>.kicad_pcb` (with its project files) and `gerbers/` (every layer and the drill files, kicad-cli) into `DIR`; KiKit is imported from KiCad's Python, or from `ODAP_KIKIT_DIR` when set. `odw pcb fab --panel PANEL.toml` runs `--check --build` into the package's `panel/`. Exit status: 0 written or current, 1 a check fails or the matrix is stale, 2 a usage, configuration or build error (`config`, `build`).
+It writes `<name>.results.md` beside the configuration: the free spans and tabs per edge, the layout and the checks. `--check` writes nothing and exits 1 when that file is not what the data gives. `--json` prints `opendap.pcb-panel-plan/v1` (`spans`, `tabs`, `layout`, `coupons`, `checks`). `--build DIR` writes `<name>.plan.json`, `<name>.kicad_pcb` (with its project files) and `gerbers/` (every layer and the drill files, kicad-cli) into `DIR`; KiKit is imported from KiCad's Python, or from `ODAP_KIKIT_DIR` when set. `odw pcb fab --panel PANEL.toml` runs `--check --build` into the package's `panel/`. Exit status: 0 written or current, 1 a check fails or the matrix is stale, 2 a usage, configuration or build error (`config`, `build`).
 
 ## Configuration
 
@@ -29,6 +29,7 @@ Lengths in mm. The frame is the board facts' frame: origin at the board centre, 
 | `[fiducials]` | `hoffset_mm`, `voffset_mm`, `copper_mm`, `opening_mm` | KiKit's three rail fiducials: offset from the panel corner, copper dot and mask opening |
 | `[tooling]` | `hoffset_mm`, `voffset_mm`, `diameter_mm` | KiKit's four corner tooling holes |
 | `mill_radius_mm` | number | The router's radius for inner corners (default 0) |
+| `[coupons]` | `stackup`, `classes`, `length_mm`, `end_mm`, `gap_mm`, `keep_mm`, `pitch_mm`, `via_mm`, `clearance_mm`, `plane_mm` | Optional. TDR coupons for the named `[[class]]` entries of an `odw stackup` TOML (relative to the configuration): the length between the probe vias, the plane beyond them, the gap between coupons, the length kept clear at each rail end (fiducials, tooling holes), the pitch from a signal via to its ground via, the vias' `[drill, pad]`, the planes' clearance to other nets, and the planes' width across the rail |
 
 ## The plan
 
@@ -36,12 +37,14 @@ For each edge, the span runs from one corner's radius to the other's. Each part 
 
 An edge's tabs go one at a time to the span with the most length per tab, and within a span they divide it evenly. An edge with tabs and no span, or a span too short for its tabs, is a configuration error.
 
-The boards sit on a grid centred on the panel; the rails run the length of the grid on the two sides. The checks: the panel within `max_mm`, and every tab inside a free span.
+The boards sit on a grid centred on the panel; the rails run the length of the grid on the two sides. The checks: the panel within `max_mm`, every tab inside a free span, and, with `[coupons]`, every coupon on a rail.
+
+A coupon's geometry comes from its stack-up class: the signal layer (`L1` is `F.Cu`, the last copper layer `B.Cu`, `Ln` between them `In(n−1).Cu`), the width, a pair's gap, the reference layers, and for a class whose reference is not the next layer, the layers between cut out under the line by `cutout_um` (a class without it is an error), with a same-layer ground pour at `coplanar_gap_um` when given. The coupons follow one another down the first rail from its top, `keep_mm` from each end, then the second rail.
 
 ## The board
 
-`build.py` runs KiKit's panelization with a preset built from the configuration: the grid layout, the tabs from the plan through a KiKit tabs plugin (`tabsplugin.PlanTabs`, one tab annotation per planned tab on every board), mouse-bite cuts, rails, three fiducials and four tooling holes. The panel board keeps the source board's layers, stackup and design rules.
+`build.py` runs KiKit's panelization with a preset built from the configuration: the grid layout, the tabs from the plan through a KiKit tabs plugin (`tabsplugin.PlanTabs`, one tab annotation per planned tab on every board), mouse-bite cuts, rails, three fiducials and four tooling holes. The panel board keeps the source board's layers, stackup and design rules. `coupons.py` then draws each coupon with pcbnew: the line (a pair with 45° jogs to its vias) between two probe vias, a ground via on each side at `pitch_mm`, the reference planes (net `TDR_GND`), the cut-out layers, the coplanar pour and the class name on the front silkscreen, and fills only those planes.
 
 ## Tests
 
-`python3 -m unittest discover tests` from `pcb/panel/`: spans, tabs, layout, checks and the probe fixture's matrix (no KiCad). The KiKit build is exercised by `--build` on a real board.
+`python3 -m unittest discover tests` from `pcb/panel/`: spans, tabs, layout, checks, coupon geometry and placement, and the probe fixture's matrix (no KiCad). The KiKit build is exercised by `--build` on a real board.

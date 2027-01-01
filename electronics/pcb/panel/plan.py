@@ -77,7 +77,8 @@ def choose_tabs(spans, counts, width):
 
 
 def layout(facts, cfg):
-    """The panel: a grid of boards and rails on two opposite sides ("lr" or "tb"). Returns the boards' centres, the
+    """The panel: a grid of boards and rails on two opposite sides ("lr" or "tb"), the
+    boards' spacing from the grid. Returns the boards' centres, the
     rails' boxes and the size. The rails' fiducials and tooling holes are KiKit's (build.py)."""
     x0, y0, x1, y1 = facts["board"]["outline"]
     w, h = x1 - x0, y1 - y0
@@ -86,13 +87,13 @@ def layout(facts, cfg):
     gh = g["rows"] * h + (g["rows"] - 1) * g["space_mm"]
     boards = [[_r(-gw / 2 + w / 2 + c * (w + g["space_mm"])), _r(-gh / 2 + h / 2 + k * (h + g["space_mm"]))]
               for k in range(g["rows"]) for c in range(g["cols"])]
-    rw = r["width_mm"]
+    rw, s = r["width_mm"], g["space_mm"]  # KiKit keeps the boards' spacing between the grid and each rail
     if r["sides"] == "lr":
-        W, H = gw + 2 * rw, gh
-        rails = [[-W / 2, -H / 2, -gw / 2, H / 2], [gw / 2, -H / 2, W / 2, H / 2]]
+        W, H = gw + 2 * (s + rw), gh
+        rails = [[-W / 2, -H / 2, -gw / 2 - s, H / 2], [gw / 2 + s, -H / 2, W / 2, H / 2]]
     else:
-        W, H = gw, gh + 2 * rw
-        rails = [[-W / 2, -H / 2, W / 2, -gh / 2], [-W / 2, gh / 2, W / 2, H / 2]]
+        W, H = gw, gh + 2 * (s + rw)
+        rails = [[-W / 2, -H / 2, W / 2, -gh / 2 - s], [-W / 2, gh / 2 + s, W / 2, H / 2]]
     return {"size_mm": [_r(W), _r(H)], "boards": boards, "rails": [[_r(v) for v in rb] for rb in rails]}
 
 
@@ -107,3 +108,53 @@ def checks(p, cfg, spans, tabs):
     rows.append({"check": "tabs on free spans", "value": "%d of %d" % (len(tabs) - len(off), len(tabs)),
                  "limit": "every tab", "verdict": "fail" if off else "pass"})
     return rows
+
+
+def kicad_layer(name, copper):
+    """A stack-up copper layer (L1 … Ln, from the front) as KiCad names it."""
+    n = int(name[1:])
+    return "F.Cu" if n == 1 else "B.Cu" if n == copper else "In%d.Cu" % (n - 1)
+
+
+def coupon_geometry(cls, copper):
+    """A TDR coupon's geometry from a stack-up class (odw stackup's [[class]]): the signal layer, the reference
+    planes, the layers between them (cut out under the line by cutout_um, which such a class must give), the
+    width, the pair gap and the same-layer ground gap, in KiCad's layer names and mm."""
+    n = int(cls["layer"][1:])
+    between = sorted({k for r in cls["reference"] for k in range(min(n, int(r[1:])) + 1, max(n, int(r[1:])))})
+    if between and not cls.get("cutout_um"):
+        raise ValueError("class %s: layers between the line and its reference need cutout_um" % cls["name"])
+    return {"name": cls["name"], "diff": cls["type"] == "diff", "layer": kicad_layer(cls["layer"], copper),
+            "refs": [kicad_layer(r, copper) for r in cls["reference"]],
+            "cut": [kicad_layer("L%d" % k, copper) for k in between],
+            "width_mm": cls["width_um"] / 1000.0, "gap_mm": cls.get("gap_um", 0) / 1000.0,
+            "cutout_mm": cls.get("cutout_um", 0) / 1000.0, "coplanar_mm": cls.get("coplanar_gap_um", 0) / 1000.0}
+
+
+def place_coupons(lay, cfg, geoms):
+    """The coupons along the rails, one after another from the first rail's top, keep_mm off each rail end: each
+    takes length_mm between its end vias plus end_mm beyond each, gap_mm apart. Returns the placed coupons (rail,
+    the rail's centre line, the vias' two positions along it) and the check row."""
+    c = cfg["coupons"]
+    span = c["length_mm"] + 2 * c["end_mm"]
+    placed = []
+    rails = lay["rails"]
+    lr = cfg["rails"]["sides"] == "lr"
+    i, top = 0, None
+    for g in geoms:
+        while i < len(rails):
+            rb = rails[i]
+            lo, hi = (rb[1], rb[3]) if lr else (rb[0], rb[2])
+            top = hi - c["keep_mm"] if top is None else top
+            if top - span >= lo + c["keep_mm"] - 1e-9:
+                break
+            i, top = i + 1, None
+        if i == len(rails):
+            break
+        rb = rails[i]
+        mid = (rb[0] + rb[2]) / 2 if lr else (rb[1] + rb[3]) / 2
+        placed.append(dict(g, rail=i, x=_r(mid), y0=_r(top - span + c["end_mm"]), y1=_r(top - c["end_mm"])))
+        top -= span + c["gap_mm"]
+    check = {"check": "TDR coupons on the rails", "value": "%d of %d" % (len(placed), len(geoms)),
+             "limit": "every class", "verdict": "pass" if len(placed) == len(geoms) else "fail"}
+    return {"placed": placed, "check": check}

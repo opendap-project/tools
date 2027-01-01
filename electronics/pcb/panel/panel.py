@@ -11,6 +11,7 @@ Exit status: 0 written or current, 1 a check fails or the matrix is stale, 2 usa
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import tomllib
@@ -35,10 +36,26 @@ def load(path):
     for k in ("panel", "rules", "tabs", "boards", "rails", "max_mm", "cuts", "fiducials", "tooling"):
         if k not in cfg:
             raise ValueError("'%s' is required" % k)
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", str(cfg["panel"].get("name", ""))):
+        raise ValueError("panel.name must be a plain file name")
     base = os.path.dirname(os.path.abspath(path))
     for k in ("board", "facts"):
         cfg["panel"][k] = os.path.normpath(os.path.join(base, cfg["panel"][k]))
+    if "coupons" in cfg:
+        cfg["coupons"]["stackup"] = os.path.normpath(os.path.join(base, cfg["coupons"]["stackup"]))
     return cfg
+
+
+def coupon_geoms(c):
+    """The coupons' geometry from the stack-up TOML's classes that the configuration names, in its order."""
+    with open(c["stackup"], "rb") as fh:
+        st = tomllib.load(fh)
+    copper = sum(1 for x in st["layer"] if x.get("type") == "copper")
+    by = {x["name"]: x for x in st.get("class", [])}
+    missing = [n for n in c["classes"] if n not in by]
+    if missing:
+        raise ValueError("coupons: no class %s in %s" % (", ".join(missing), c["stackup"]))
+    return [plan.coupon_geometry(by[n], copper) for n in c["classes"]]
 
 
 def compute(cfg):
@@ -47,8 +64,14 @@ def compute(cfg):
     spans = plan.tab_spans(facts, cfg["rules"])
     tabs = plan.choose_tabs(spans, cfg["tabs"]["counts"], cfg["tabs"]["width_mm"])
     lay = plan.layout(facts, cfg)
+    checks = plan.checks(lay, cfg, spans, tabs)
+    coupons = []
+    if "coupons" in cfg:
+        c = plan.place_coupons(lay, cfg, coupon_geoms(cfg["coupons"]))
+        coupons = c["placed"]
+        checks.append(c["check"])
     return {"schema": "opendap.pcb-panel-plan/v1", "name": cfg["panel"]["name"], "board": facts["board"]["outline"],
-            "spans": spans, "tabs": tabs, "layout": lay, "checks": plan.checks(lay, cfg, spans, tabs)}
+            "spans": spans, "tabs": tabs, "layout": lay, "coupons": coupons, "checks": checks}
 
 
 def report(cfg, p):
@@ -68,8 +91,23 @@ def report(cfg, p):
             "at %.2f mm; panel %.2f x %.2f mm." % (b["rows"], b["cols"], b["space_mm"],
                                                   {"lr": "left and right", "tb": "top and bottom"}[rl["sides"]],
                                                   rl["width_mm"], cfg["tabs"]["width_mm"], cfg["cuts"]["drill_mm"],
-                                                  cfg["cuts"]["spacing_mm"], lay["size_mm"][0], lay["size_mm"][1]), "",
-            "| Check | Value | Limit | Verdict |", "|---|---|---|---|"]
+                                                  cfg["cuts"]["spacing_mm"], lay["size_mm"][0], lay["size_mm"][1]),
+            ""]
+    if p["coupons"]:
+        c = cfg["coupons"]
+        out += ["TDR coupons on the rails, one per class of the stack-up (%s): %.1f mm between the probe vias (drill "
+                "%.2f mm, pad %.2f mm, ground vias %.2f mm from the signal), reference planes under each, the layers "
+                "between cut out as the class gives." % (os.path.basename(c["stackup"]), c["length_mm"], c["via_mm"][0],
+                                                          c["via_mm"][1], c["pitch_mm"]), "",
+                "| Coupon | Layer | Reference | Cut out | Width | Gap | Rail | From | To |",
+                "|---|---|---|---|---|---|---|---|---|"]
+        for k in p["coupons"]:
+            out.append("| %s | %s | %s | %s | %.4f | %s | %d | %.2f | %.2f |" % (
+                k["name"], k["layer"], ", ".join(k["refs"]), ", ".join(k["cut"]) or "—", k["width_mm"],
+                "%.3f" % k["gap_mm"] if k["diff"] else ("coplanar %.2f" % k["coplanar_mm"] if k["coplanar_mm"] else "—"),
+                k["rail"] + 1, k["y0"], k["y1"]))
+        out.append("")
+    out += ["| Check | Value | Limit | Verdict |", "|---|---|---|---|"]
     for c in p["checks"]:
         out.append("| %s | %s | %s | %s |" % (c["check"], c["value"], c["limit"], c["verdict"]))
     out.append("")
