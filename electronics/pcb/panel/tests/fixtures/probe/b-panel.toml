@@ -11,6 +11,8 @@ mlcc_mm = 5.08
 part_mm = 0.5
 mlcc_prefixes = ["C"]
 skip_prefixes = ["H"]
+tab_pitch_max_mm = 100.0
+tab_pitch_source = "fixture"
 
 [tabs]
 width_mm = 3.0

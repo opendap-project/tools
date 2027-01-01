@@ -43,7 +43,32 @@ class Spans(unittest.TestCase):
         self.assertEqual(self.s["top"], [[-18.0, 18.0]])
 
 
+class Rejected(unittest.TestCase):
+    def test_every_stretch_without_a_span_says_why(self):
+        r = plan.rejected(FACTS, RULES)
+        self.assertEqual(r["bottom"], [{"from": -20.0, "to": -18.0, "why": "corner radius"},
+                                       {"from": -18.0, "to": -15.0, "why": "free, 3.00 mm < 5 mm"},
+                                       {"from": -15.0, "to": 15.0, "why": "J1 within 0.5 mm of the edge"},
+                                       {"from": 15.0, "to": 18.0, "why": "free, 3.00 mm < 5 mm"},
+                                       {"from": 18.0, "to": 20.0, "why": "corner radius"}])
+        self.assertIn({"from": -4.98, "to": 5.98, "why": "C1 within 5.08 mm of a tab (MLCC)"}, r["left"])
+
+
+class Support(unittest.TestCase):
+    def test_the_longest_stretch_of_outline_between_tabs(self):
+        """40 x 60 board: tabs at left y 0 and right y 0; around the outline they are 30 + 40 + 30 = 100 apart."""
+        tabs = [{"edge": "left", "at": 0.0, "width": 3.0}, {"edge": "right", "at": 0.0, "width": 3.0}]
+        s = plan.support(FACTS, tabs)
+        self.assertEqual(s["max_gap_mm"], 100.0)
+
+    def test_one_tab_leaves_the_whole_outline(self):
+        self.assertEqual(plan.support(FACTS, [{"edge": "top", "at": 0.0, "width": 3.0}])["max_gap_mm"], 200.0)
+
+
 class Tabs(unittest.TestCase):
+    def test_one_tab_fits_a_span_as_long_as_it(self):
+        self.assertEqual(plan.choose_tabs({"top": [[0.0, 5.0]]}, {"top": 1}, width=5.0)[0]["at"], 2.5)
+
     def test_tabs_at_the_longest_spans(self):
         spans = {"left": [[-28.0, -4.98], [5.98, 28.0]], "right": [[-28.0, 10.0]], "top": [], "bottom": []}
         t = plan.choose_tabs(spans, {"left": 2, "right": 1}, width=3.0)
@@ -149,7 +174,27 @@ class Coupons(unittest.TestCase):
         self.assertEqual((len(c["placed"]), c["check"]["verdict"]), (2, "fail"))
 
 
+class Coverage(unittest.TestCase):
+    def test_every_class_has_a_coupon_or_a_reason(self):
+        r = plan.coverage(["A", "B", "C"], ["A"], {"B": "mirrors A"})
+        self.assertEqual(r["omitted"], [{"class": "B", "why": "mirrors A"}])
+        self.assertEqual((r["check"]["value"], r["check"]["verdict"]), ("C without a coupon or a reason", "fail"))
+        self.assertEqual(plan.coverage(["A", "B"], ["A"], {"B": "x"})["check"]["verdict"], "pass")
+
+    def test_an_omitted_class_must_exist(self):
+        with self.assertRaises(ValueError):
+            plan.coverage(["A"], ["A"], {"Z": "x"})
+
+
 class Cli(unittest.TestCase):
+    def test_a_support_rule_given_as_a_recommendation_warns(self):
+        import panel
+        fx = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "probe", "b-panel.toml")
+        cfg = panel.load(fx)
+        cfg["rules"].update(tab_pitch_max_mm=50.0, tab_pitch_level="warn")
+        row = [c for c in panel.compute(cfg)["checks"] if c["check"] == "outline between neighbouring tabs"][0]
+        self.assertEqual(row["verdict"], "warn")
+
     def test_the_probe_fixture_is_current(self):
         import panel
         fx = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "probe", "b-panel.toml")

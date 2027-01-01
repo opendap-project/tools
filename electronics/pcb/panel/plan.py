@@ -23,35 +23,96 @@ def _along(box, edge):
     return (box[1], box[3]) if edge in ("left", "right") else (box[0], box[2])
 
 
-def tab_spans(facts, rules):
-    """The spans of each edge where a tab may sit: off the corners' radius, no MLCC within rules' mlcc_mm of the tab
-    (PCB-B-03: a circle round the part's box), no other part within part_mm of the edge; spans under min_span_mm go."""
+def _blocks(facts, rules, edge):
+    """What keeps tabs off an edge, as (from, to, why) along it: no MLCC within rules' mlcc_mm of the tab (PCB-B-03:
+    a circle round the part's box), no other part within part_mm of the edge."""
     b = facts["board"]
-    x0, y0, x1, y1 = b["outline"]
-    rad = b.get("corner_radius_mm", 0.0)
+    out = []
+    for p in facts["parts"]:
+        if p.get("box") is None or p["ref"].startswith(tuple(rules.get("skip_prefixes", []))):
+            continue
+        d = max(_perp(p["box"], edge, b["outline"]), 0.0)
+        a0, a1 = _along(p["box"], edge)
+        if p["ref"].startswith(tuple(rules["mlcc_prefixes"])) and d < rules["mlcc_mm"]:
+            h = math.sqrt(rules["mlcc_mm"] ** 2 - d ** 2)
+            out.append((a0 - h, a1 + h, "%s within %g mm of a tab (MLCC)" % (p["ref"], rules["mlcc_mm"])))
+        elif d < rules["part_mm"]:
+            out.append((a0, a1, "%s within %g mm of the edge" % (p["ref"], rules["part_mm"])))
+    return out
+
+
+def _edge_pieces(facts, rules, edge):
+    """The edge cut in order into ("free", from, to) and ("blocked", from, to, [why]) pieces, off the corners."""
+    x0, y0, x1, y1 = facts["board"]["outline"]
+    rad = facts["board"].get("corner_radius_mm", 0.0)
+    lo, hi = (y0, y1) if edge in ("left", "right") else (x0, x1)
+    pieces, at = [], lo + rad
+    cur = None
+    for s, e, why in sorted(_blocks(facts, rules, edge)):
+        s, e = max(s, lo + rad), min(e, hi - rad)
+        if e <= s:
+            continue
+        if cur and s <= cur[2] + 1e-9:
+            cur[2] = max(cur[2], e)
+            cur[3].append(why)
+            continue
+        if cur:
+            pieces.append(tuple(cur))
+            at = cur[2]
+        if s > at:
+            pieces.append(("free", at, s))
+        cur = ["blocked", s, e, [why]]
+    if cur:
+        pieces.append(tuple(cur))
+        at = cur[2]
+    if at < hi - rad:
+        pieces.append(("free", at, hi - rad))
+    return lo, hi, rad, pieces
+
+
+def tab_spans(facts, rules):
+    """The spans of each edge where a tab may sit: off the corners' radius, clear of what _blocks names; spans under
+    min_span_mm go."""
     out = {}
     for edge in EDGES:
-        lo, hi = (y0, y1) if edge in ("left", "right") else (x0, x1)
-        blocked = []
-        for p in facts["parts"]:
-            if p.get("box") is None or p["ref"].startswith(tuple(rules.get("skip_prefixes", []))):
-                continue
-            d = max(_perp(p["box"], edge, b["outline"]), 0.0)
-            a0, a1 = _along(p["box"], edge)
-            if p["ref"].startswith(tuple(rules["mlcc_prefixes"])) and d < rules["mlcc_mm"]:
-                h = math.sqrt(rules["mlcc_mm"] ** 2 - d ** 2)
-                blocked.append((a0 - h, a1 + h))
-            elif d < rules["part_mm"]:
-                blocked.append((a0, a1))
-        spans, at = [], lo + rad
-        for s, e in sorted(blocked):
-            if s > at:
-                spans.append([at, min(s, hi - rad)])
-            at = max(at, e)
-        if at < hi - rad:
-            spans.append([at, hi - rad])
-        out[edge] = [[_r(s), _r(e)] for s, e in spans if e - s >= rules["min_span_mm"] - 1e-9]
+        _, _, _, pieces = _edge_pieces(facts, rules, edge)
+        out[edge] = [[_r(p[1]), _r(p[2])] for p in pieces
+                     if p[0] == "free" and p[2] - p[1] >= rules["min_span_mm"] - 1e-9]
     return out
+
+
+def rejected(facts, rules):
+    """Every stretch of each edge that carries no tab span, with the reason: the corner radius, the parts that block
+    it, or a free stretch shorter than min_span_mm."""
+    out = {}
+    for edge in EDGES:
+        lo, hi, rad, pieces = _edge_pieces(facts, rules, edge)
+        rows = [{"from": _r(lo), "to": _r(lo + rad), "why": "corner radius"}] if rad else []
+        for p in pieces:
+            if p[0] == "blocked":
+                rows.append({"from": _r(p[1]), "to": _r(p[2]), "why": "; ".join(dict.fromkeys(p[3]))})
+            elif p[2] - p[1] < rules["min_span_mm"] - 1e-9:
+                rows.append({"from": _r(p[1]), "to": _r(p[2]),
+                             "why": "free, %.2f mm < %g mm" % (p[2] - p[1], rules["min_span_mm"])})
+        if rad:
+            rows.append({"from": _r(hi - rad), "to": _r(hi), "why": "corner radius"})
+        out[edge] = rows
+    return out
+
+
+def support(facts, tabs):
+    """The longest stretch of outline between two neighbouring tabs (centre to centre, walking the outline's
+    rectangle anticlockwise from the bottom-left corner; the corners' rounding is not taken off)."""
+    x0, y0, x1, y1 = facts["board"]["outline"]
+    w, h = x1 - x0, y1 - y0
+    per = 2 * (w + h)
+    walk = {"bottom": lambda a: a - x0, "right": lambda a: w + a - y0, "top": lambda a: w + h + x1 - a,
+            "left": lambda a: 2 * w + h + y1 - a}
+    s = sorted(walk[t["edge"]](t["at"]) for t in tabs)
+    if not s:
+        return {"max_gap_mm": _r(per)}
+    gaps = [b - a for a, b in zip(s, s[1:])] + [per - s[-1] + s[0]]
+    return {"max_gap_mm": _r(max(gaps))}
 
 
 def choose_tabs(spans, counts, width):
@@ -69,7 +130,7 @@ def choose_tabs(spans, counts, width):
         ats = []
         for (s, e), m in zip(sp, k):
             step = (e - s) / (m + 1) if m else 0
-            if m and (step < width or step < width / 2):
+            if m and (step < width / 2 - 1e-9 or (m > 1 and step < width - 1e-9)):
                 raise ValueError("edge %s: %d tab(s) of %.2f mm do not fit the span %.2f to %.2f" % (edge, m, width, s, e))
             ats += [_r(s + step * (i + 1)) for i in range(m)]
         tabs += [{"edge": edge, "at": a, "width": width} for a in sorted(ats)]
@@ -177,3 +238,15 @@ def break_tab_areas(facts, tabs, grow, steps=8):
                   for i in range(0, steps)]
         out.append({"edge": t["edge"], "at": t["at"], "polygon": [[_r(c) for c in put[t["edge"]](u, v)] for u, v in local]})
     return out
+
+
+def coverage(classes, used, omit):
+    """Every impedance class of the stack-up carries a coupon or is omitted with a reason."""
+    unknown = [c for c in list(used) + list(omit) if c not in classes]
+    if unknown:
+        raise ValueError("coupons: no class %s in the stack-up" % ", ".join(unknown))
+    loose = [c for c in classes if c not in used and c not in omit]
+    check = {"check": "TDR coupon classes", "limit": "every class: a coupon or a reason",
+             "value": ("%s without a coupon or a reason" % ", ".join(loose)) if loose else
+             "%d coupons, %d omitted with a reason" % (len(used), len(omit)), "verdict": "fail" if loose else "pass"}
+    return {"omitted": [{"class": c, "why": omit[c]} for c in classes if c in omit], "check": check}

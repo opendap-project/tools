@@ -126,8 +126,9 @@ if [ -x "$kicad_cli" ]; then
   kicad_py="/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3"
   # Interactive HTML BOM runs inside KiCad's own Python, which provides pcbnew.
   "$kicad_py" -m pip install --quiet --upgrade "InteractiveHtmlBom==2.12.0"
-  # KiKit draws odw pcb panel's production panels (electronics/pcb/panel/build.py), in the same Python.
-  "$kicad_py" -m pip install --quiet --upgrade "KiKit==1.8.1"
+  # KiKit draws odw pcb panel's production panels (electronics/pcb/panel/build.py), in the same Python: the pinned
+  # release and its dependencies, each checked against its hash.
+  "$kicad_py" -m pip install --quiet --require-hashes -r "$here/../electronics/pcb/panel/kikit-requirements.txt"
 else
   echo "KiCad 10 not found: install it from https://www.kicad.org/download/macos/" >&2
 fi

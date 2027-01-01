@@ -1,7 +1,8 @@
 # Panel tool
 
 - **Status:** draft
-- **Tool:** `odw pcb panel` ([`bin/odw-pcb`](../../bin/odw-pcb), the engine in [`pcb/panel/`](../../pcb/panel/): `panel.py` the command, `plan.py` the plan, `build.py`, `tabsplugin.py` and `coupons.py` the panel board); Python 3.11 for the plan, KiCad 10's Python with [KiKit](https://github.com/yaqwsx/KiKit) 1.8.1 (pinned in `env/setup.sh`) for the board.
+- **Tool:** `odw pcb panel` ([`bin/odw-pcb`](../../bin/odw-pcb), the engine in [`pcb/panel/`](../../pcb/panel/): `panel.py` the command, `plan.py` the plan, `build.py`, `tabsplugin.py` and `coupons.py` the panel board); Python 3.11 for the plan, KiCad 10's Python with [KiKit](https://github.com/yaqwsx/KiKit) 1.8.1 for the board.
+- **KiKit:** pinned with its dependencies and their hashes in [`pcb/panel/kikit-requirements.txt`](../../pcb/panel/kikit-requirements.txt), compiled for KiCad's bundled Python 3.9 and installed there by `env/setup.sh` (`pip --require-hashes`); not in the tools root's uv lock, whose project runs on another Python. KiKit 1.8.1 with KiCad 10: verified by test on KiCad 10.0.7 (`tests/test_build.py`), not stated in KiKit's release notes.
 
 A production panel holds copies of a board between break-away rails, joined to them by tabs that are broken after assembly. Where a tab may sit depends on the board: a tab breaks the laminate next to it, so it keeps away from parts close to the edge and further still from ceramic capacitors, which crack under that stress. `odw pcb panel` reads the board facts and the panel's data, finds the free spans of every edge, places the tabs, lays out the boards and rails, places a TDR coupon per impedance class on the rails, checks the plan and writes it as an evaluation matrix; with `--build` it draws the panel with KiKit and exports its Gerbers and drill files. Nothing in the tool names a board: every value is in the configuration, with its source.
 
@@ -11,7 +12,7 @@ A production panel holds copies of a board between break-away rails, joined to t
 odw pcb panel [--check] [--json] [--build DIR] PANEL.toml
 ```
 
-It writes beside the configuration `<name>.results.md`, the free spans and tabs per edge, the layout, the coupons and the checks, and `<name>.tabs.json` (`opendap.pcb-panel-tabs/v1`: `tabs` and, per tab, the `BREAK_TAB` area's `polygon` in the board frame), for the board's generator to draw as rule areas. `--check` writes nothing and exits 1 when either file is not what the data gives. `--json` prints `opendap.pcb-panel-plan/v1` (`spans`, `tabs`, `layout`, `coupons`, `checks`). `--build DIR` writes `<name>.plan.json`, `<name>.kicad_pcb` (with its project files) and `gerbers/` (every layer and the drill files, kicad-cli) into `DIR`; KiKit is imported from KiCad's Python, or from `ODAP_KIKIT_DIR` when set. `odw pcb fab --panel PANEL.toml` runs `--check --build` into the package's `panel/`. Exit status: 0 written or current, 1 a check fails or the matrix is stale, 2 a usage, configuration or build error (`config`, `build`).
+It writes beside the configuration `<name>.results.md`, the free spans and tabs per edge, the layout, the coupons and the checks, and `<name>.tabs.json` (`opendap.pcb-panel-tabs/v1`: `tabs` and, per tab, the `BREAK_TAB` area's `polygon` in the board frame), for the board's generator to draw as rule areas. `--check` writes nothing and exits 1 when either file is not what the data gives. `--json` prints `opendap.pcb-panel-plan/v1` (`spans`, `rejected`, `tabs`, `support`, `layout`, `coupons`, `omitted`, `checks`). `--build DIR` writes `<name>.plan.json`, `<name>.kicad_pcb` (with its project files) and `gerbers/` (every layer and the drill files, kicad-cli) into `DIR`; KiKit is imported from KiCad's Python. `odw pcb fab --panel PANEL.toml` runs `--check --build` into the package's `panel/`. Exit status: 0 written or current, 1 a check fails or the matrix is stale, 2 a usage, configuration or build error (`config`, `build`).
 
 ## Configuration
 
@@ -21,7 +22,7 @@ Lengths in mm. The frame is the board facts' frame: origin at the board centre, 
 |---|---|---|
 | `max_mm` | `[width, height]` | The largest panel the fab takes |
 | `[panel]` | `name`, `board`, `facts` | Output stem; the board's `.kicad_pcb` and its facts (`odw pcb fab`'s board facts: `board.outline`, `board.corner_radius_mm`, `parts[].ref` and `parts[].box`), relative to the configuration |
-| `[rules]` | `min_span_mm`, `mlcc_mm`, `part_mm`, `mlcc_prefixes`, `skip_prefixes`, `mlcc_source` | A span shorter than `min_span_mm` carries no tab; no part whose reference starts with an `mlcc_prefixes` entry within `mlcc_mm` of the tab (a circle round the part's box); no other part within `part_mm` of the edge; references starting with a `skip_prefixes` entry (mounting holes, fiducials) are ignored. `mlcc_source` is the requirement the distance comes from, printed in the matrix |
+| `[rules]` | `min_span_mm`, `mlcc_mm`, `part_mm`, `mlcc_prefixes`, `skip_prefixes`, `mlcc_source`, `tab_pitch_max_mm`, `tab_pitch_source` | A span shorter than `min_span_mm` carries no tab; no part whose reference starts with an `mlcc_prefixes` entry within `mlcc_mm` of the tab (a circle round the part's box); no other part within `part_mm` of the edge; references starting with a `skip_prefixes` entry (mounting holes, fiducials) are ignored. `mlcc_source` is the requirement the distance comes from, printed in the matrix. `tab_pitch_max_mm` (optional) is the longest stretch of outline allowed between neighbouring tabs, with its source; `tab_pitch_level` is the verdict when it is exceeded, `fail` (default) or `warn` for a source that only recommends it (a warning does not change the exit status) |
 | `[tabs]` | `width_mm`, `counts`, `fillet_mm` | Tab width; tabs per edge (`{ left = 2, right = 2 }`); KiKit's fillet (default 0) |
 | `[boards]` | `rows`, `cols`, `space_mm` | The grid and the gap between boards |
 | `[rails]` | `sides`, `width_mm` | `lr` (left and right) or `tb` (top and bottom), and their width |
@@ -29,7 +30,7 @@ Lengths in mm. The frame is the board facts' frame: origin at the board centre, 
 | `[fiducials]` | `hoffset_mm`, `voffset_mm`, `copper_mm`, `opening_mm` | KiKit's three rail fiducials: offset from the panel corner, copper dot and mask opening |
 | `[tooling]` | `hoffset_mm`, `voffset_mm`, `diameter_mm` | KiKit's four corner tooling holes |
 | `mill_radius_mm` | number | The router's radius for inner corners (default 0) |
-| `[coupons]` | `stackup`, `classes`, `length_mm`, `end_mm`, `gap_mm`, `keep_mm`, `pitch_mm`, `via_mm`, `clearance_mm`, `plane_mm` | Optional. TDR coupons for the named `[[class]]` entries of an `odw stackup` TOML (relative to the configuration): the length between the probe vias, the plane beyond them, the gap between coupons, the length kept clear at each rail end (fiducials, tooling holes), the pitch from a signal via to its ground via, the vias' `[drill, pad]`, the planes' clearance to other nets, and the planes' width across the rail |
+| `[coupons]` | `stackup`, `classes`, `omit`, `length_mm`, `end_mm`, `gap_mm`, `keep_mm`, `pitch_mm`, `via_mm`, `clearance_mm`, `plane_mm` | Optional. TDR coupons for the named `[[class]]` entries of an `odw stackup` TOML (relative to the configuration); `omit` names each class left without a coupon with its reason (`class = "reason"`), and a class in neither fails the check; the length between the probe vias, the plane beyond them, the gap between coupons, the length kept clear at each rail end (fiducials, tooling holes), the pitch from a signal via to its ground via, the vias' `[drill, pad]`, the planes' clearance to other nets, and the planes' width across the rail |
 
 ## The plan
 
@@ -37,9 +38,11 @@ For each edge, the span runs from one corner's radius to the other's. Each part 
 
 A tab's `BREAK_TAB` area is its length on the outline grown by `mlcc_mm` into the board: a rectangle `mlcc_mm` deep with a quarter disc at each end (8 segments each). A part's box meets it exactly when the part lies within `mlcc_mm` of the tab, so a design rule that holds a capacitor in the area `mlcc_mm` from the edge checks on the board what the span search assumed.
 
+The matrix lists, for every edge, each stretch that carries no span and why: the corner radius, the parts that block it (each reference with its rule), or a free stretch shorter than `min_span_mm`. With `tab_pitch_max_mm`, the support check walks the outline's rectangle from tab to tab (centre to centre, corners not rounded off) and compares the longest stretch with it.
+
 An edge's tabs go one at a time to the span with the most length per tab, and within a span they divide it evenly. An edge with tabs and no span, or a span too short for its tabs, is a configuration error.
 
-The boards sit on a grid centred on the panel; the rails run the length of the grid on the two sides. The checks: the panel within `max_mm`, every tab inside a free span, and, with `[coupons]`, every coupon on a rail.
+The boards sit on a grid centred on the panel; the rails run the length of the grid on the two sides. The checks: the panel within `max_mm`, every tab inside a free span, the outline between neighbouring tabs within `tab_pitch_max_mm` when given, and, with `[coupons]`, every coupon on a rail and every class of the stack-up covered.
 
 A coupon's geometry comes from its stack-up class: the signal layer (`L1` is `F.Cu`, the last copper layer `B.Cu`, `Ln` between them `In(n−1).Cu`), the width, a pair's gap, the reference layers, and for a class whose reference is not the next layer, the layers between cut out under the line by `cutout_um` (a class without it is an error), with a same-layer ground pour at `coplanar_gap_um` when given. The coupons follow one another down the first rail from its top, `keep_mm` from each end, then the second rail.
 
@@ -49,4 +52,4 @@ A coupon's geometry comes from its stack-up class: the signal layer (`L1` is `F.
 
 ## Tests
 
-`python3 -m unittest discover tests` from `pcb/panel/`: spans, tabs, layout, checks, coupon geometry and placement, and the probe fixture's matrix (no KiCad). The KiKit build is exercised by `--build` on a real board.
+`python3 -m unittest discover tests` from `pcb/panel/`: spans, rejected stretches, tabs, support, layout, checks, coupon geometry, placement and class coverage, and the probe fixture's matrix (no KiCad); `tests/test_build.py` draws the probe fixture's panel (`b.kicad_pcb`, four layers) with KiKit and checks its size, coupons and Gerbers, so a KiKit or KiCad change that breaks the build fails; it is skipped without KiCad and fails when KiKit is missing from KiCad's Python. The KiKit build is exercised by `--build` on a real board.

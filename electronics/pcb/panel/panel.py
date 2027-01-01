@@ -49,7 +49,8 @@ def load(path):
 
 
 def coupon_geoms(c):
-    """The coupons' geometry from the stack-up TOML's classes that the configuration names, in its order."""
+    """The coupons' geometry from the stack-up TOML's classes that the configuration names, in its order, and the
+    coverage of the stack-up's classes (c's omit: class = reason)."""
     with open(c["stackup"], "rb") as fh:
         st = tomllib.load(fh)
     copper = sum(1 for x in st["layer"] if x.get("type") == "copper")
@@ -57,7 +58,8 @@ def coupon_geoms(c):
     missing = [n for n in c["classes"] if n not in by]
     if missing:
         raise ValueError("coupons: no class %s in %s" % (", ".join(missing), c["stackup"]))
-    return [plan.coupon_geometry(by[n], copper) for n in c["classes"]]
+    cov = plan.coverage(list(by), c["classes"], c.get("omit", {}))
+    return [plan.coupon_geometry(by[n], copper) for n in c["classes"]], cov
 
 
 def compute(cfg):
@@ -67,13 +69,21 @@ def compute(cfg):
     tabs = plan.choose_tabs(spans, cfg["tabs"]["counts"], cfg["tabs"]["width_mm"])
     lay = plan.layout(facts, cfg)
     checks = plan.checks(lay, cfg, spans, tabs)
-    coupons = []
+    sup = plan.support(facts, tabs)
+    if "tab_pitch_max_mm" in cfg["rules"]:
+        lim = cfg["rules"]["tab_pitch_max_mm"]
+        checks.append({"check": "outline between neighbouring tabs", "value": "%.2f mm" % sup["max_gap_mm"],
+                       "limit": "%g mm (%s)" % (lim, cfg["rules"].get("tab_pitch_source", "")),
+                       "verdict": "pass" if sup["max_gap_mm"] <= lim + 1e-9 else cfg["rules"].get("tab_pitch_level", "fail")})
+    coupons, omitted = [], []
     if "coupons" in cfg:
-        c = plan.place_coupons(lay, cfg, coupon_geoms(cfg["coupons"]))
-        coupons = c["placed"]
-        checks.append(c["check"])
+        geoms, cov = coupon_geoms(cfg["coupons"])
+        c = plan.place_coupons(lay, cfg, geoms)
+        coupons, omitted = c["placed"], cov["omitted"]
+        checks += [c["check"], cov["check"]]
     return {"schema": "opendap.pcb-panel-plan/v1", "name": cfg["panel"]["name"], "board": facts["board"]["outline"],
-            "spans": spans, "tabs": tabs, "layout": lay, "coupons": coupons, "checks": checks}
+            "spans": spans, "rejected": plan.rejected(facts, cfg["rules"]), "tabs": tabs, "support": sup,
+            "layout": lay, "coupons": coupons, "omitted": omitted, "checks": checks}
 
 
 def report(cfg, p):
@@ -88,6 +98,10 @@ def report(cfg, p):
         ats = [t["at"] for t in p["tabs"] if t["edge"] == e]
         out.append("| %s | %s | %s |" % (e, ", ".join("%.2f to %.2f" % tuple(s) for s in p["spans"][e]) or "none",
                                          ", ".join("%.2f" % a for a in ats) or "—"))
+    out += ["", "Where no tab may sit, and why (mm along the edge):", "", "| Edge | From | To | Why |", "|---|---|---|---|"]
+    for e in plan.EDGES:
+        for x in p["rejected"][e]:
+            out.append("| %s | %.2f | %.2f | %s |" % (e, x["from"], x["to"], x["why"]))
     lay, b, rl = p["layout"], cfg["boards"], cfg["rails"]
     out += ["", "%d x %d boards, %.1f mm apart; rails on the %s edges, %.1f mm; tabs %.1f mm wide, mouse bites %.2f mm "
             "at %.2f mm; panel %.2f x %.2f mm." % (b["rows"], b["cols"], b["space_mm"],
@@ -109,6 +123,8 @@ def report(cfg, p):
                 "%.3f" % k["gap_mm"] if k["diff"] else ("coplanar %.2f" % k["coplanar_mm"] if k["coplanar_mm"] else "—"),
                 k["rail"] + 1, k["y0"], k["y1"]))
         out.append("")
+        if p["omitted"]:
+            out += ["Classes without a coupon:", ""] + ["- %s: %s" % (x["class"], x["why"]) for x in p["omitted"]] + [""]
     out += ["| Check | Value | Limit | Verdict |", "|---|---|---|---|"]
     for c in p["checks"]:
         out.append("| %s | %s | %s | %s |" % (c["check"], c["value"], c["limit"], c["verdict"]))
@@ -142,7 +158,7 @@ def build(cfg, p, out):
     with open(pj, "w") as fh:
         json.dump(dict(p, config=cfg), fh, indent=1)
     pcb = os.path.join(out, cfg["panel"]["name"] + ".kicad_pcb")
-    env = dict(os.environ, PYTHONPATH=os.pathsep.join(filter(None, [HERE, os.environ.get("ODAP_KIKIT_DIR", "")])))
+    env = dict(os.environ, PYTHONPATH=HERE)  # KiKit comes from KiCad's Python (env/setup.sh)
     r = subprocess.run([kicad_python(), os.path.join(HERE, "build.py"), pj, cfg["panel"]["board"], pcb], env=env)
     if r.returncode:
         raise RuntimeError("the KiKit build failed (exit %d)" % r.returncode)

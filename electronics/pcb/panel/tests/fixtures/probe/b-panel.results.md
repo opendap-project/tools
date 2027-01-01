@@ -11,6 +11,24 @@ The board's production panel. Break tabs sit on the edge spans of 5 mm or more w
 | top | -18.00 to 18.00 | — |
 | bottom | none | — |
 
+Where no tab may sit, and why (mm along the edge):
+
+| Edge | From | To | Why |
+|---|---|---|---|
+| left | -30.00 | -28.00 | corner radius |
+| left | -4.98 | 5.98 | C1 within 5.08 mm of a tab (MLCC) |
+| left | 28.00 | 30.00 | corner radius |
+| right | -30.00 | -28.00 | corner radius |
+| right | 10.00 | 12.00 | R1 within 0.5 mm of the edge |
+| right | 28.00 | 30.00 | corner radius |
+| top | -20.00 | -18.00 | corner radius |
+| top | 18.00 | 20.00 | corner radius |
+| bottom | -20.00 | -18.00 | corner radius |
+| bottom | -18.00 | -15.00 | free, 3.00 mm < 5 mm |
+| bottom | -15.00 | 15.00 | J1 within 0.5 mm of the edge |
+| bottom | 15.00 | 18.00 | free, 3.00 mm < 5 mm |
+| bottom | 18.00 | 20.00 | corner radius |
+
 2 x 1 boards, 2.0 mm apart; rails on the left and right edges, 5.0 mm; tabs 3.0 mm wide, mouse bites 0.50 mm at 0.80 mm; panel 54.00 x 122.00 mm.
 
 TDR coupons on the rails, one per class of the stack-up (b.stackup.toml): 30.0 mm between the probe vias (drill 0.30 mm, pad 0.60 mm, ground vias 1.00 mm from the signal), reference planes under each, the layers between cut out as the class gives.
@@ -24,4 +42,6 @@ TDR coupons on the rails, one per class of the stack-up (b.stackup.toml): 30.0 m
 |---|---|---|---|
 | panel size | 54.00 x 122.00 mm | 250 x 250 mm | pass |
 | tabs on free spans | 3 of 3 | every tab | pass |
+| outline between neighbouring tabs | 92.01 mm | 100 mm (fixture) | pass |
 | TDR coupons on the rails | 2 of 2 | every class | pass |
+| TDR coupon classes | 2 coupons, 0 omitted with a reason | every class: a coupon or a reason | pass |
