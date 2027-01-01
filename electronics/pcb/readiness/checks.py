@@ -63,7 +63,11 @@ def _status(lc, file):
 
 
 def datasheet(line, libs, cache=None):
-    files = [f for f in libs.manifest.get(key(line["mpn"]), []) if f.get("kind") == "datasheet"] if line["mpn"] else []
+    files = []
+    if line["mpn"]:
+        # the manifest names the base MPN; a BOM that names the ordered code reaches it through the part record
+        for code in (line["mpn"], getattr(libs, "base", {}).get(key(line["mpn"]), "")):
+            files = files or [f for f in libs.manifest.get(key(code), []) if f.get("kind") == "datasheet"]
     series = None if files else libs.series_of(line)
     if series and series[1].get("datasheet") in libs.files:
         files = [libs.files[series[1]["datasheet"]]]

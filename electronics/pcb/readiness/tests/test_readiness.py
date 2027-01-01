@@ -225,6 +225,23 @@ class Checks(Base):
             self.assertIn(libsidx.key("X1 32.768kHz 7pF"), idx.lifecycle)
             self.assertNotIn(libsidx.key("X1 32.768kHz 12.5pF"), idx.lifecycle)   # no prefix match
 
+    def test_datasheet_by_orderable_code(self):
+        """A BOM that names the ordered code (the part record's orderable) finds the base MPN's datasheet."""
+        with tempfile.TemporaryDirectory() as root:
+            write(os.path.join(root, "parts", "manifest.toml"), 'schema = "opendap.part/v1"\n[[file]]\n'
+                  'id = "acme/x1/datasheet"\nmpn = "X1"\nmanufacturer = "Acme"\nkind = "datasheet"\n'
+                  'url = "https://acme.example/x1.pdf"\nrevision = "A"\nsha256 = "11"\n')
+            write(os.path.join(root, "kicad", "generator", "records", "acme", "X1.toml"),
+                  '[part]\nmpn = "X1"\nmanufacturer = "Acme"\norderable = ["X1(55)"]\n'
+                  'lifecycle = { status = "Active", source = "Acme page", read = "2026-12-31" }\nsecond_sources = []\n')
+            libs = Libs(root)
+            line = {"mpn": "X1(55)", "parts": [{"manufacturer": "Acme", "datasheet": "~"}]}
+            state, why = checks.datasheet(line, libs)
+            self.assertEqual(state, "pass", why)
+            self.assertIn("acme/x1/datasheet", why)
+            other = dict(line, mpn="X1(99)")                                  # not an orderable code of the record
+            self.assertEqual(checks.datasheet(other, libs)[0], "fail")
+
     def series_libs(self, root, codes='["RC04*"]', mfr="Acme", status="Active"):
         """A libs checkout with one series record (kicad/generator/series/) and its datasheet in the manifest."""
         write(os.path.join(root, "parts", "manifest.toml"), '''schema = "opendap.part/v1"

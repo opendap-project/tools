@@ -45,6 +45,7 @@ class Libs:
         self.manifest = self._manifest()
         self.files = {f["id"]: f for fs in self.manifest.values() for f in fs if f.get("id")}
         self.lifecycle, self.lands, self.series = {}, {}, []
+        self.base = {}                                   # an orderable code's key -> its part record's mpn
         self._index()
 
     def _manifest(self):
@@ -74,6 +75,7 @@ class Libs:
                        "datasheet_rev": part.get("datasheet_rev"), "file": self._rel(path)}
                 for code in [part["mpn"]] + list(part.get("orderable") or []):   # exact codes only
                     self.lifecycle[key(code)] = rec
+                    self.base[key(code)] = part["mpn"]
                 fp = data.get("footprint")
                 if fp and fp.get("name") and sub != "records":
                     self._land(fp, data, path)
