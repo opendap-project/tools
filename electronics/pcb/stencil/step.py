@@ -134,3 +134,22 @@ def check_pocket(rows, pocket, k):
             issues.append({"ref": r["ref"], "pad": r["pad"], "where": "outside", "gap": round(g, 4), "result": "fail"})
     return {"side": side, "rect": rect, "inside": sorted(inside), "inner_clearance": round(inner or 0.0, 4),
             "issues": sorted(issues, key=lambda e: (e["gap"], e["ref"], e["pad"]))}
+
+
+def lands(pockets, k):
+    """Pockets on one side that overlap or touch (merge: draw one pocket over both) and the thick land between two
+    pockets narrower than K (warn: no minimum land is published, UNVERIFIED; K is taken as the figure to meet)."""
+    out = []
+    for i, a in enumerate(pockets):
+        for b in pockets[i + 1:]:
+            if a["side"] != b["side"]:
+                continue
+            ax0, ay0, ax1, ay1 = a["rect"]
+            bx0, by0, bx1, by1 = b["rect"]
+            dx, dy = max(bx0 - ax1, ax0 - bx1, 0.0), max(by0 - ay1, ay0 - by1, 0.0)
+            d = round((dx * dx + dy * dy) ** 0.5, 4)
+            if d == 0.0:
+                out.append({"a": a["spec"], "b": b["spec"], "land": 0.0, "result": "merge"})
+            elif d < k - 1e-9:
+                out.append({"a": a["spec"], "b": b["spec"], "land": d, "result": "warn"})
+    return out

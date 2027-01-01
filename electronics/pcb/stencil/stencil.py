@@ -15,7 +15,8 @@ Step stencil (--step-thickness T): --step REF,... prints the listed parts at T, 
 checks that every other aperture on their side keeps the step edge's keep-out (--keepout, default 36 x the step
 depth, UNVERIFIED: see step.py); --pocket takes a rectangle (F:X0,Y0,X1,Y1) or auto:REF,... (the smallest rectangle
 round those parts whose boundary clears K), prints everything inside at T and checks the keep-out at its boundary
-only. stencil.md and the JSON summary list what breaks it.
+only; pockets on one side that overlap fail (draw one pocket over both), and a land under K between two is a warning
+(no minimum published). stencil.md and the JSON summary list what breaks it.
 
 Pure Python over core's S-expression model; no KiCad needed. Writes <out>/stencil.csv and stencil.md with --out.
 Exit status: 0 every aperture at or over the floor and no keep-out fails, 1 otherwise, 2 usage error.
@@ -200,6 +201,13 @@ def write_pockets(fh, s):
                 fh.write("| %s | %s | %s | %.3f |\n" % (e["ref"], e["pad"], e["where"], e["gap"]))
 
 
+def write_lands(fh, s):
+    if s.get("pocket_lands"):
+        fh.write("\n## Land between pockets\n\n| Pocket | Pocket | Land (mm) | Result |\n|---|---|---|---|\n")
+        for e in s["pocket_lands"]:
+            fh.write("| %s | %s | %.3f | %s |\n" % (e["a"], e["b"], e["land"], e["result"]))
+
+
 def write(out, m, s):
     os.makedirs(out, exist_ok=True)
     cols = ["ref", "footprint", "pad", "side", "kind", "shape", "w", "h", "thickness", "area", "perimeter", "area_ratio",
@@ -220,6 +228,7 @@ def write(out, m, s):
                                                      ", ".join(e["refs"][:8]) + (" ..." if len(e["refs"]) > 8 else "")))
         write_step(fh, s)
         write_pockets(fh, s)
+        write_lands(fh, s)
 
 
 def main(argv=None):
@@ -261,6 +270,7 @@ def main(argv=None):
                          "parts": sorted({ref for ref, _ in p["inside"]}), "apertures": len(p["inside"]),
                          "inner_clearance": p["inner_clearance"], "issues": p["issues"],
                          "fail": len(p["issues"])} for p in pockets]
+        s["pocket_lands"] = step.lands(pockets, k)
     if refs:
         try:
             near = step.keepout(rows, refs, k)
@@ -283,7 +293,11 @@ def main(argv=None):
             print("pocket %s: %s x0 %.3f y0 %.3f x1 %.3f y1 %.3f (%.2f x %.2f mm), %d parts, %d apertures, %d keep-out "
                   "fails" % (p["spec"], p["side"], x0, y0, x1, y1, x1 - x0, y1 - y0, len(p["parts"]), p["apertures"],
                              p["fail"]))
-    bad = s["fail"] or s.get("step", {}).get("fail") or any(p["fail"] for p in s.get("pockets", []))
+        for e in s.get("pocket_lands", []):
+            print("pockets %s and %s: %s" % (e["a"], e["b"], "overlap: draw one pocket over both" if e["result"] ==
+                                              "merge" else "land %.3f mm, under the keep-out" % e["land"]))
+    bad = (s["fail"] or s.get("step", {}).get("fail") or any(p["fail"] for p in s.get("pockets", []))
+           or any(e["result"] == "merge" for e in s.get("pocket_lands", [])))
     return 1 if bad else 0
 
 

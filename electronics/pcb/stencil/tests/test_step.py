@@ -107,6 +107,17 @@ class Pocket(unittest.TestCase):
         p = step.auto_pocket(self.rows, ["U1"], 0.1)
         self.assertEqual(tuple(round(v, 4) for v in p["rect"]), (9.275, 9.275, 10.725, 10.725))
 
+    def test_land_between_pockets(self):
+        a = {"spec": "a", "side": "F", "rect": (0.0, 0.0, 2.0, 2.0)}
+        b = {"spec": "b", "side": "F", "rect": (2.5, 0.0, 4.0, 2.0)}
+        c = {"spec": "c", "side": "F", "rect": (1.0, 1.0, 3.0, 3.0)}
+        d = {"spec": "d", "side": "B", "rect": (1.0, 1.0, 3.0, 3.0)}
+        lands = {(e["a"], e["b"]): e for e in step.lands([a, b, c, d], 0.72)}
+        self.assertEqual((lands[("a", "b")]["land"], lands[("a", "b")]["result"]), (0.5, "warn"))
+        self.assertEqual(lands[("a", "c")]["result"], "merge")
+        self.assertNotIn(("a", "d"), lands)                       # other side
+        self.assertEqual(step.lands([a, b], 0.4), [])              # 0.5 >= K
+
     def test_cli_pocket(self):
         args = [BOARD, "--thickness", "0.10", "--step-thickness", "0.08"]
         self.assertEqual(stencil.main(args + ["--pocket", "auto:U1"]), 0)
