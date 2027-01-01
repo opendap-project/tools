@@ -3,11 +3,35 @@ every item pair whose bounding boxes meet (grown by the pair's clearance), write
 
     ODW_INTERFERE_JOB=job.json ODW_INTERFERE_OUT=out.json freecadcmd -c "exec(open('worker.py').read())"
 """
+import ctypes
 import json
 import os
+import sys
 
 import Part
 from FreeCAD import Vector
+
+
+def cap_threads(n):
+    """Size OpenCASCADE's default thread pool to n threads (0: OCC's default, one per logical core). FreeCAD runs
+    every boolean in OCC's parallel mode and has no setting for it; the pool is OCC's own knob
+    (OSD_ThreadPool::DefaultPool, Init), reached in the OCC library FreeCAD loaded. Returns whether it took."""
+    if n <= 0:
+        return True
+    try:
+        lib = ctypes.CDLL(os.path.join(os.path.dirname(Part.__file__), "libTKernel.dylib" if sys.platform == "darwin"
+                                       else "libTKernel.so"))
+        pool_of = getattr(lib, "_ZN14OSD_ThreadPool11DefaultPoolEi")
+        init = getattr(lib, "_ZN14OSD_ThreadPool4InitEi")
+    except (OSError, AttributeError):
+        return False
+    pool_of.restype, pool_of.argtypes = ctypes.c_void_p, [ctypes.c_int]
+    init.restype, init.argtypes = None, [ctypes.c_void_p, ctypes.c_int]
+    pool = ctypes.c_void_p.from_address(pool_of(n)).value     # the pool's handle holds its address first
+    if not pool:
+        return False
+    init(pool, n)
+    return True
 
 
 def items(body):
@@ -67,5 +91,9 @@ def measure(job):
 
 with open(os.environ["ODW_INTERFERE_JOB"]) as fh:
     _job = json.load(fh)
+_threads = int(_job.get("threads", 1))
+_capped = cap_threads(_threads)
+_res = measure(_job)
+_res["threads"] = _threads if _capped else None
 with open(os.environ["ODW_INTERFERE_OUT"], "w") as fh:
-    json.dump(measure(_job), fh)
+    json.dump(_res, fh)

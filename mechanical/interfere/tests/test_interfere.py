@@ -75,6 +75,8 @@ class Cli(unittest.TestCase):
         self.assertEqual(cli.main(["nope"]), 2)
         self.assertEqual(cli.main(["interfere"]), 2)
         self.assertEqual(cli.main(["--help"]), 0)
+        for bad in (["--threads"], ["--threads", "-1"], ["--threads", "two"]):
+            self.assertEqual(cli.main(["interfere", "s.toml"] + bad), 2)
 
     def test_missing_step(self):
         with tempfile.TemporaryDirectory() as d:
@@ -87,14 +89,16 @@ class Cli(unittest.TestCase):
 
 @unittest.skipUnless(os.access(cli.FREECADCMD, os.X_OK), "no freecadcmd")
 class FreeCAD(unittest.TestCase):
-    """A 10 mm cube against a split body of two boxes: one overlaps it by 1 x 10 x 10 mm, one stands 0.1 mm off."""
+    """A 10 mm cube against a split body of three boxes: one overlaps it by 1 x 10 x 10 mm, one stands 0.1 mm off,
+    one lies wholly inside it (a distance of 0, so the boolean still runs: 8 mm3)."""
 
     def test_two_boxes(self):
         with tempfile.TemporaryDirectory() as d:
             make = ("import Part\nfrom FreeCAD import Vector\n"
                     "Part.makeBox(10, 10, 10).exportStep(%r)\n"
                     "Part.makeCompound([Part.makeBox(2, 10, 10, Vector(9, 0, 0)),"
-                    " Part.makeBox(2, 2, 2, Vector(-2.1, 0, 0))]).exportStep(%r)\n"
+                    " Part.makeBox(2, 2, 2, Vector(-2.1, 0, 0)), Part.makeBox(2, 2, 2, Vector(4, 4, 4))])"
+                    ".exportStep(%r)\n"
                     % (os.path.join(d, "a.step"), os.path.join(d, "b.step")))
             subprocess.run([cli.FREECADCMD, "-c", make], check=True, capture_output=True)
             spec = os.path.join(d, "s.toml")
@@ -106,8 +110,18 @@ class FreeCAD(unittest.TestCase):
             self.assertEqual(cli.main(["interfere", spec, "--json", "--report", out]), 1)
             res = json.load(open(out))
             got = sorted((r["verdict"], round(r["volume_mm3"], 1), r["distance_mm"]) for r in res["rows"])
-            self.assertEqual(got, [("fail", 100.0, None), ("tight", 0.0, 0.1)])
-            self.assertEqual(res["items"], {"a": 1, "b": 2})
+            self.assertEqual(got, [("fail", 8.0, None), ("fail", 100.0, None), ("tight", 0.0, 0.1)])
+            self.assertEqual(res["items"], {"a": 1, "b": 3})
+
+    def test_the_worker_holds_occ_to_the_threads_asked(self):
+        with tempfile.TemporaryDirectory() as d:
+            step = os.path.join(d, "a.step")
+            subprocess.run([cli.FREECADCMD, "-c", "import Part\nPart.makeBox(1, 1, 1).exportStep(%r)\n" % step],
+                           check=True, capture_output=True)
+            job = {"bodies": {"a": {"step": step, "translate": [0, 0, 0], "split": False}}, "pairs": [],
+                   "min_volume_mm3": 0.001}
+            self.assertEqual(cli.run_worker(dict(job, threads=1))["threads"], 1)
+            self.assertEqual(cli.run_worker(dict(job, threads=0))["threads"], 0)
 
 
 if __name__ == "__main__":

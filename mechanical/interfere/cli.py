@@ -1,11 +1,13 @@
 """Measure interference and clearance between STEP bodies (FreeCAD) as an evaluation matrix.
 
 Usage:
-    odw mech interfere SPEC.toml [--json] [--report FILE]
+    odw mech interfere SPEC.toml [--json] [--report FILE] [--threads N]
 
 SPEC.toml is described in report.py. The bodies are read and measured with FreeCAD's headless interpreter
 ($FREECADCMD, default /Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd), one process at nice 10 and, on
-macOS, at the background QoS (OpenCASCADE's booleans use every core). Only items whose bounding box meets a face of
+macOS, at the background QoS, with OpenCASCADE's thread pool held to --threads N (default 1; 0 for OCC's
+default, one thread per logical core): FreeCAD runs every boolean in OCC's parallel mode and has no setting for it,
+so on a shared machine one check would otherwise take several cores. Only items whose bounding box meets a face of
 the other body, or lies inside it, are measured. Prints the
 matrix (fail, tight and allowed rows) as a Markdown table, or with --json the opendap.interfere-result/v1 document;
 --report also writes the JSON to FILE.
@@ -69,9 +71,20 @@ def main(argv):
             return 2
         out = args[i + 1]
         del args[i:i + 2]
+    threads = 1
+    if "--threads" in args:
+        i = args.index("--threads")
+        try:
+            threads = int(args[i + 1])
+            if threads < 0:
+                raise ValueError
+        except (IndexError, ValueError):
+            sys.stderr.write("odw mech interfere: --threads needs a count, 0 or more\n")
+            return 2
+        del args[i:i + 2]
     args = [a for a in args if a != "--json"]
     if len(args) != 1:
-        sys.stderr.write("usage: odw mech interfere SPEC.toml [--json] [--report FILE]\n")
+        sys.stderr.write("usage: odw mech interfere SPEC.toml [--json] [--report FILE] [--threads N]\n")
         return 2
     try:
         job = report.load_spec(args[0])
@@ -82,9 +95,12 @@ def main(argv):
         if not os.path.isfile(b["step"]):
             sys.stderr.write("odw mech interfere: no STEP at %s\n" % b["step"])
             return 2
-    measured = run_worker(job)
+    measured = run_worker(dict(job, threads=threads))
     if measured is None:
         return 3
+    if threads and measured.get("threads") != threads:
+        sys.stderr.write("odw mech interfere: OpenCASCADE's thread pool could not be sized here; the booleans ran "
+                         "on every core\n")
     res = report.result(job, report.verdicts(job, measured["measured"]), measured["items"])
     if out:
         with open(out, "w") as fh:
