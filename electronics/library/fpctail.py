@@ -14,7 +14,9 @@ The layers follow the flex layer roles of the craft standard (RFC 0023 §1): the
 Edge.Cuts (an open path: the flex outline continues from its two ends), the coverlay opening on
 F.Mask, the stiffener as a closed shape on its stiffener user layer with the text
 "<material> t=${Stiffener_t}" (the board sets the footprint field Stiffener_t), and the area where
-the catalogue forbids back copper as a B.Cu keep-out rule area named TAIL-NO-BACK-COPPER.
+the catalogue forbids back copper as a B.Cu keep-out rule area named TAIL-NO-BACK-COPPER. Contact 1 gets
+a triangle on F.SilkS past the tail's end (CRAFT-13); where no mark there can be next to it by the rule
+(staggered rows, or contact 1 too near the side), the footprint carries a Craft_Exempt field saying why.
 Coordinates: millimetres, top view of the contact face, +y down, origin at the centre of the tip,
 the tail running toward +y.
 """
@@ -25,6 +27,9 @@ import sys
 import tomllib
 
 import libconfig  # noqa: E402
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "pcb", "craft"))
+import pin1  # noqa: E402  CRAFT-13's geometry, shared with odw craft
 
 ROOT = libconfig.out()
 TAILS = libconfig.data("tails")
@@ -105,6 +110,57 @@ def keepout(t):
             "\t\t(polygon\n\t\t\t(pts\n%s\t\t\t)\n\t\t)\n\t)\n") % (uuid(t["name"] + ":keepout"), pts)
 
 
+def mark_centre(t):
+    """Where the pin-1 mark stands: past the tail's end at contact 1's x, held MARK_EDGE inside the tail's sides
+    (the flex past the tail is at least the tail's width); None without a contact 1."""
+    first = [p for p in pads(t) if p[0] == "1"]
+    if not first:
+        return None
+    lim = t["width"] / 2 - MARK_W / 2 - MARK_STROKE / 2 - MARK_EDGE
+    return (max(-lim, min(lim, first[0][1])), t["length"] + MARK_GAP + MARK_H / 2)
+
+
+def mark_exemption(t):
+    """The Craft_Exempt text when the mark cannot be next to contact 1 by CRAFT-13's rule, else "".
+
+    With staggered rows contact 1 sits in the row at the tip and the next row's lands stand between it and
+    every point of the board outside the tail (the tail's fabrication outline spans the flex's width), so no
+    mark there is nearer to contact 1 than to contact 2: the mark then shows contact 1's side only."""
+    c = mark_centre(t)
+    if c is None:
+        return ""
+    w = t["width"] / 2
+    lands = [(n, (x - pw / 2, y - ph / 2, x + pw / 2, y + ph / 2)) for n, x, y, pw, ph in pads(t)]
+    if pin1.next_to_pin1(c, (-w, 0, w, t["length"]), lands, "1"):
+        return ""
+    ys = {r["start"][1] for r in t["rows"]}
+    why = ("staggered fingers; contact 1 is in the row at the tip, behind the next row's lands from all of the "
+           "board outside the tail" if len(ys) > 1 else
+           "contact 1 is too near the tail's side for a mark beside it %s mm from the edge (CRAFT-08)" % num(MARK_EDGE))
+    return "CRAFT-13: %s, so the triangle past the tail's end marks contact 1's side" % why
+
+
+def pin1_mark(t):
+    """CRAFT-13: a triangle on F.SilkS past the tail's end at contact 1's x, pointing toward the tip. The tail's
+    fabrication outline is its whole width, so the only board beside contact 1 outside it is where the flex
+    continues; the mark stands MARK_GAP beyond the connector's end of the tail, 0.15 mm stroke (CRAFT-05)."""
+    c = mark_centre(t)
+    if c is None:
+        return ""
+    x, y = c
+    pts = ((x, y - MARK_H / 2), (x + MARK_W / 2, y + MARK_H / 2), (x - MARK_W / 2, y + MARK_H / 2))
+    xy = "".join("\t\t\t(xy %s %s)\n" % (num(a), num(b)) for a, b in pts)
+    return ("\t(fp_poly\n\t\t(pts\n%s\t\t)\n" % xy + stroke(MARK_STROKE)
+            + "\t\t(fill no)\n\t\t(layer \"F.SilkS\")\n\t)\n")
+
+
+MARK_GAP = 0.3   # the mark's tip beyond the tail's length (its courtyard's end), clear of the connector's body
+MARK_W = 0.6     # the triangle's base
+MARK_H = 0.5     # and its height
+MARK_EDGE = 0.5  # the stroke's outer edge from the tail's sides: CRAFT-08's silk-to-edge clearance
+MARK_STROKE = 0.15  # CRAFT-05's silk width
+
+
 def uuid(seed):
     """A stable UUID from a seed, so a rebuild is byte-identical."""
     import hashlib
@@ -124,6 +180,8 @@ def footprint(data):
     s += text("Datasheet", t["datasheet"], (0, 0), "F.Fab", hide=True)
     s += text("Description", t["description"], (0, 0), "F.Fab", hide=True)
     s += text("Stiffener_t", "", (0, 0), "F.Fab", hide=True)
+    if mark_exemption(t):
+        s += text("Craft_Exempt", mark_exemption(t), (0, 0), "F.Fab", hide=True)
     s += "\t(attr smd board_only exclude_from_pos_files exclude_from_bom)\n"
     s += "\t(duplicate_pad_numbers_are_jumpers no)\n"
     s += outline(t)
@@ -133,6 +191,7 @@ def footprint(data):
     s += rect((-w, 0), (w, L), "F.Fab", 0.1)
     s += text(None, "${REFERENCE}", (0, L / 2 + 0.6), "F.Fab", size=0.8, thick=0.12)
     s += rect((-w - 0.25, -0.25), (w + 0.25, L), "F.CrtYd", 0.05)
+    s += pin1_mark(t)
     if t.get("back_copper_keepout"):
         s += keepout(t)
     for n, x, y, pw, ph in pads(t):
