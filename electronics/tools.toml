@@ -40,13 +40,14 @@ probe = [{ call = ["check", "--json", "{root}/pcb/dru/tests/fixtures/dru/hardwar
 
 [[tool]]
 name = "pcb"
-summary = "PCB studies from data (floorplan, area budget, study board), fab package and assembly readiness"
+summary = "PCB studies from data (floorplan, area budget, study board), fab package, assembly readiness and stencil check"
 entry = "bin/odw-pcb"
 audience = "maintainer"
 stability = "preview"
 probe = [
   { call = ["floorplan", "--dry-run", "--json", "{root}/pcb/floorplan/tests/fixtures/study/floorplan.toml"], reaches = "pcb/floorplan/floorplan.py" },
   { call = ["readiness", "--json", "{root}/pcb/readiness/tests/fixtures/probe/b.kicad_pcb", "--libs", "{root}/pcb/readiness/tests/fixtures/probe/libs"], reaches = "pcb/readiness/readiness.py" },
+  { call = ["stencil", "--json", "--ratio-min", "0.5", "{root}/pcb/stencil/tests/fixtures/shapes.kicad_pcb"], reaches = "pcb/stencil/stencil.py" },
 ]
 
 [[tool]]
